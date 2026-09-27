@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KIIRO · 留白生活，螢光標記。</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            acid: {
+              DEFAULT: '#EAFF00',
+              hover: '#D6EB00',
+            },
+            // 日系質感米白 (Kinari / Warm Paper White)
+            linen: {
+              bg: '#F6F5F1',      // 溫潤米白和紙底色
+              surface: '#FFFFFF', // 象牙純白卡片
+              border: '#E6E4DD',  // 溫暖米灰細線
+              muted: '#7A7870',
+            },
+            // 沉穩溫暖深灰 (Charcoal Slate)
+            charcoal: {
+              bg: '#171719',
+              surface: '#212125',
+              border: '#2C2C32',
+              text: '#F2F2F4',
+              muted: '#8D8D96',
+            },
+            ink: '#141414',
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Noto Sans TC', sans-serif; -webkit-font-smoothing: antialiased; }
+    .spring-btn {
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s ease;
+    }
+    .spring-btn:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body class="bg-linen-bg dark:bg-charcoal-bg text-ink dark:text-charcoal-text min-h-screen flex flex-col justify-between transition-colors duration-200">
+
+  <!-- 極簡頂欄 -->
+  <header class="w-full max-w-5xl mx-auto px-6 h-20 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-7 h-7 rounded-lg bg-acid flex items-center justify-center font-black text-xs text-black">
+        K
+      </div>
+      <span class="text-sm font-black tracking-tight text-ink dark:text-white">KIIRO</span>
+    </div>
+
+    <!-- 深淺模式切換 -->
+    <button onclick="toggleDarkMode()" class="p-2.5 rounded-xl text-neutral-400 hover:text-ink dark:hover:text-white transition">
+      <i data-lucide="sun-moon" class="w-4 h-4"></i>
+    </button>
+  </header>
+
+  <!-- 主視覺核心：極致留白，米白色調 + Slogan + 登入 -->
+  <main class="w-full max-w-3xl mx-auto px-6 py-16 sm:py-24 flex-1 flex flex-col justify-center items-start space-y-10">
+    
+    <!-- 嚴格無贅字的 Slogan -->
+    <div class="space-y-2">
+      <h1 class="text-4xl sm:text-6xl md:text-7xl font-black tracking-tight text-ink dark:text-white leading-[1.15]">
+        留白生活，<br>
+        <span class="text-black bg-acid px-2.5 py-0.5 rounded-xl inline-block mt-2">螢光標記。</span>
+      </h1>
+    </div>
+
+    <!-- 乾淨溫暖的登入按鈕 -->
+    <div class="pt-2 w-full sm:w-auto">
+      <a href="calendar.html" class="spring-btn w-full sm:w-auto px-7 py-4 rounded-2xl bg-ink text-white dark:bg-white dark:text-black font-bold text-sm flex items-center justify-center gap-3 shadow-sm hover:opacity-90 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24">
+          <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          <path fill="currentColor" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+          <path fill="currentColor" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+        </svg>
+        <span>使用 Google 帳號開始</span>
+      </a>
+    </div>
+
+  </main>
+
+  <!-- 底部微型版權 -->
+  <footer class="w-full max-w-5xl mx-auto px-6 py-8 text-xs text-linen-muted dark:text-charcoal-muted font-mono">
+    KIIRO © 2026
+  </footer>
+
+  <script>
+    lucide.createIcons();
+    function toggleDarkMode() {
+      document.documentElement.classList.toggle('dark');
+    }
+  </script>
+</body>
+</html>

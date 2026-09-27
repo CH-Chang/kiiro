@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KIIRO · 帳本管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            acid: {
+              DEFAULT: '#EAFF00',
+              hover: '#D6EB00',
+              light: '#FAFFB8',
+            },
+            ink: '#111111',
+            muted: '#767676',
+            line: '#EAEAEA',
+            bg: '#FAFAFA',
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Inter', 'Noto Sans TC', sans-serif; }
+    .hairline { border: 1px solid #EAEAEA; }
+    .dark .hairline { border: 1px solid #282828; }
+  </style>
+</head>
+<body class="bg-bg dark:bg-[#0D0D0D] text-ink dark:text-[#F5F5F5] min-h-screen flex flex-col transition-colors">
+
+  <!-- 頂部導航 -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-[#121212]/90 backdrop-blur-md border-b border-line dark:border-[#222]">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      
+      <a href="index.html" class="flex items-center gap-3">
+        <div class="w-7 h-7 rounded-lg bg-acid flex items-center justify-center font-black text-xs text-black">
+          K
+        </div>
+        <div>
+          <span class="text-sm font-black tracking-tight text-ink dark:text-white">KIIRO</span>
+          <span class="text-[11px] text-muted hidden sm:inline ml-1">帳本管理專區</span>
+        </div>
+      </a>
+
+      <!-- 桌面版主導航 -->
+      <nav class="hidden md:flex items-center gap-1 text-xs font-medium">
+        <a href="calendar.html" class="px-3 py-1.5 rounded-lg text-muted hover:text-ink dark:hover:text-white hover:bg-line/50 transition">日曆記帳</a>
+        <a href="cards.html" class="px-3 py-1.5 rounded-lg text-muted hover:text-ink dark:hover:text-white hover:bg-line/50 transition">信用卡夾</a>
+        <a href="channels.html" class="px-3 py-1.5 rounded-lg text-muted hover:text-ink dark:hover:text-white hover:bg-line/50 transition">通路與活動</a>
+        <a href="wallets.html" class="px-3 py-1.5 rounded-lg bg-ink text-white dark:bg-white dark:text-black">帳本管理</a>
+        <a href="record.html" class="px-3 py-1.5 rounded-lg bg-acid hover:bg-acid-hover text-black font-bold flex items-center gap-1 transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          記一筆
+        </a>
+        <a href="settings.html" class="px-3 py-1.5 rounded-lg text-muted hover:text-ink dark:hover:text-white hover:bg-line/50 transition">個人設定</a>
+        <button onclick="toggleDarkMode()" class="p-1.5 ml-2 rounded-lg text-muted hover:bg-line/50">
+          <i data-lucide="sun-moon" class="w-4 h-4"></i>
+        </button>
+      </nav>
+
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 w-full space-y-6">
+
+    <!-- 頁面標題列與動作 -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-lg font-bold text-ink dark:text-white">共同與個人帳本管理</h1>
+        <p class="text-xs text-muted mt-0.5">
+          管理您所屬的生活共同帳本、邀請碼發送，或加入伴侶/室友的帳本
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="document.getElementById('joinModal').classList.remove('hidden')" class="px-3.5 py-2 rounded-xl hairline text-xs font-medium hover:border-ink transition">
+          + 輸入邀請碼加入
+        </button>
+        <button onclick="document.getElementById('createWalletModal').classList.remove('hidden')" class="px-3.5 py-2 rounded-xl bg-ink text-white dark:bg-white dark:text-black text-xs font-bold hover:opacity-90 transition">
+          + 建立新共同帳本
+        </button>
+      </div>
+    </div>
+
+    <!-- 帳本列表清單 -->
+    <div class="space-y-4">
+
+      <!-- 帳本 1: 台北小窩共同帳本 (活躍使用中) -->
+      <div class="bg-white dark:bg-[#141414] rounded-2xl hairline p-6 space-y-4">
+        
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-ink dark:text-white">台北小窩共同帳本</h2>
+              <span class="px-2 py-0.5 rounded-md bg-acid text-black font-bold text-[10px]">
+                建立者 (Owner)
+              </span>
+              <span class="text-xs text-muted font-mono">共 3 位成員</span>
+            </div>
+            <p class="text-xs text-muted mt-1">用於記錄日常房租水電、採買、外出聚餐等共同開支</p>
+          </div>
+
+          <!-- 邀請碼分享方塊 -->
+          <div class="flex items-center gap-2">
+            <div class="px-3 py-1.5 rounded-xl bg-bg dark:bg-[#1A1A1A] hairline flex items-center gap-2 font-mono text-xs">
+              <span class="text-muted text-[10px]">邀請碼</span>
+              <span class="font-bold select-all">KIIRO-8820</span>
+            </div>
+            <button onclick="navigator.clipboard?.writeText('KIIRO-8820'); alert('已複製邀請碼 KIIRO-8820！')" class="px-3 py-1.5 rounded-xl bg-acid text-black font-bold text-xs hover:bg-acid-hover transition">
+              複製邀請碼
+            </button>
+          </div>
+        </div>
+
+        <!-- 成員列表 -->
+        <div class="pt-4 border-t border-line dark:border-[#222] space-y-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-muted">目前成員清單</div>
+          
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-xl bg-bg dark:bg-[#1A1A1A] hairline flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-ink text-white dark:bg-white dark:text-black flex items-center justify-center font-bold text-[10px]">A</span>
+                <span class="font-bold">Alex (你)</span>
+              </div>
+              <span class="text-[10px] text-muted">Owner</span>
+            </div>
+
+            <div class="p-3 rounded-xl bg-bg dark:bg-[#1A1A1A] hairline flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-line dark:bg-[#282828] flex items-center justify-center font-medium text-[10px]">E</span>
+                <span class="font-medium">Emma</span>
+              </div>
+              <span class="text-[10px] text-muted">Member</span>
+            </div>
+
+            <div class="p-3 rounded-xl bg-bg dark:bg-[#1A1A1A] hairline flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-line dark:bg-[#282828] flex items-center justify-center font-medium text-[10px]">L</span>
+                <span class="font-medium">Lucas</span>
+              </div>
+              <span class="text-[10px] text-muted">Member</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 帳本 2: 個人私有日常帳本 -->
+      <div class="bg-white dark:bg-[#141414] rounded-2xl hairline p-6 space-y-2">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-ink dark:text-white">個人私有日常帳本</h2>
+              <span class="text-xs text-muted">僅自己可見 · 私密</span>
+            </div>
+            <p class="text-xs text-muted mt-1">用於記錄您個人的私密生活支出，絕不會出現在共同帳本中</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-md bg-line dark:bg-[#222] text-xs text-muted">
+            私密模式
+          </span>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- 行動端底部導航列 -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#141414]/95 backdrop-blur-md border-t border-line dark:border-[#222] px-6 py-2 flex items-center justify-around z-30">
+    <a href="calendar.html" class="flex flex-col items-center gap-1 text-muted hover:text-ink dark:hover:text-white">
+      <i data-lucide="calendar" class="w-5 h-5"></i>
+      <span class="text-[10px]">日曆</span>
+    </a>
+    <a href="cards.html" class="flex flex-col items-center gap-1 text-muted hover:text-ink dark:hover:text-white">
+      <i data-lucide="credit-card" class="w-5 h-5"></i>
+      <span class="text-[10px]">卡夾</span>
+    </a>
+    <a href="record.html" class="-mt-5 w-11 h-11 rounded-full bg-acid text-black flex items-center justify-center font-bold shadow-md">
+      <i data-lucide="plus" class="w-6 h-6 stroke-[3]"></i>
+    </a>
+    <a href="wallets.html" class="flex flex-col items-center gap-1 text-ink dark:text-white font-bold">
+      <i data-lucide="wallet" class="w-5 h-5"></i>
+      <span class="text-[10px]">帳本</span>
+    </a>
+    <a href="settings.html" class="flex flex-col items-center gap-1 text-muted hover:text-ink dark:hover:text-white">
+      <i data-lucide="settings" class="w-5 h-5"></i>
+      <span class="text-[10px]">設定</span>
+    </a>
+  </nav>
+
+  <!-- 彈窗：建立新共同帳本 -->
+  <div id="createWalletModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-[#141414] rounded-2xl p-6 space-y-4 hairline shadow-xl">
+      <div class="flex justify-between items-center pb-2 border-b border-line dark:border-[#222]">
+        <h3 class="text-sm font-bold">建立新的共同帳本</h3>
+        <button onclick="document.getElementById('createWalletModal').classList.add('hidden')" class="text-muted hover:text-ink">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-muted mb-1">帳本名稱</label>
+          <input type="text" placeholder="例如：日本旅行共同基金、生活雜支" class="w-full px-3 py-2 rounded-xl bg-bg dark:bg-[#1A1A1A] hairline">
+        </div>
+      </div>
+      <button onclick="alert('成功建立共同帳本！已自動為您生成邀請碼。'); document.getElementById('createWalletModal').classList.add('hidden')" class="w-full py-2.5 rounded-xl bg-acid text-black font-bold text-xs mt-2">
+        確認建立
+      </button>
+    </div>
+  </div>
+
+  <!-- 彈窗：加入共同帳本 -->
+  <div id="joinModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-[#141414] rounded-2xl p-6 space-y-4 hairline shadow-xl">
+      <div class="flex justify-between items-center pb-2 border-b border-line dark:border-[#222]">
+        <h3 class="text-sm font-bold">輸入邀請碼加入他人帳本</h3>
+        <button onclick="document.getElementById('joinModal').classList.add('hidden')" class="text-muted hover:text-ink">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-2 text-xs">
+        <label class="block text-muted">請輸入 6 碼英數代碼</label>
+        <input type="text" placeholder="例如：KIIRO-8820" class="w-full px-3 py-2.5 rounded-xl bg-bg dark:bg-[#1A1A1A] hairline font-mono text-center text-base uppercase font-bold">
+      </div>
+      <button onclick="alert('驗證成功！已成功加入此共同帳本。'); document.getElementById('joinModal').classList.add('hidden')" class="w-full py-2.5 rounded-xl bg-acid text-black font-bold text-xs mt-2">
+        驗證並加入
+      </button>
+    </div>
+  </div>
+
+  <script>
+    lucide.createIcons();
+    function toggleDarkMode() {
+      document.documentElement.classList.toggle('dark');
+    }
+  </script>
+</body>
+</html>

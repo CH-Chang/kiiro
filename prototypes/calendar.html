@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KIIRO · 日曆記帳主頁</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            acid: {
+              DEFAULT: '#EAFF00',
+              hover: '#D6EB00',
+              light: '#FAFFB8',
+            },
+            // 溫暖高級深灰
+            charcoal: {
+              bg: '#161618',
+              surface: '#202024',
+              border: '#2D2D33',
+              text: '#F3F3F5',
+              muted: '#8E8E98',
+            },
+            ink: '#141414',
+            muted: '#76746C',
+            line: '#E6E4DD',
+            bg: '#F6F5F1',
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Inter', 'Noto Sans TC', sans-serif; }
+    .hairline { border: 1px solid #EAEAEA; }
+    .dark .hairline { border: 1px solid #282828; }
+  </style>
+</head>
+<body class="bg-bg dark:bg-charcoal-bg text-ink dark:text-charcoal-text min-h-screen flex flex-col transition-colors">
+
+  <!-- 頂部導航 -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-charcoal-surface/90 backdrop-blur-md border-b border-line dark:border-charcoal-border">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      
+      <!-- 品牌 Logo -->
+      <a href="index.html" class="flex items-center gap-3">
+        <div class="w-7 h-7 rounded-lg bg-acid flex items-center justify-center font-black text-xs text-black">
+          K
+        </div>
+        <div>
+          <span class="text-sm font-black tracking-tight text-ink dark:text-white">KIIRO</span>
+          <span class="text-[11px] text-muted hidden sm:inline ml-1">留白生活，螢光標記</span>
+        </div>
+      </a>
+
+      <!-- 帳本切換器 -->
+      <div class="relative">
+        <button onclick="document.getElementById('walletDropdown').classList.toggle('hidden')" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#1A1A1A] hairline hover:border-ink transition text-xs">
+          <span class="w-2 h-2 rounded-full bg-acid"></span>
+          <span class="font-medium">台北小窩共同帳本</span>
+          <span class="text-muted text-[10px]">[3人]</span>
+          <i data-lucide="chevron-down" class="w-3 h-3 text-muted"></i>
+        </button>
+
+        <div id="walletDropdown" class="hidden absolute top-11 left-1/2 -translate-x-1/2 w-60 bg-white dark:bg-[#181818] hairline rounded-xl shadow-lg p-1.5 z-50 text-xs">
+          <button class="w-full text-left px-3 py-2 rounded-lg bg-line/40 dark:bg-zinc-800 flex items-center justify-between font-medium">
+            <span>台北小窩共同帳本 (3人)</span>
+            <span class="text-[10px] bg-acid text-black px-1.5 py-0.5 rounded font-bold">使用中</span>
+          </button>
+          <button class="w-full text-left px-3 py-2 rounded-lg hover:bg-line/40 dark:hover:bg-zinc-800 text-muted mt-0.5">
+            我的個人私有帳本
+          </button>
+          <div class="border-t border-line dark:border-zinc-800 my-1"></div>
+          <a href="wallets.html" class="block w-full text-left px-3 py-1.5 text-muted hover:text-ink text-[11px]">
+            + 前往帳本管理專區
+          </a>
+        </div>
+      </div>
+
+      <!-- 桌面版主導航 -->
+      <nav class="hidden md:flex items-center gap-1 text-xs font-medium">
+        <a href="calendar.html" class="px-3 py-1.5 rounded-lg bg-ink text-white dark:bg-white dark:text-black">日曆記帳</a>
+        <a href="cards.html" class="px-3 py-1.5 rounded-lg text-muted hover:text-ink dark:hover:text-white hover:bg-line/50 transition">信用卡夾</a>
+        <a href="channels.html" class="px-3 py-1.5 rounded-lg text-muted hover:text-ink dark:hover:text-white hover:bg-line/50 transition">通路與活動</a>
+        <a href="wallets.html" class="px-3 py-1.5 rounded-lg text-muted hover:text-ink dark:hover:text-white hover:bg-line/50 transition">帳本管理</a>
+        <a href="record.html" class="px-3 py-1.5 rounded-lg bg-acid hover:bg-acid-hover text-black font-bold flex items-center gap-1 transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          記一筆
+        </a>
+        <a href="settings.html" class="px-3 py-1.5 rounded-lg text-muted hover:text-ink dark:hover:text-white hover:bg-line/50 transition">個人設定</a>
+        <button onclick="toggleDarkMode()" class="p-1.5 ml-2 rounded-lg text-muted hover:bg-line/50">
+          <i data-lucide="sun-moon" class="w-4 h-4"></i>
+        </button>
+      </nav>
+
+    </div>
+  </header>
+
+  <!-- 主內容區 (日曆為主 + 側邊支出與圓餅圖分析) -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 w-full space-y-6">
+
+    <!-- 頂部月度生活概覽橫幅 -->
+    <div class="bg-white dark:bg-[#141414] rounded-2xl p-6 hairline flex flex-wrap items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-muted">本月生活總計</span>
+          <span class="text-xs text-muted">· 2026 年 9 月</span>
+        </div>
+        <div class="flex items-baseline gap-4">
+          <span class="text-3xl font-extrabold font-mono text-ink dark:text-white">NT$ 24,580</span>
+          <span class="text-sm font-mono text-muted line-through">原價 $25,430</span>
+          <span class="px-2 py-0.5 rounded-md bg-acid text-black font-bold text-xs font-mono">已省下回饋 -NT$ 850</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <a href="record.html" class="px-4 py-2.5 rounded-xl bg-acid hover:bg-acid-hover text-black font-bold text-xs flex items-center gap-1.5 shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>記一筆支出</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- 雙欄佈局：左 7 欄日曆，右 5 欄選定日明細與圓餅圖 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      
+      <!-- ============================================================ -->
+      <!-- 左欄 (7 欄)：日曆記帳全景 (Calendar Grid)                    -->
+      <!-- ============================================================ -->
+      <section class="lg:col-span-7 bg-white dark:bg-[#141414] rounded-2xl hairline p-5 sm:p-6 space-y-4">
+        
+        <!-- 日曆月份切換列 -->
+        <div class="flex items-center justify-between pb-2 border-b border-line dark:border-[#222]">
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-bold text-ink dark:text-white">2026 年 9 月</h2>
+            <span class="text-xs text-muted">共 18 筆支出</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button class="p-1.5 rounded-lg hairline text-muted hover:text-ink"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+            <button class="px-2.5 py-1 text-xs font-medium hairline rounded-lg">今天</button>
+            <button class="p-1.5 rounded-lg hairline text-muted hover:text-ink"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+          </div>
+        </div>
+
+        <!-- 星期列標頭 -->
+        <div class="grid grid-cols-7 text-center text-xs text-muted font-medium py-1">
+          <span class="text-red-500">日</span>
+          <span>一</span>
+          <span>二</span>
+          <span>三</span>
+          <span>四</span>
+          <span>五</span>
+          <span class="text-blue-500">六</span>
+        </div>
+
+        <!-- 日曆網格 (每格包含日期、花費、點擊切換) -->
+        <div class="grid grid-cols-7 gap-1.5 sm:gap-2 text-xs">
+          
+          <!-- 8 月補白 -->
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl bg-bg/50 dark:bg-zinc-900/30 text-muted/40 font-mono text-[11px]">30</div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl bg-bg/50 dark:bg-zinc-900/30 text-muted/40 font-mono text-[11px]">31</div>
+
+          <!-- 9月 1 ~ 20 (簡化示意幾天) -->
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer">
+            <span class="text-[11px]">01</span>
+            <span class="text-[10px] text-muted">$450</span>
+          </div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer">
+            <span class="text-[11px]">02</span>
+            <span class="text-[10px] text-muted">$120</span>
+          </div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer">
+            <span class="text-[11px]">03</span>
+            <span class="text-[10px] text-muted">$680</span>
+          </div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer">
+            <span class="text-[11px]">04</span>
+          </div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer">
+            <span class="text-[11px] text-blue-500">05</span>
+            <span class="text-[10px] text-muted">$1,200</span>
+          </div>
+          
+          <!-- 第 2 週 -->
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px] text-red-500">06</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">07</span><span class="text-[10px] text-muted">$320</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">08</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">09</span><span class="text-[10px] text-muted">$890</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">10</span><span class="text-[10px] text-muted">$540</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">11</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px] text-blue-500">12</span><span class="text-[10px] text-muted">$2,100</span></div>
+
+          <!-- 第 3 週 -->
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px] text-red-500">13</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">14</span><span class="text-[10px] text-muted">$430</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">15</span><span class="text-[10px] text-muted">$1,500</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">16</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">17</span><span class="text-[10px] text-muted">$290</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">18</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px] text-blue-500">19</span><span class="text-[10px] text-muted">$1,850</span></div>
+
+          <!-- 第 4 週 (重要交易日) -->
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px] text-red-500">20</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer">
+            <span class="text-[11px]">21</span>
+            <span class="text-[10px] text-muted font-bold">$350</span>
+          </div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer">
+            <span class="text-[11px]">22</span>
+            <div class="text-[10px] text-ink dark:text-white font-bold flex items-center justify-between">
+              <span>$404</span>
+              <span class="w-1.5 h-1.5 rounded-full bg-acid"></span>
+            </div>
+          </div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">23</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer">
+            <span class="text-[11px]">24</span>
+            <div class="text-[10px] text-ink dark:text-white font-bold flex items-center justify-between">
+              <span>$833</span>
+              <span class="w-1.5 h-1.5 rounded-full bg-acid"></span>
+            </div>
+          </div>
+          
+          <!-- 9/25 (ACTIVE SELECTED DAY) 螢光標記 -->
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl border-2 border-black dark:border-acid bg-acid/15 font-mono flex flex-col justify-between cursor-pointer shadow-sm">
+            <div class="flex justify-between items-center">
+              <span class="text-[11px] font-bold text-ink dark:text-white">25</span>
+              <span class="text-[9px] bg-acid text-black font-bold px-1 rounded">選中</span>
+            </div>
+            <div class="text-[11px] text-ink dark:text-white font-extrabold flex items-center justify-between">
+              <span>$2,214</span>
+              <span class="w-2 h-2 rounded-full bg-acid"></span>
+            </div>
+          </div>
+
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline hover:border-ink transition font-mono flex flex-col justify-between cursor-pointer">
+            <span class="text-[11px] text-blue-500">26</span>
+          </div>
+
+          <!-- 第 5 週 -->
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px] text-red-500">27</span><span class="text-[10px] text-muted">$620</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">28</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">29</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl hairline font-mono flex flex-col justify-between cursor-pointer"><span class="text-[11px]">30</span></div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl bg-bg/50 dark:bg-zinc-900/30 text-muted/40 font-mono text-[11px]">01</div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl bg-bg/50 dark:bg-zinc-900/30 text-muted/40 font-mono text-[11px]">02</div>
+          <div class="h-16 sm:h-20 p-1.5 rounded-xl bg-bg/50 dark:bg-zinc-900/30 text-muted/40 font-mono text-[11px]">03</div>
+
+        </div>
+
+        <div class="text-[11px] text-muted flex items-center gap-3 pt-2">
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-acid"></span> 螢光黃圓點：當日有使用信用卡回饋折抵</span>
+          <span>點選任一天即可在右側查看明細或記帳</span>
+        </div>
+
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- 右欄 (5 欄)：當日選中明細 + 本月類別圓餅圖 (Pie Chart)         -->
+      <!-- ============================================================ -->
+      <section class="lg:col-span-5 space-y-6">
+
+        <!-- 區塊 A: 9月25日 選定日期明細清單 -->
+        <div class="bg-white dark:bg-[#141414] rounded-2xl hairline p-5 space-y-4">
+          
+          <div class="flex items-center justify-between pb-2 border-b border-line dark:border-[#222]">
+            <div>
+              <h3 class="text-sm font-bold text-ink dark:text-white">9 月 25 日 (週五) 開銷</h3>
+              <p class="text-[11px] text-muted">當日 1 筆支出 · 實付 NT$ 2,214</p>
+            </div>
+            <a href="record.html" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-acid text-black">
+              + 記這天
+            </a>
+          </div>
+
+          <!-- 當日支出項目 -->
+          <div class="p-3.5 rounded-xl bg-bg dark:bg-[#1A1A1A] hairline space-y-2">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-ink dark:text-white">鼎泰豐 · 家庭晚餐聚會</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-line dark:bg-[#282828] text-muted">餐飲</span>
+                </div>
+                <div class="text-[11px] text-muted mt-1">
+                  19:30 · 👤 Alex 代付 · 💳 台新 @GoGo
+                </div>
+              </div>
+              <div class="text-right font-mono">
+                <div class="text-sm font-bold text-ink dark:text-white">NT$ 2,214</div>
+                <div class="text-[10px] text-muted line-through">$2,300</div>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-line dark:border-[#282828] flex justify-between items-center text-xs">
+              <span class="text-muted text-[11px]">套用行動加碼 3.8%</span>
+              <span class="px-1.5 py-0.5 rounded bg-acid text-black font-bold text-[10px] font-mono">
+                省下 -NT$ 86
+              </span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 區塊 B: 本月消費分類圓餅圖 (SVG Doughnut Chart) -->
+        <div class="bg-white dark:bg-[#141414] rounded-2xl hairline p-5 space-y-4">
+          
+          <div class="flex items-center justify-between pb-2 border-b border-line dark:border-[#222]">
+            <h3 class="text-sm font-bold text-ink dark:text-white">9 月消費分類佔比</h3>
+            <span class="text-[11px] text-muted font-mono">TOTAL: $24,580</span>
+          </div>
+
+          <!-- 圓餅圖與圖例並排 -->
+          <div class="flex flex-col sm:flex-row items-center gap-6 pt-1">
+            
+            <!-- 精緻純 SVG 環形圖 (Doughnut Chart) -->
+            <div class="relative w-32 h-32 shrink-0">
+              <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                <!-- 底部軌道 -->
+                <path class="text-line dark:text-[#222]" stroke-width="4.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                <!-- 餐飲美食 45% (螢光黃) -->
+                <path stroke="#EAFF00" stroke-width="4.8" stroke-dasharray="45, 100" stroke-linecap="round" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                <!-- 生活採買 30% (深墨黑/白) -->
+                <path class="text-ink dark:text-white" stroke-width="4.5" stroke-dasharray="30, 100" stroke-dashoffset="-45" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                <!-- 交通接送 15% (灰) -->
+                <path class="text-muted" stroke-width="4.5" stroke-dasharray="15, 100" stroke-dashoffset="-75" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span class="text-[10px] text-muted">餐飲最大宗</span>
+                <span class="text-sm font-black font-mono">45%</span>
+              </div>
+            </div>
+
+            <!-- 圖例與金額列表 -->
+            <div class="flex-1 w-full space-y-2 text-xs">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-acid"></span>
+                  <span class="font-medium text-ink dark:text-white">餐飲美食 (45%)</span>
+                </div>
+                <span class="font-mono font-bold">$11,061</span>
+              </div>
+
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-ink dark:bg-white"></span>
+                  <span class="font-medium text-ink dark:text-white">生活採買 (30%)</span>
+                </div>
+                <span class="font-mono font-bold">$7,374</span>
+              </div>
+
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-muted"></span>
+                  <span class="font-medium text-ink dark:text-white">交通出行 (15%)</span>
+                </div>
+                <span class="font-mono font-bold">$3,687</span>
+              </div>
+
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-line dark:bg-[#333]"></span>
+                  <span class="font-medium text-ink dark:text-white">其他一般 (10%)</span>
+                </div>
+                <span class="font-mono font-bold">$2,458</span>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+    </div>
+
+  </main>
+
+  <!-- 行動端底部導航列 -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#141414]/95 backdrop-blur-md border-t border-line dark:border-[#222] px-6 py-2 flex items-center justify-around z-30">
+    <a href="calendar.html" class="flex flex-col items-center gap-1 text-ink dark:text-white font-bold">
+      <i data-lucide="calendar" class="w-5 h-5"></i>
+      <span class="text-[10px]">日曆</span>
+    </a>
+    <a href="cards.html" class="flex flex-col items-center gap-1 text-muted hover:text-ink dark:hover:text-white">
+      <i data-lucide="credit-card" class="w-5 h-5"></i>
+      <span class="text-[10px]">卡夾</span>
+    </a>
+    <a href="record.html" class="-mt-5 w-11 h-11 rounded-full bg-acid text-black flex items-center justify-center font-bold shadow-md">
+      <i data-lucide="plus" class="w-6 h-6 stroke-[3]"></i>
+    </a>
+    <a href="wallets.html" class="flex flex-col items-center gap-1 text-muted hover:text-ink dark:hover:text-white">
+      <i data-lucide="wallet" class="w-5 h-5"></i>
+      <span class="text-[10px]">帳本</span>
+    </a>
+    <a href="settings.html" class="flex flex-col items-center gap-1 text-muted hover:text-ink dark:hover:text-white">
+      <i data-lucide="settings" class="w-5 h-5"></i>
+      <span class="text-[10px]">設定</span>
+    </a>
+  </nav>
+
+  <script>
+    lucide.createIcons();
+    function toggleDarkMode() {
+      document.documentElement.classList.toggle('dark');
+    }
+  </script>
+</body>
+</html>

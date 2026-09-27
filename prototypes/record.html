@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KIIRO · 記錄新支出</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            acid: {
+              DEFAULT: '#EAFF00',
+              hover: '#D6EB00',
+              light: '#FAFFB8',
+            },
+            ink: '#141414',
+            muted: '#76746C',
+            line: '#E6E4DD',
+            bg: '#F6F5F1',
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Noto Sans TC 全面引入 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Noto Sans TC', sans-serif; }
+    .hairline { border: 1px solid #E5E5E5; }
+    .dark .hairline { border: 1px solid #222222; }
+    /* 鍵盤數字無旋鈕 */
+    input[type=number]::-webkit-inner-spin-button, 
+    input[type=number]::-webkit-outer-spin-button { 
+      -webkit-appearance: none; 
+      margin: 0; 
+    }
+    .custom-dropdown-open {
+      animation: dropdownSlide 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes dropdownSlide {
+      from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+  </style>
+</head>
+<body class="bg-bg dark:bg-[#070707] text-ink dark:text-[#F0F0F0] min-h-screen flex flex-col transition-colors">
+
+  <!-- 頂部導航 -->
+  <header class="sticky top-0 z-40 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-line dark:border-[#222]">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      
+      <a href="index.html" class="flex items-center gap-3">
+        <div class="w-7 h-7 rounded-lg bg-acid flex items-center justify-center font-black text-xs text-black">
+          K
+        </div>
+        <div>
+          <span class="text-sm font-black tracking-tight text-ink dark:text-white">KIIRO</span>
+          <span class="text-[11px] text-muted hidden sm:inline ml-1">記錄支出</span>
+        </div>
+      </a>
+
+      <!-- 導航連結 -->
+      <nav class="hidden md:flex items-center gap-1 text-xs font-medium">
+        <a href="calendar.html" class="px-3 py-1.5 rounded-lg text-muted hover:text-ink dark:hover:text-white transition">日曆記帳</a>
+        <a href="cards.html" class="px-3 py-1.5 rounded-lg text-muted hover:text-ink dark:hover:text-white transition">信用卡夾</a>
+        <a href="channels.html" class="px-3 py-1.5 rounded-lg text-muted hover:text-ink dark:hover:text-white transition">通路與活動</a>
+        <a href="wallets.html" class="px-3 py-1.5 rounded-lg text-muted hover:text-ink dark:hover:text-white transition">帳本管理</a>
+        <a href="record.html" class="px-3 py-1.5 rounded-lg bg-acid text-black font-bold flex items-center gap-1">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          記一筆
+        </a>
+        <a href="settings.html" class="px-3 py-1.5 rounded-lg text-muted hover:text-ink dark:hover:text-white transition">個人設定</a>
+        <button onclick="toggleDarkMode()" class="p-1.5 ml-2 rounded-lg text-muted hover:text-ink">
+          <i data-lucide="sun-moon" class="w-4 h-4"></i>
+        </button>
+      </nav>
+
+    </div>
+  </header>
+
+  <!-- 主內容區：以金額為主角，主次分明，手刻下拉選單 -->
+  <main class="max-w-xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 w-full space-y-6">
+
+    <!-- 頂部次要資訊：所屬帳本與日期快速切換 -->
+    <div class="flex items-center justify-between text-xs">
+      <!-- 手刻自訂帳本下拉 -->
+      <div class="relative">
+        <button type="button" onclick="toggleCustomDropdown('walletOptions')" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#141414] hairline hover:border-ink transition font-medium">
+          <span class="w-2 h-2 rounded-full bg-acid"></span>
+          <span id="selectedWalletText">台北小窩共同帳本 (3人)</span>
+          <i data-lucide="chevron-down" class="w-3 h-3 text-muted"></i>
+        </button>
+        <!-- 手刻下拉清單 -->
+        <div id="walletOptions" class="hidden absolute top-9 left-0 w-56 bg-white dark:bg-[#181818] hairline rounded-xl shadow-xl p-1 z-30 custom-dropdown-open text-xs">
+          <button type="button" onclick="selectWallet('台北小窩共同帳本 (3人)')" class="w-full text-left px-3 py-2 rounded-lg bg-line/40 dark:bg-zinc-800 font-medium">
+            台北小窩共同帳本 (3人)
+          </button>
+          <button type="button" onclick="selectWallet('我的個人私密日常帳本')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-line/40 text-muted mt-0.5">
+            我的個人私密日常帳本
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1 font-mono text-muted">
+        <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+        <input type="date" value="2026-09-25" class="bg-transparent font-medium text-xs focus:outline-none cursor-pointer">
+      </div>
+    </div>
+
+    <!-- 核心焦點 1：超大字金額 Hero Display (主次分明，金額放最上面) -->
+    <div class="bg-white dark:bg-[#141414] rounded-3xl p-6 sm:p-8 hairline space-y-2 text-center shadow-xs">
+      <div class="text-[11px] font-medium tracking-wider text-muted uppercase">消費金額 (原價面額)</div>
+      
+      <div class="flex items-baseline justify-center gap-2">
+        <span class="text-2xl font-light text-muted font-mono">NT$</span>
+        <input id="inputAmount" type="number" value="1200" oninput="calculatePreview()" class="w-64 text-center text-4xl sm:text-5xl font-black font-mono tracking-tight bg-transparent focus:outline-none text-ink dark:text-white" placeholder="0">
+      </div>
+
+      <!-- 說明備註小輸入 -->
+      <div class="pt-2">
+        <input id="noteInput" type="text" placeholder="點此輸入備註 (如：全聯買菜、鼎泰豐晚餐)..." class="w-full text-center text-xs text-muted hover:text-ink dark:hover:text-white focus:text-ink dark:focus:text-white bg-transparent focus:outline-none py-1">
+      </div>
+    </div>
+
+    <!-- 核心焦點 2：兩層式支付方式（支付工具 ➔ 底層綁定信用卡） -->
+    <div class="bg-white dark:bg-[#141414] rounded-2xl p-5 sm:p-6 hairline space-y-4">
+      
+      <div class="flex items-center justify-between pb-2 border-b border-line dark:border-[#222]">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-acid"></span>
+          <span class="text-xs font-bold text-ink dark:text-white">付款方式與底層卡片組合</span>
+        </div>
+        <span class="text-[10px] text-muted font-mono">雙層結構精算</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        
+        <!-- 第一層：支付工具 / 渠道 (LINE Pay, 街口, 實體卡, 現金) -->
+        <div class="space-y-1.5">
+          <label class="text-[11px] text-muted font-medium">第一層：支付工具 (Gateway)</label>
+          
+          <!-- 手刻自訂下拉 1 -->
+          <div class="relative">
+            <button type="button" onclick="toggleCustomDropdown('toolDropdown')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-bg dark:bg-[#1A1A1A] hairline text-xs font-medium hover:border-ink transition text-left">
+              <span id="selectedToolText" class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                LINE Pay 行動支付
+              </span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-muted"></i>
+            </button>
+
+            <div id="toolDropdown" class="hidden absolute top-11 left-0 right-0 bg-white dark:bg-[#181818] hairline rounded-xl shadow-xl p-1 z-30 custom-dropdown-open text-xs">
+              <button type="button" onclick="selectTool('LINE Pay 行動支付', 'linepay')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-bg dark:hover:bg-zinc-800 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span> LINE Pay 行動支付
+              </button>
+              <button type="button" onclick="selectTool('Apple Pay 感應支付', 'applepay')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-bg dark:hover:bg-zinc-800 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-blue-500"></span> Apple Pay 感應支付
+              </button>
+              <button type="button" onclick="selectTool('實體信用卡感應/插卡', 'physical')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-bg dark:hover:bg-zinc-800 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-purple-500"></span> 實體信用卡感應/插卡
+              </button>
+              <button type="button" onclick="selectTool('現金支付 (無折抵)', 'cash')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-bg dark:hover:bg-zinc-800 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-stone-400"></span> 現金支付 (無折抵)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 第二層：底層綁定信用卡 (Underlying Card) -->
+        <div class="space-y-1.5" id="cardSelectWrapper">
+          <label class="text-[11px] text-muted font-medium">第二層：底層扣款信用卡 (Alex 私有)</label>
+          
+          <!-- 手刻自訂下拉 2 -->
+          <div class="relative">
+            <button type="button" onclick="toggleCustomDropdown('cardDropdown')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-bg dark:bg-[#1A1A1A] hairline text-xs font-medium hover:border-ink transition text-left">
+              <span id="selectedCardText" class="truncate">
+                台新 @GoGo 黑狗卡 (3.8% 加碼中)
+              </span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-muted shrink-0 ml-1"></i>
+            </button>
+
+            <div id="cardDropdown" class="hidden absolute top-11 left-0 right-0 bg-white dark:bg-[#181818] hairline rounded-xl shadow-xl p-1 z-30 custom-dropdown-open text-xs">
+              <div class="text-[10px] text-muted px-2 py-1 font-mono">台新銀行</div>
+              <button type="button" onclick="selectCard('台新 @GoGo 黑狗卡 (3.8% 加碼中)', 'gogo')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-bg dark:hover:bg-zinc-800 font-medium">
+                台新 @GoGo 黑狗卡 (末4碼 8820)
+              </button>
+              <div class="text-[10px] text-muted px-2 py-1 font-mono pt-1">台北富邦</div>
+              <button type="button" onclick="selectCard('富邦 J 卡 (國內 1.5% · 日韓 5%)', 'fubon')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-bg dark:hover:bg-zinc-800 font-medium">
+                富邦 J 卡 (末4碼 3319)
+              </button>
+              <div class="text-[10px] text-muted px-2 py-1 font-mono pt-1">國泰世華</div>
+              <button type="button" onclick="selectCard('國泰 CUBE 卡 (樂饗購 3%)', 'cube')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-bg dark:hover:bg-zinc-800 font-medium">
+                國泰 CUBE 卡 (末4碼 5521)
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- 核心焦點 3：消費通路膠囊標籤 (直覺點選) -->
+    <div class="space-y-2">
+      <div class="flex items-center justify-between">
+        <label class="text-xs text-muted font-medium">消費通路 / 商家 (自動比對檔期加碼)</label>
+        <a href="channels.html" class="text-[11px] text-muted hover:text-ink underline">+ 通路與活動管理</a>
+      </div>
+
+      <!-- 通路按鈕橫向排開 (手感絕佳) -->
+      <div class="flex flex-wrap gap-2 text-xs">
+        <button type="button" onclick="selectChannel('restaurant', '餐飲美食')" id="ch-restaurant" class="ch-btn px-3 py-2 rounded-xl bg-acid text-black font-bold transition">
+          餐飲美食
+        </button>
+        <button type="button" onclick="selectChannel('pxmart', '全聯福利中心')" id="ch-pxmart" class="ch-btn px-3 py-2 rounded-xl bg-white dark:bg-[#141414] hairline text-muted hover:text-ink transition">
+          全聯福利中心
+        </button>
+        <button type="button" onclick="selectChannel('ubereats', 'Uber Eats / 外送')" id="ch-ubereats" class="ch-btn px-3 py-2 rounded-xl bg-white dark:bg-[#141414] hairline text-muted hover:text-ink transition">
+          Uber Eats / 外送
+        </button>
+        <button type="button" onclick="selectChannel('transit', '交通大眾運具')" id="ch-transit" class="ch-btn px-3 py-2 rounded-xl bg-white dark:bg-[#141414] hairline text-muted hover:text-ink transition">
+          交通接送
+        </button>
+        <button type="button" onclick="selectChannel('other', '全通路一般消費')" id="ch-other" class="ch-btn px-3 py-2 rounded-xl bg-white dark:bg-[#141414] hairline text-muted hover:text-ink transition">
+          全通路一般
+        </button>
+      </div>
+    </div>
+
+    <!-- 核心焦點 4：即時回饋折抵動態試算 (含活動檔期起訖提示) -->
+    <div class="bg-white dark:bg-[#141414] rounded-2xl hairline p-5 space-y-3">
+      
+      <div class="flex items-start justify-between">
+        <div>
+          <div class="text-[10px] uppercase font-mono tracking-wider text-muted">MATCHED CAMPAIGN / 檔期活動</div>
+          <div id="ruleTitle" class="text-xs font-bold text-ink dark:text-white mt-0.5">
+            LINE Pay 綁定 @GoGo 美食加碼 3.8%
+          </div>
+          <div id="rulePeriod" class="text-[10px] text-muted font-mono mt-0.5">
+            活動期間：2026.07.01 ~ 2026.12.31 (有效檔期內)
+          </div>
+        </div>
+        <span class="px-2 py-0.5 rounded bg-acid text-black text-[10px] font-bold">
+          檔期進行中
+        </span>
+      </div>
+
+      <!-- 金額對比與回饋結果 -->
+      <div class="pt-3 border-t border-line dark:border-[#222] flex items-end justify-between">
+        <div>
+          <span class="text-xs text-muted">扣除回饋後實付淨額</span>
+          <div id="previewNet" class="text-2xl font-black font-mono text-ink dark:text-white mt-0.5">
+            NT$ 1,154
+          </div>
+        </div>
+
+        <div class="text-right">
+          <span class="text-xs text-muted">卡片現省</span>
+          <div id="previewCashback" class="text-sm font-bold font-mono text-black dark:text-acid mt-0.5 bg-acid px-2 py-0.5 rounded">
+            - NT$ 46
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 送出按鈕 (具備彈性縮放回饋 active:scale-95) -->
+    <button onclick="recordExpense()" class="w-full py-4 rounded-2xl bg-acid hover:bg-acid-hover active:scale-[0.99] text-black font-bold text-sm tracking-wider uppercase shadow-md transition-all">
+      確認記錄此筆支出
+    </button>
+
+  </main>
+
+  <script>
+    lucide.createIcons();
+    function toggleDarkMode() {
+      document.documentElement.classList.toggle('dark');
+    }
+
+    // 自訂手刻下拉控制
+    function toggleCustomDropdown(id) {
+      const el = document.getElementById(id);
+      const isHidden = el.classList.contains('hidden');
+      // 先關閉所有其他下拉
+      document.querySelectorAll('[id$="Dropdown"], [id$="Options"]').forEach(d => d.classList.add('hidden'));
+      if (isHidden) el.classList.remove('hidden');
+    }
+
+    // 點擊空白處關閉下拉
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('button')) {
+        document.querySelectorAll('[id$="Dropdown"], [id$="Options"]').forEach(d => d.classList.add('hidden'));
+      }
+    });
+
+    function selectWallet(name) {
+      document.getElementById('selectedWalletText').textContent = name;
+      document.getElementById('walletOptions').classList.add('hidden');
+    }
+
+    let currentTool = 'linepay';
+    function selectTool(name, tool) {
+      currentTool = tool;
+      document.getElementById('selectedToolText').innerHTML = name;
+      document.getElementById('toolDropdown').classList.add('hidden');
+      
+      const cardWrapper = document.getElementById('cardSelectWrapper');
+      if (tool === 'cash') {
+        cardWrapper.style.opacity = '0.4';
+        cardWrapper.style.pointerEvents = 'none';
+      } else {
+        cardWrapper.style.opacity = '1';
+        cardWrapper.style.pointerEvents = 'auto';
+      }
+      calculatePreview();
+    }
+
+    let currentCard = 'gogo';
+    function selectCard(name, card) {
+      currentCard = card;
+      document.getElementById('selectedCardText').textContent = name;
+      document.getElementById('cardDropdown').classList.add('hidden');
+      calculatePreview();
+    }
+
+    let currentChannel = 'restaurant';
+    function selectChannel(ch, name) {
+      currentChannel = ch;
+      document.querySelectorAll('.ch-btn').forEach(btn => {
+        btn.className = "ch-btn px-3 py-2 rounded-xl bg-white dark:bg-[#141414] hairline text-muted hover:text-ink transition";
+      });
+      document.getElementById(`ch-${ch}`).className = "ch-btn px-3 py-2 rounded-xl bg-acid text-black font-bold transition";
+      calculatePreview();
+    }
+
+    function calculatePreview() {
+      const amount = parseFloat(document.getElementById('inputAmount').value) || 0;
+      let rate = 0;
+      let title = "全通路一般消費 (0.5%)";
+      let period = "常態基礎回饋 · 無起訖限制";
+
+      if (currentTool === 'cash') {
+        rate = 0;
+        title = "現金交易無折抵";
+        period = "無套用任何信用卡活動";
+      } else if (currentTool === 'linepay' && currentCard === 'gogo') {
+        rate = 0.038;
+        title = "LINE Pay 綁定 @GoGo 卡加碼 3.8%";
+        period = "活動期間：2026.07.01 ~ 2026.12.31 (有效檔期內)";
+      } else if (currentCard === 'fubon') {
+        rate = 0.015;
+        title = "富邦 J 卡國內消費 1.5%";
+        period = "活動期間：2026.01.01 ~ 2026.12.31";
+      } else if (currentCard === 'cube' && currentChannel === 'restaurant') {
+        rate = 0.03;
+        title = "國泰 CUBE 卡 樂饗購 3.0% (無上限)";
+        period = "權益方案期間：2026.01.01 ~ 2026.12.31";
+      } else {
+        rate = 0.005;
+        title = "一般基礎回饋 0.5%";
+        period = "常態基礎回饋";
+      }
+
+      const cashback = Math.round(amount * rate);
+      const net = Math.max(0, amount - cashback);
+
+      document.getElementById('ruleTitle').textContent = title;
+      document.getElementById('rulePeriod').textContent = period;
+      document.getElementById('previewCashback').textContent = `- NT$ ${cashback}`;
+      document.getElementById('previewNet').textContent = `NT$ ${net.toLocaleString()}`;
+    }
+
+    function recordExpense() {
+      alert('已成功記錄！已自動快照此活動檔期回饋，並扣抵當期卡片上限。');
+      window.location.href = 'calendar.html';
+    }
+  </script>
+</body>
+</html>

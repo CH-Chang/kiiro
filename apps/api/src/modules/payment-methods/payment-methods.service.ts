@@ -109,19 +109,6 @@ export class PaymentMethodsService {
     });
 
     const saved = await this.cardRepo.save(card);
-
-    // 自動為新卡片生成一筆「全通路常態一般消費回饋」活動規則
-    const baseRate = Number(dto.defaultCashbackRate ?? dto.baseCashbackRate ?? 1.0);
-    await this.ruleRepo.save(
-      this.ruleRepo.create({
-        paymentMethodId: saved.id,
-        campaignName: '全通路常態一般消費回饋',
-        rate: baseRate,
-        startDate: '2026-01-01',
-        endDate: '2029-12-31',
-      }),
-    );
-
     return this.getCard(saved.id);
   }
 

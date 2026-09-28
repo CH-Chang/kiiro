@@ -14,7 +14,8 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "esbuild"
+      "esbuild",
+      "@nestjs/core"
     ]
   },
   "packageManager": "pnpm@11.1.2"

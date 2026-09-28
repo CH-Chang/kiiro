@@ -133,7 +133,7 @@ export class SeedService implements OnModuleInit {
     for (const b of defaultBanks) {
       const bankData = {
         ...b,
-        logoUrl: `https://ec.tfmi.com.tw/Images/Bank/${b.code}.jpg`,
+        logoUrl: `/bank-logos/${b.code}.jpg`,
       };
       const exists = await bankRepo.findOne({ where: { code: b.code } });
       if (!exists) {

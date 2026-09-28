@@ -18,11 +18,16 @@ export const BankLogo: React.FC<BankLogoProps> = ({
   size = 'md',
   showName = false,
 }) => {
+  const [imgSrc, setImgSrc] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
 
   const code = bank?.code || bankCode || '';
   const name = bank?.shortName || bank?.name || bankName || '銀行';
-  const logoUrl = bank?.logoUrl || (code ? `https://ec.tfmi.com.tw/Images/Bank/${code}.jpg` : null);
+  const initialUrl = code
+    ? `/bank-logos/${code}.jpg`
+    : bank?.logoUrl || (code ? `https://raw.githubusercontent.com/eyzim/BankinTaiwan/master/assets/images/bankLogo/${code}.jpg` : null);
+
+  const currentSrc = imgSrc || initialUrl;
 
   // 尺寸規範
   const sizeClasses = {
@@ -39,12 +44,19 @@ export const BankLogo: React.FC<BankLogoProps> = ({
 
   return (
     <div className={`inline-flex items-center gap-1.5 ${className}`}>
-      {logoUrl && !loadError ? (
+      {currentSrc && !loadError ? (
         <div className="bg-white/95 dark:bg-white/90 p-0.5 rounded px-1 flex items-center justify-center shadow-xs border border-white/20">
           <img
-            src={logoUrl}
+            src={currentSrc}
             alt={name}
-            onError={() => setLoadError(true)}
+            onError={() => {
+              if (code && currentSrc.startsWith('/bank-logos/')) {
+                // 如果本地路徑失敗，嘗試遠端 GitHub raw
+                setImgSrc(`https://raw.githubusercontent.com/eyzim/BankinTaiwan/master/assets/images/bankLogo/${code}.jpg`);
+              } else {
+                setLoadError(true);
+              }
+            }}
             className={`${sizeClasses[size]} object-contain`}
             loading="lazy"
           />

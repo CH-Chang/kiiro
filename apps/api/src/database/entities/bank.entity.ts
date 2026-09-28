@@ -20,6 +20,9 @@ export class Bank {
   @Column({ type: 'text', nullable: true })
   icon: string;
 
+  @Column({ type: 'text', nullable: true })
+  logoUrl: string;
+
   @Column({ type: 'boolean', default: true })
   isSystem: boolean;
 

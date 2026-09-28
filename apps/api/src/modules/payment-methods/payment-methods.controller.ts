@@ -24,6 +24,31 @@ export class PaymentMethodsController {
     return this.service.getBanks();
   }
 
+  // 取得系統卡片產品庫 (所有使用者皆可查詢)
+  @Get('catalog')
+  async getCatalog() {
+    return this.service.getCatalog();
+  }
+
+  // 新增收錄至卡片庫 (系統卡片)
+  @Post('catalog')
+  async createCatalogCard(
+    @Body()
+    body: {
+      bankId?: string;
+      bankName: string;
+      cardName: string;
+      billingCycleDay?: number;
+      billingStatementDay?: number;
+      baseCashbackRate?: number;
+      defaultCashbackRate?: number;
+      cardColor?: string;
+      imageUrl?: string;
+    },
+  ) {
+    return this.service.createCatalogCard(body);
+  }
+
   @Get('cards')
   async getCards(@Query('userId') userId: string) {
     return this.service.getUserCards(userId || 'default-user');
@@ -39,14 +64,16 @@ export class PaymentMethodsController {
     @Body()
     body: {
       userId?: string;
+      catalogCardId?: string;
       bankId?: string;
-      bankName: string;
-      cardName: string;
+      bankName?: string;
+      cardName?: string;
       billingCycleDay?: number;
       billingStatementDay?: number;
       baseCashbackRate?: number;
       defaultCashbackRate?: number;
       cardColor?: string;
+      imageUrl?: string;
       last4Digits?: string;
       cardLastFour?: string;
       expiryDate?: string;

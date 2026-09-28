@@ -131,13 +131,95 @@ export class SeedService implements OnModuleInit {
     ];
 
     for (const b of defaultBanks) {
+      const bankData = {
+        ...b,
+        logoUrl: `https://ec.tfmi.com.tw/Images/Bank/${b.code}.jpg`,
+      };
       const exists = await bankRepo.findOne({ where: { code: b.code } });
       if (!exists) {
-        await bankRepo.save(bankRepo.create(b));
+        await bankRepo.save(bankRepo.create(bankData));
       } else {
-        // 同步更新名稱或顯示短名
-        Object.assign(exists, b);
+        Object.assign(exists, bankData);
         await bankRepo.save(exists);
+      }
+    }
+
+    // 7. 初始化系統卡片庫 (Card Catalog) 與常態一般消費活動規則
+    const cardRepo = this.dataSource.getRepository(PaymentMethod);
+    const ruleRepo = this.dataSource.getRepository(CashbackRule);
+
+    const catalogCardsSeed = [
+      {
+        bankCode: '013',
+        bankName: '國泰世華',
+        cardName: 'CUBE 卡',
+        cardColor: 'from-emerald-900 to-teal-800',
+        billingStatementDay: 15,
+        baseRule: { name: '全通路常態一般消費回饋', bonusRate: 0.3, monthlyCap: null },
+      },
+      {
+        bankCode: '808',
+        bankName: '玉山銀行',
+        cardName: 'Unicard',
+        cardColor: 'from-teal-900 to-emerald-700',
+        billingStatementDay: 10,
+        baseRule: { name: '全通路常態一般消費回饋', bonusRate: 1.0, monthlyCap: null },
+      },
+      {
+        bankCode: '812',
+        bankName: '台新銀行',
+        cardName: '@GoGo 悠遊御璽卡',
+        cardColor: 'from-rose-900 to-rose-700',
+        billingStatementDay: 7,
+        baseRule: { name: '全通路常態一般消費回饋', bonusRate: 0.5, monthlyCap: null },
+      },
+      {
+        bankCode: '012',
+        bankName: '台北富邦',
+        cardName: '富邦 J 卡',
+        cardColor: 'from-sky-900 to-blue-700',
+        billingStatementDay: 20,
+        baseRule: { name: '全通路常態一般消費回饋', bonusRate: 1.0, monthlyCap: null },
+      },
+      {
+        bankCode: '807',
+        bankName: '永豐銀行',
+        cardName: 'SPORT 卡',
+        cardColor: 'from-amber-900 to-orange-700',
+        billingStatementDay: 12,
+        baseRule: { name: '全通路常態一般消費回饋', bonusRate: 1.0, monthlyCap: null },
+      },
+    ];
+
+    for (const seed of catalogCardsSeed) {
+      const bank = await bankRepo.findOne({ where: { code: seed.bankCode } });
+      const existingCard = await cardRepo.findOne({
+        where: { cardName: seed.cardName, isCatalog: true },
+      });
+
+      if (!existingCard) {
+        const newCard = await cardRepo.save(
+          cardRepo.create({
+            bankId: bank?.id,
+            bankName: seed.bankName,
+            cardName: seed.cardName,
+            cardColor: seed.cardColor,
+            billingStatementDay: seed.billingStatementDay,
+            isCatalog: true,
+          }),
+        );
+
+        // 自動附帶一筆常態一般消費基礎活動規則
+        await ruleRepo.save(
+          ruleRepo.create({
+            paymentMethodId: newCard.id,
+            campaignName: seed.baseRule.name,
+            rate: seed.baseRule.bonusRate,
+            maxCashback: seed.baseRule.monthlyCap ?? undefined,
+            startDate: '2026-01-01',
+            endDate: '2029-12-31',
+          }),
+        );
       }
     }
   }

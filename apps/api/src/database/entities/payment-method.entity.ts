@@ -18,10 +18,10 @@ export class PaymentMethod {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ type: 'uuid' })
+  @Column({ type: 'uuid', nullable: true })
   userId: string;
 
-  @ManyToOne(() => User, (user) => user.paymentMethods, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, (user) => user.paymentMethods, { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'userId' })
   user: User;
 
@@ -37,6 +37,18 @@ export class PaymentMethod {
 
   @Column({ type: 'varchar', length: 100 })
   cardName: string;
+
+  // 卡片產品目錄標記 (true: 系統卡片字典; false: 使用者個人持卡)
+  @Column({ type: 'boolean', default: false })
+  isCatalog: boolean;
+
+  // 若為個人持卡，關聯之系統卡片產品 ID
+  @Column({ type: 'uuid', nullable: true })
+  catalogCardId: string;
+
+  // 卡面圖片（網址或 Base64 格式）
+  @Column({ type: 'text', nullable: true })
+  imageUrl: string;
 
   // 敏感資料：末四碼（AES-256 加密存儲）
   @Column({ type: 'text', nullable: true })

@@ -5,6 +5,8 @@ export enum WalletType {
 
 export enum WalletRole {
   OWNER = 'OWNER',
+  EDITOR = 'EDITOR',
+  VIEWER = 'VIEWER',
   MEMBER = 'MEMBER',
 }
 

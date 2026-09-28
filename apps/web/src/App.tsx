@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Header, WalletOption } from './components/Header.js';
-import { Navbar, NavTab } from './components/Navbar.js';
+import { DynamicIslandNavbar, NavTab } from './components/DynamicIslandNavbar.js';
+import { WalletOption } from './components/Header.js';
 import { LandingPage } from './pages/LandingPage.js';
 import { CalendarPage } from './pages/CalendarPage.js';
 import { CardsPage } from './pages/CardsPage.js';
@@ -55,9 +55,17 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-kinari text-neutral-900 dark:bg-charcoal dark:text-neutral-100 flex flex-col font-sans transition-colors duration-200">
-      {/* 頂部導覽列 */}
-      <Header
+    <div className="min-h-screen bg-kinari text-neutral-900 dark:bg-charcoal dark:text-neutral-100 flex flex-col font-sans transition-colors duration-200 relative overflow-x-hidden">
+      {/* 背景柔和氛圍漫射光暈 (襯托極致毛玻璃光學折射與磨砂質感) */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10">
+        <div className="absolute bottom-4 right-4 w-[380px] h-[380px] bg-acid/20 dark:bg-acid/12 rounded-full blur-[110px]" />
+        <div className="absolute top-12 left-1/4 w-[320px] h-[320px] bg-amber-200/25 dark:bg-neutral-800/40 rounded-full blur-[100px]" />
+      </div>
+
+      {/* 頂部/右下角 iOS 動態島導覽列 */}
+      <DynamicIslandNavbar
+        currentTab={currentTab}
+        onSelectTab={setCurrentTab}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode(!darkMode)}
         wallets={wallets}
@@ -65,9 +73,20 @@ export const App: React.FC = () => {
         onSelectWallet={setCurrentWalletId}
       />
 
-      {/* 主視圖內容 */}
-      <main className="flex-1 w-full max-w-2xl mx-auto">
-        {currentTab === 'calendar' && <CalendarPage walletId={currentWalletId} />}
+      {/* 主視圖內容 (帳本頁專屬偏左上開闊佈局，其餘頁面維持標準置中) */}
+      <main
+        className={`w-full flex-1 ${
+          currentTab === 'wallets'
+            ? 'p-0'
+            : 'max-w-6xl mx-auto px-4 sm:px-6 pt-16 md:pt-8 pb-16'
+        }`}
+      >
+        {currentTab === 'calendar' && (
+          <CalendarPage
+            walletId={currentWalletId}
+            onNavigateToRecord={() => setCurrentTab('record')}
+          />
+        )}
         {currentTab === 'cards' && <CardsPage />}
         {currentTab === 'record' && (
           <RecordPage
@@ -80,6 +99,10 @@ export const App: React.FC = () => {
           <WalletsPage
             currentWalletId={currentWalletId}
             onSelectWallet={setCurrentWalletId}
+            onNavigateToRecord={(walletId) => {
+              if (walletId) setCurrentWalletId(walletId);
+              setCurrentTab('record');
+            }}
           />
         )}
         {currentTab === 'settings' && (
@@ -90,9 +113,7 @@ export const App: React.FC = () => {
           />
         )}
       </main>
-
-      {/* 底部導覽列 */}
-      <Navbar currentTab={currentTab} onSelectTab={setCurrentTab} />
     </div>
   );
 };
+

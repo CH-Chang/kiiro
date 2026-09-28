@@ -1,11 +1,38 @@
 // API 串接與資料模型轉換
 const BASE_URL = '/api';
 
+export interface WalletMemberInfo {
+  id: string;
+  userId: string;
+  displayName: string;
+  email: string;
+  role: 'OWNER' | 'EDITOR' | 'VIEWER' | 'MEMBER';
+  joinedAt?: string;
+}
+
+export interface WalletSummary {
+  totalSpent: number;
+  totalCashback: number;
+  transactionCount: number;
+  recentTransactions: {
+    id: string;
+    amount: number;
+    netAmount: number;
+    cashback: number;
+    channelName: string;
+    note?: string;
+    date: string;
+  }[];
+}
+
 export interface Wallet {
   id: string;
   name: string;
   isShared: boolean;
   inviteCode: string;
+  currentUserRole?: 'OWNER' | 'EDITOR' | 'VIEWER' | 'MEMBER';
+  isOwner?: boolean;
+  membersCount?: number;
 }
 
 export interface PaymentTool {
@@ -83,11 +110,13 @@ export const api = {
         name: w.name,
         isShared: w.type === 'SHARED' || Boolean(w.isShared),
         inviteCode: w.inviteCode || '',
+        currentUserRole: w.currentUserRole || 'OWNER',
+        isOwner: w.isOwner ?? true,
+        membersCount: w.membersCount || 1,
       }));
     } catch {
       return [
-        { id: 'w-personal', name: '日常個人帳本', isShared: false, inviteCode: 'MY2026' },
-        { id: 'w-hk', name: '香港旅行專案', isShared: true, inviteCode: 'HK2026' },
+        { id: 'w-personal', name: '日常個人帳本', isShared: false, inviteCode: 'MY2026', currentUserRole: 'OWNER', isOwner: true, membersCount: 1 },
       ];
     }
   },
@@ -96,7 +125,7 @@ export const api = {
     const res = await fetch(`${BASE_URL}/wallets`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, name, type: isShared ? 'SHARED' : 'PERSONAL' }),
+      body: JSON.stringify({ userId, name, isShared }),
     });
     if (!res.ok) {
       throw new Error('建立帳本失敗');
@@ -107,7 +136,38 @@ export const api = {
       name: w.name,
       isShared: w.type === 'SHARED' || Boolean(w.isShared),
       inviteCode: w.inviteCode || '',
+      currentUserRole: 'OWNER',
+      isOwner: true,
+      membersCount: 1,
     };
+  },
+
+  async updateWallet(walletId: string, name: string, isShared?: boolean): Promise<Wallet> {
+    const res = await fetch(`${BASE_URL}/wallets/${walletId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, isShared }),
+    });
+    if (!res.ok) {
+      throw new Error('更新帳本失敗');
+    }
+    const w = await res.json();
+    return {
+      id: w.id,
+      name: w.name,
+      isShared: w.type === 'SHARED' || Boolean(w.isShared),
+      inviteCode: w.inviteCode || '',
+    };
+  },
+
+  async deleteWallet(walletId: string, userId = 'default-user'): Promise<void> {
+    const res = await fetch(`${BASE_URL}/wallets/${walletId}?userId=${userId}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '刪除帳本失敗');
+    }
   },
 
   async joinWallet(userId: string, inviteCode: string): Promise<Wallet> {
@@ -126,7 +186,73 @@ export const api = {
       name: w.name,
       isShared: true,
       inviteCode: w.inviteCode || inviteCode,
+      currentUserRole: 'EDITOR',
+      isOwner: false,
     };
+  },
+
+  async getWalletMembers(walletId: string): Promise<WalletMemberInfo[]> {
+    try {
+      const res = await fetch(`${BASE_URL}/wallets/${walletId}/members`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch {
+      return [
+        { id: 'm-1', userId: 'default-user', displayName: 'Alex (你)', email: 'alex.chang@kiiro.app', role: 'OWNER' },
+      ];
+    }
+  },
+
+  async addWalletMember(
+    walletId: string,
+    displayName: string,
+    email: string,
+    role = 'VIEWER',
+  ): Promise<WalletMemberInfo> {
+    const res = await fetch(`${BASE_URL}/wallets/${walletId}/members`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName, email, role }),
+    });
+    if (!res.ok) {
+      throw new Error('新增成員失敗');
+    }
+    return await res.json();
+  },
+
+  async updateWalletMemberRole(walletId: string, memberId: string, role: string): Promise<any> {
+    const res = await fetch(`${BASE_URL}/wallets/${walletId}/members/${memberId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role }),
+    });
+    if (!res.ok) throw new Error('修改成員權限失敗');
+    return await res.json();
+  },
+
+  async removeWalletMember(walletId: string, memberId: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/wallets/${walletId}/members/${memberId}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '移除成員失敗');
+    }
+  },
+
+  async getWalletSummary(walletId: string): Promise<WalletSummary> {
+    try {
+      const res = await fetch(`${BASE_URL}/wallets/${walletId}/summary`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch {
+      return {
+        totalSpent: 0,
+        totalCashback: 0,
+        transactionCount: 0,
+        recentTransactions: [],
+      };
+    }
   },
 
   async getChannels(): Promise<Channel[]> {

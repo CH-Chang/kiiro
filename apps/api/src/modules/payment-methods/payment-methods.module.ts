@@ -6,6 +6,7 @@ import {
   CashbackRule,
   CardCycleSummary,
   CardCycleRuleUsage,
+  Bank,
 } from '../../database/entities/index.js';
 import { PaymentMethodsService } from './payment-methods.service.js';
 import { PaymentMethodsController } from './payment-methods.controller.js';
@@ -18,6 +19,7 @@ import { PaymentMethodsController } from './payment-methods.controller.js';
       CashbackRule,
       CardCycleSummary,
       CardCycleRuleUsage,
+      Bank,
     ]),
   ],
   controllers: [PaymentMethodsController],

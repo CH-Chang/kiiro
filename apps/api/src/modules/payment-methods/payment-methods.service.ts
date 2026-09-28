@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -6,7 +6,12 @@ import {
   PaymentMethod,
   CashbackRule,
   CardCycleSummary,
+  Bank,
 } from '../../database/entities/index.js';
+import {
+  encryptSensitiveData,
+  decryptSensitiveData,
+} from '../../common/crypto.util.js';
 
 @Injectable()
 export class PaymentMethodsService {
@@ -19,23 +24,70 @@ export class PaymentMethodsService {
     private readonly ruleRepo: Repository<CashbackRule>,
     @InjectRepository(CardCycleSummary)
     private readonly summaryRepo: Repository<CardCycleSummary>,
+    @InjectRepository(Bank)
+    private readonly bankRepo: Repository<Bank>,
   ) {}
 
+  // 取得支援的支付 Gateway 工具
   async getTools(): Promise<PaymentTool[]> {
     return this.toolRepo.find();
   }
 
-  async getUserCards(userId: string): Promise<PaymentMethod[]> {
-    return this.cardRepo.find({
-      where: { userId },
-      relations: ['rules', 'rules.channel'],
-      order: { bankName: 'ASC', cardName: 'ASC' },
+  // 取得所有支援的商業銀行清單 (預塞資料)
+  async getBanks(): Promise<Bank[]> {
+    return this.bankRepo.find({
+      order: {
+        code: 'ASC',
+      },
     });
   }
 
+  // 輔助將資料庫實體的敏感欄位解密
+  private sanitizeCard(card: PaymentMethod) {
+    const rawLast4 = decryptSensitiveData(card.cardLastFour);
+    const rawExpiry = decryptSensitiveData(card.expiryDate);
+
+    return {
+      ...card,
+      billingCycleDay: Number(card.billingStatementDay || 10),
+      baseCashbackRate: Number(card.defaultCashbackRate || 0.5),
+      // 解密後的明文末四碼 (供編輯用)
+      cardLastFour: rawLast4 || '',
+      // 供卡面顯示之遮罩格式 (•••• 3410)
+      maskedLastFour: rawLast4 ? `•••• ${rawLast4}` : '•••• ••••',
+      // 解密後的到期日 (MM/YY)
+      expiryDate: rawExpiry || '',
+      cardColor: card.cardColor || 'from-stone-900 to-stone-700',
+    };
+  }
+
+  // 取得使用者持有的信用卡列表
+  async getUserCards(userId: string) {
+    const cards = await this.cardRepo.find({
+      where: { userId },
+      relations: ['bank', 'rules', 'rules.channel', 'rules.paymentTool'],
+      order: { bankName: 'ASC', cardName: 'ASC' },
+    });
+    return cards.map((c) => this.sanitizeCard(c));
+  }
+
+  // 取得單張信用卡詳情 (包含規格屬性與個人加密資料)
+  async getCard(id: string) {
+    const card = await this.cardRepo.findOne({
+      where: { id },
+      relations: ['bank', 'rules', 'rules.channel', 'rules.paymentTool'],
+    });
+    if (!card) {
+      throw new NotFoundException('找不到指定信用卡');
+    }
+    return this.sanitizeCard(card);
+  }
+
+  // 新增信用卡
   async createCard(
     userId: string,
     dto: {
+      bankId?: string;
       bankName: string;
       cardName: string;
       billingCycleDay?: number;
@@ -44,19 +96,115 @@ export class PaymentMethodsService {
       defaultCashbackRate?: number;
       last4Digits?: string;
       cardLastFour?: string;
+      expiryDate?: string;
+      cardColor?: string;
+      note?: string;
     },
-  ): Promise<PaymentMethod> {
+  ) {
+    // 敏感資料加密儲存 (AES-256)
+    const rawLast4 = (dto.cardLastFour || dto.last4Digits || '').trim();
+    const rawExpiry = (dto.expiryDate || '').trim();
+
+    const encryptedLastFour = rawLast4 ? encryptSensitiveData(rawLast4) : null;
+    const encryptedExpiry = rawExpiry ? encryptSensitiveData(rawExpiry) : null;
+
+    let bankId = dto.bankId;
+    if (!bankId && dto.bankName) {
+      const foundBank = await this.bankRepo.findOne({
+        where: [{ name: dto.bankName }, { shortName: dto.bankName }],
+      });
+      if (foundBank) bankId = foundBank.id;
+    }
+
     const card = this.cardRepo.create({
       userId,
-      bankName: dto.bankName,
-      cardName: dto.cardName,
-      cardLastFour: dto.cardLastFour || dto.last4Digits || '8888',
-      billingStatementDay: Number(dto.billingStatementDay || dto.billingCycleDay || 10),
-      defaultCashbackRate: Number(dto.defaultCashbackRate ?? dto.baseCashbackRate ?? 0.5),
+      bankId,
+      bankName: dto.bankName.trim(),
+      cardName: dto.cardName.trim(),
+      cardLastFour: encryptedLastFour as any,
+      expiryDate: encryptedExpiry as any,
+      cardColor: dto.cardColor || 'from-stone-900 to-stone-700',
+      note: dto.note?.trim(),
+      billingStatementDay: Number(
+        dto.billingStatementDay || dto.billingCycleDay || 10,
+      ),
+      defaultCashbackRate: Number(
+        dto.defaultCashbackRate ?? dto.baseCashbackRate ?? 0.5,
+      ),
     });
-    return this.cardRepo.save(card);
+
+    const saved = await this.cardRepo.save(card);
+    return this.getCard(saved.id);
   }
 
+  // 更新信用卡屬性或使用者實例資訊
+  async updateCard(
+    id: string,
+    dto: {
+      bankId?: string;
+      bankName?: string;
+      cardName?: string;
+      billingCycleDay?: number;
+      billingStatementDay?: number;
+      baseCashbackRate?: number;
+      defaultCashbackRate?: number;
+      last4Digits?: string;
+      cardLastFour?: string;
+      expiryDate?: string;
+      cardColor?: string;
+      note?: string;
+    },
+  ) {
+    const card = await this.cardRepo.findOne({ where: { id } });
+    if (!card) {
+      throw new NotFoundException('找不到此信用卡');
+    }
+
+    if (dto.bankName !== undefined) card.bankName = dto.bankName.trim();
+    if (dto.bankId !== undefined) card.bankId = dto.bankId;
+    if (dto.cardName !== undefined) card.cardName = dto.cardName.trim();
+    if (dto.billingStatementDay !== undefined || dto.billingCycleDay !== undefined) {
+      card.billingStatementDay = Number(
+        dto.billingStatementDay || dto.billingCycleDay,
+      );
+    }
+    if (dto.defaultCashbackRate !== undefined || dto.baseCashbackRate !== undefined) {
+      card.defaultCashbackRate = Number(
+        dto.defaultCashbackRate ?? dto.baseCashbackRate,
+      );
+    }
+    if (dto.cardColor !== undefined) card.cardColor = dto.cardColor;
+    if (dto.note !== undefined) card.note = dto.note?.trim();
+
+    // 敏感資料更新時加密
+    if (dto.cardLastFour !== undefined || dto.last4Digits !== undefined) {
+      const last4 = (dto.cardLastFour || dto.last4Digits || '').trim();
+      card.cardLastFour = last4 ? (encryptSensitiveData(last4) as any) : null;
+    }
+    if (dto.expiryDate !== undefined) {
+      const exp = dto.expiryDate.trim();
+      card.expiryDate = exp ? (encryptSensitiveData(exp) as any) : null;
+    }
+
+    await this.cardRepo.save(card);
+    return this.getCard(id);
+  }
+
+  // 刪除信用卡
+  async deleteCard(id: string): Promise<{ success: boolean }> {
+    const card = await this.cardRepo.findOne({ where: { id } });
+    if (!card) {
+      throw new NotFoundException('找不到此信用卡');
+    }
+    // 刪除其下關聯活動
+    await this.ruleRepo.delete({ paymentMethodId: id });
+    await this.cardRepo.remove(card);
+    return { success: true };
+  }
+
+  // ===== 加碼活動規則 (CashbackRule CRUD) =====
+
+  // 新增活動規則
   async addRule(
     paymentMethodId: string,
     dto: {
@@ -76,9 +224,15 @@ export class PaymentMethodsService {
     if (!card) {
       throw new NotFoundException('找不到指定信用卡');
     }
+
+    const campaignName = (dto.campaignName || dto.name || '').trim();
+    if (!campaignName) {
+      throw new BadRequestException('活動名稱不可為空');
+    }
+
     const rule = this.ruleRepo.create({
       paymentMethodId,
-      campaignName: dto.campaignName || dto.name || '加碼活動',
+      campaignName,
       rate: Number(dto.rate ?? dto.bonusRate ?? 0),
       maxCashback:
         dto.maxCashback !== undefined
@@ -86,14 +240,76 @@ export class PaymentMethodsService {
           : dto.monthlyCap !== undefined
           ? Number(dto.monthlyCap)
           : undefined,
-      channelId: dto.channelId,
-      paymentToolId: dto.paymentToolId,
+      channelId: dto.channelId || null,
+      paymentToolId: dto.paymentToolId || null,
       startDate: dto.startDate || '2026-01-01',
       endDate: dto.endDate || '2026-12-31',
     });
     return this.ruleRepo.save(rule);
   }
 
+  // 編輯活動規則
+  async updateRule(
+    ruleId: string,
+    dto: {
+      name?: string;
+      campaignName?: string;
+      rate?: number;
+      bonusRate?: number;
+      monthlyCap?: number;
+      maxCashback?: number;
+      channelId?: string;
+      paymentToolId?: string;
+      startDate?: string;
+      endDate?: string;
+    },
+  ): Promise<CashbackRule> {
+    const rule = await this.ruleRepo.findOne({ where: { id: ruleId } });
+    if (!rule) {
+      throw new NotFoundException('找不到指定活動規則');
+    }
+
+    if (dto.campaignName !== undefined || dto.name !== undefined) {
+      rule.campaignName = (dto.campaignName || dto.name || '').trim();
+    }
+    if (dto.rate !== undefined || dto.bonusRate !== undefined) {
+      rule.rate = Number(dto.rate ?? dto.bonusRate);
+    }
+    if (dto.maxCashback !== undefined || dto.monthlyCap !== undefined) {
+      rule.maxCashback =
+        dto.maxCashback !== undefined
+          ? Number(dto.maxCashback)
+          : dto.monthlyCap !== undefined
+          ? Number(dto.monthlyCap)
+          : undefined;
+    }
+    if (dto.channelId !== undefined) {
+      rule.channelId = dto.channelId || null;
+    }
+    if (dto.paymentToolId !== undefined) {
+      rule.paymentToolId = dto.paymentToolId || null;
+    }
+    if (dto.startDate !== undefined) {
+      rule.startDate = dto.startDate;
+    }
+    if (dto.endDate !== undefined) {
+      rule.endDate = dto.endDate;
+    }
+
+    return this.ruleRepo.save(rule);
+  }
+
+  // 刪除活動規則
+  async deleteRule(ruleId: string): Promise<{ success: boolean }> {
+    const rule = await this.ruleRepo.findOne({ where: { id: ruleId } });
+    if (!rule) {
+      throw new NotFoundException('找不到此活動規則');
+    }
+    await this.ruleRepo.remove(rule);
+    return { success: true };
+  }
+
+  // 取得當期結帳週期統計
   async getCardSummaries(userId: string, cycleKey: string) {
     const cards = await this.getUserCards(userId);
     const cardIds = cards.map((c) => c.id);

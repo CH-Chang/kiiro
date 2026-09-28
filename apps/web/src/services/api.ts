@@ -53,24 +53,46 @@ export interface PaymentTool {
   requiresPaymentMethod: boolean;
 }
 
+export interface Bank {
+  id: string;
+  code: string;
+  name: string;
+  shortName: string;
+  color: string;
+  icon?: string;
+  isSystem: boolean;
+}
+
 export interface CashbackRule {
   id: string;
-  name: string;
-  bonusRate: number;
+  name?: string;
+  campaignName?: string;
+  bonusRate?: number;
+  rate?: number;
   monthlyCap?: number;
+  maxCashback?: number;
   channelId?: string;
+  paymentToolId?: string;
   startDate?: string;
   endDate?: string;
+  channel?: Channel;
+  paymentTool?: PaymentTool;
 }
 
 export interface Card {
   id: string;
+  bankId?: string;
   bankName: string;
   cardName: string;
   billingCycleDay: number;
   baseCashbackRate: number;
   cardColor?: string;
   last4Digits?: string;
+  cardLastFour?: string;
+  maskedLastFour?: string;
+  expiryDate?: string;
+  note?: string;
+  bank?: Bank;
   rules?: CashbackRule[];
 }
 
@@ -468,6 +490,27 @@ export const api = {
     }
   },
 
+  async getBanks(): Promise<Bank[]> {
+    try {
+      const res = await fetch(`${BASE_URL}/payment-methods/banks`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch {
+      return [
+        { id: 'b-013', code: '013', name: '國泰世華商業銀行', shortName: '國泰世華', color: 'emerald', isSystem: true },
+        { id: 'b-812', code: '812', name: '台新國際商業銀行', shortName: '台新銀行', color: 'rose', isSystem: true },
+        { id: 'b-808', code: '808', name: '玉山商業銀行', shortName: '玉山銀行', color: 'emerald', isSystem: true },
+        { id: 'b-822', code: '822', name: '中國信託商業銀行', shortName: '中國信託', color: 'emerald', isSystem: true },
+        { id: 'b-012', code: '012', name: '台北富邦商業銀行', shortName: '台北富邦', color: 'sky', isSystem: true },
+        { id: 'b-807', code: '807', name: '永豐商業銀行', shortName: '永豐銀行', color: 'amber', isSystem: true },
+        { id: 'b-803', code: '803', name: '聯邦商業銀行', shortName: '聯邦銀行', color: 'blue', isSystem: true },
+        { id: 'b-810', code: '810', name: '星展銀行（台灣）', shortName: '星展銀行', color: 'rose', isSystem: true },
+        { id: 'b-007', code: '007', name: '第一商業銀行', shortName: '第一銀行', color: 'emerald', isSystem: true },
+        { id: 'b-008', code: '008', name: '華南商業銀行', shortName: '華南銀行', color: 'rose', isSystem: true },
+      ];
+    }
+  },
+
   async getCards(userId = 'default-user'): Promise<Card[]> {
     try {
       const res = await fetch(`${BASE_URL}/payment-methods/cards?userId=${userId}`);
@@ -475,64 +518,73 @@ export const api = {
       const data = await res.json();
       return (data || []).map((c: any, index: number) => ({
         id: c.id,
+        bankId: c.bankId,
         bankName: c.bankName,
         cardName: c.cardName,
         billingCycleDay: Number(c.billingStatementDay || c.billingCycleDay || 10),
         baseCashbackRate: Number(c.defaultCashbackRate ?? c.baseCashbackRate ?? 0.5),
-        cardColor: CARD_COLORS[index % CARD_COLORS.length],
-        last4Digits: c.cardLastFour || c.last4Digits || '8888',
+        cardColor: c.cardColor || CARD_COLORS[index % CARD_COLORS.length],
+        last4Digits: c.cardLastFour || c.last4Digits || '',
+        cardLastFour: c.cardLastFour || '',
+        maskedLastFour: c.maskedLastFour || (c.cardLastFour ? `•••• ${c.cardLastFour}` : '•••• ••••'),
+        expiryDate: c.expiryDate || '',
+        note: c.note || '',
+        bank: c.bank,
         rules: (c.rules || []).map((r: any) => ({
           id: r.id,
           name: r.campaignName || r.name,
+          campaignName: r.campaignName || r.name,
           bonusRate: Number(r.rate ?? r.bonusRate ?? 0),
+          rate: Number(r.rate ?? r.bonusRate ?? 0),
           monthlyCap: r.maxCashback ?? r.monthlyCap,
+          maxCashback: r.maxCashback ?? r.monthlyCap,
           channelId: r.channelId,
+          paymentToolId: r.paymentToolId,
           startDate: r.startDate,
           endDate: r.endDate,
+          channel: r.channel,
+          paymentTool: r.paymentTool,
         })),
       }));
     } catch {
-      return [
-        {
-          id: 'card-taishin',
-          bankName: '台新銀行',
-          cardName: '黑狗卡 (@GoGo)',
-          billingCycleDay: 15,
-          baseCashbackRate: 0.5,
-          cardColor: 'from-zinc-900 to-zinc-700',
-          last4Digits: '8821',
-          rules: [
-            {
-              id: 'rule-linepay-promo',
-              name: '行動支付精選加碼 3.3%',
-              bonusRate: 3.3,
-              monthlyCap: 1000,
-              startDate: '2026-01-01',
-              endDate: '2026-12-31',
-            },
-          ],
-        },
-        {
-          id: 'card-cathay',
-          bankName: '國泰世華',
-          cardName: 'CUBE卡',
-          billingCycleDay: 20,
-          baseCashbackRate: 0.3,
-          cardColor: 'from-amber-700 to-stone-800',
-          last4Digits: '3410',
-          rules: [
-            {
-              id: 'rule-cube-online',
-              name: '樂饗購網購加碼 3.0%',
-              bonusRate: 3.0,
-              monthlyCap: 600,
-              startDate: '2026-07-01',
-              endDate: '2026-12-31',
-            },
-          ],
-        },
-      ];
+      return [];
     }
+  },
+
+  async getCard(cardId: string): Promise<Card> {
+    const res = await fetch(`${BASE_URL}/payment-methods/cards/${cardId}`);
+    if (!res.ok) throw new Error('無法取得信用卡詳情');
+    const c = await res.json();
+    return {
+      id: c.id,
+      bankId: c.bankId,
+      bankName: c.bankName,
+      cardName: c.cardName,
+      billingCycleDay: Number(c.billingStatementDay || c.billingCycleDay || 10),
+      baseCashbackRate: Number(c.defaultCashbackRate ?? c.baseCashbackRate ?? 0.5),
+      cardColor: c.cardColor || CARD_COLORS[0],
+      last4Digits: c.cardLastFour || '',
+      cardLastFour: c.cardLastFour || '',
+      maskedLastFour: c.maskedLastFour || (c.cardLastFour ? `•••• ${c.cardLastFour}` : '•••• ••••'),
+      expiryDate: c.expiryDate || '',
+      note: c.note || '',
+      bank: c.bank,
+      rules: (c.rules || []).map((r: any) => ({
+        id: r.id,
+        name: r.campaignName || r.name,
+        campaignName: r.campaignName || r.name,
+        bonusRate: Number(r.rate ?? r.bonusRate ?? 0),
+        rate: Number(r.rate ?? r.bonusRate ?? 0),
+        monthlyCap: r.maxCashback ?? r.monthlyCap,
+        maxCashback: r.maxCashback ?? r.monthlyCap,
+        channelId: r.channelId,
+        paymentToolId: r.paymentToolId,
+        startDate: r.startDate,
+        endDate: r.endDate,
+        channel: r.channel,
+        paymentTool: r.paymentTool,
+      })),
+    };
   },
 
   async createCard(userId: string, data: Partial<Card>): Promise<Card> {
@@ -541,25 +593,87 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         userId,
+        bankId: data.bankId,
         bankName: data.bankName,
         cardName: data.cardName,
-        billingStatementDay: data.billingCycleDay || 15,
+        billingStatementDay: data.billingCycleDay || 10,
         defaultCashbackRate: data.baseCashbackRate ?? 0.5,
-        cardLastFour: data.last4Digits || '8888',
+        cardColor: data.cardColor || CARD_COLORS[0],
+        cardLastFour: data.cardLastFour || data.last4Digits,
+        expiryDate: data.expiryDate,
+        note: data.note,
       }),
     });
-    if (!res.ok) throw new Error('新增信用卡失敗');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '新增信用卡失敗');
+    }
     const c = await res.json();
     return {
       id: c.id,
+      bankId: c.bankId,
       bankName: c.bankName,
       cardName: c.cardName,
-      billingCycleDay: Number(c.billingStatementDay || 15),
+      billingCycleDay: Number(c.billingStatementDay || 10),
       baseCashbackRate: Number(c.defaultCashbackRate ?? 0.5),
-      cardColor: data.cardColor || CARD_COLORS[0],
-      last4Digits: c.cardLastFour || '8888',
+      cardColor: c.cardColor || CARD_COLORS[0],
+      last4Digits: c.cardLastFour || '',
+      cardLastFour: c.cardLastFour || '',
+      maskedLastFour: c.maskedLastFour || (c.cardLastFour ? `•••• ${c.cardLastFour}` : '•••• ••••'),
+      expiryDate: c.expiryDate || '',
+      note: c.note || '',
+      bank: c.bank,
       rules: [],
     };
+  },
+
+  async updateCard(cardId: string, data: Partial<Card>): Promise<Card> {
+    const res = await fetch(`${BASE_URL}/payment-methods/cards/${cardId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bankId: data.bankId,
+        bankName: data.bankName,
+        cardName: data.cardName,
+        billingStatementDay: data.billingCycleDay,
+        defaultCashbackRate: data.baseCashbackRate,
+        cardColor: data.cardColor,
+        cardLastFour: data.cardLastFour || data.last4Digits,
+        expiryDate: data.expiryDate,
+        note: data.note,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '更新信用卡失敗');
+    }
+    const c = await res.json();
+    return {
+      id: c.id,
+      bankId: c.bankId,
+      bankName: c.bankName,
+      cardName: c.cardName,
+      billingCycleDay: Number(c.billingStatementDay || 10),
+      baseCashbackRate: Number(c.defaultCashbackRate ?? 0.5),
+      cardColor: c.cardColor || CARD_COLORS[0],
+      last4Digits: c.cardLastFour || '',
+      cardLastFour: c.cardLastFour || '',
+      maskedLastFour: c.maskedLastFour || (c.cardLastFour ? `•••• ${c.cardLastFour}` : '•••• ••••'),
+      expiryDate: c.expiryDate || '',
+      note: c.note || '',
+      bank: c.bank,
+      rules: c.rules || [],
+    };
+  },
+
+  async deleteCard(cardId: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/payment-methods/cards/${cardId}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '刪除信用卡失敗');
+    }
   },
 
   async addCardRule(cardId: string, data: Partial<CashbackRule>): Promise<CashbackRule> {
@@ -567,25 +681,77 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        campaignName: data.name,
-        rate: data.bonusRate,
-        maxCashback: data.monthlyCap,
+        campaignName: data.campaignName || data.name,
+        rate: data.rate ?? data.bonusRate,
+        maxCashback: data.maxCashback ?? data.monthlyCap,
         channelId: data.channelId,
+        paymentToolId: data.paymentToolId,
         startDate: data.startDate,
         endDate: data.endDate,
       }),
     });
-    if (!res.ok) throw new Error('新增回饋規則失敗');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '新增回饋規則失敗');
+    }
     const r = await res.json();
     return {
       id: r.id,
       name: r.campaignName,
+      campaignName: r.campaignName,
       bonusRate: Number(r.rate),
+      rate: Number(r.rate),
       monthlyCap: r.maxCashback,
+      maxCashback: r.maxCashback,
       channelId: r.channelId,
+      paymentToolId: r.paymentToolId,
       startDate: r.startDate,
       endDate: r.endDate,
     };
+  },
+
+  async updateCardRule(ruleId: string, data: Partial<CashbackRule>): Promise<CashbackRule> {
+    const res = await fetch(`${BASE_URL}/payment-methods/rules/${ruleId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        campaignName: data.campaignName || data.name,
+        rate: data.rate ?? data.bonusRate,
+        maxCashback: data.maxCashback ?? data.monthlyCap,
+        channelId: data.channelId,
+        paymentToolId: data.paymentToolId,
+        startDate: data.startDate,
+        endDate: data.endDate,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '更新活動規則失敗');
+    }
+    const r = await res.json();
+    return {
+      id: r.id,
+      name: r.campaignName,
+      campaignName: r.campaignName,
+      bonusRate: Number(r.rate),
+      rate: Number(r.rate),
+      monthlyCap: r.maxCashback,
+      maxCashback: r.maxCashback,
+      channelId: r.channelId,
+      paymentToolId: r.paymentToolId,
+      startDate: r.startDate,
+      endDate: r.endDate,
+    };
+  },
+
+  async deleteCardRule(ruleId: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/payment-methods/rules/${ruleId}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '刪除活動規則失敗');
+    }
   },
 
   async getCalendar(walletId: string, yearMonth = '2026-09'): Promise<CalendarSummary> {

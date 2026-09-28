@@ -13,6 +13,7 @@ import {
   CardCycleSummary,
   CardCycleRuleUsage,
   ChannelCategory,
+  Bank,
 } from './database/entities/index.js';
 
 import { WalletsModule } from './modules/wallets/wallets.module.js';
@@ -44,6 +45,7 @@ const isPostgres = process.env.DATABASE_URL && process.env.DATABASE_URL.startsWi
               CardCycleSummary,
               CardCycleRuleUsage,
               ChannelCategory,
+              Bank,
             ],
             synchronize: true,
             logging: false,
@@ -64,6 +66,7 @@ const isPostgres = process.env.DATABASE_URL && process.env.DATABASE_URL.startsWi
               CardCycleSummary,
               CardCycleRuleUsage,
               ChannelCategory,
+              Bank,
             ],
             synchronize: true,
             logging: false,

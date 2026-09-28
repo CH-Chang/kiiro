@@ -10,3 +10,4 @@ export * from './transaction-wallet.entity.js';
 export * from './card-cycle-summary.entity.js';
 export * from './card-cycle-rule-usage.entity.js';
 export * from './channel-category.entity.js';
+export * from './bank.entity.js';

@@ -74,7 +74,7 @@ export const RecordPage: React.FC<RecordPageProps> = ({ currentWalletId, onSucce
     });
     estimatedCashback = calc.cashbackAmount;
     if (matchedRule) {
-      matchedRuleName = matchedRule.name;
+      matchedRuleName = matchedRule.name || matchedRule.campaignName || '檔期活動回饋';
       rulePeriodText = `活動期間：${matchedRule.startDate || '常態'} ~ ${matchedRule.endDate || '無期限'} (檔期進行中)`;
     } else {
       matchedRuleName = `${selectedCard.bankName} ${selectedCard.cardName} 基礎回饋 ${selectedCard.baseCashbackRate}%`;

@@ -16,6 +16,7 @@ import {
   Maximize2,
 } from 'lucide-react';
 import { WalletOption } from './Header.js';
+import { APP_VERSION } from '../version.js';
 
 export type NavTab = 'calendar' | 'cards' | 'record' | 'channels' | 'wallets' | 'settings';
 
@@ -323,6 +324,14 @@ export const DynamicIslandNavbar: React.FC<DynamicIslandNavbarProps> = ({
                     )}
                   </button>
                 </div>
+
+                {/* 底部版本標籤 */}
+                <div className="pt-1.5 flex items-center justify-between text-[10px] text-neutral-400 px-1 font-mono">
+                  <span>KIIRO ARCHIVE</span>
+                  <span className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-neutral-600 dark:text-neutral-300">
+                    {APP_VERSION}
+                  </span>
+                </div>
               </motion.div>
             </motion.div>
           )}
@@ -344,7 +353,7 @@ export const DynamicIslandNavbar: React.FC<DynamicIslandNavbarProps> = ({
           }}
           className={`pointer-events-auto relative overflow-hidden ios-glass transition-colors duration-300 ${
             !hasAppeared
-              ? 'w-auto rounded-full py-2 px-5'
+              ? 'w-auto rounded-full py-1.5 px-4'
               : isDesktopCollapsed
               ? 'w-14 rounded-full p-2'
               : 'w-56 rounded-[28px] p-3.5'
@@ -429,15 +438,20 @@ export const DynamicIslandNavbar: React.FC<DynamicIslandNavbarProps> = ({
               transition={{ duration: 0.28, delay: 0.05 }}
               className="flex flex-col space-y-3"
             >
-              {/* 1. 島頂：Logo、帳本名稱與收折控制 */}
+              {/* 1. 島頂：Logo、版本標籤與收折控制 */}
               <div className="flex items-center justify-between pb-2.5 border-b border-black/5 dark:border-white/10 px-1">
                 <div className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-lg bg-acid flex items-center justify-center font-black text-xs text-black shadow-[0_0_8px_#EAFF00]">
                     K
                   </div>
                   <div>
-                    <div className="font-extrabold text-xs tracking-tight text-neutral-900 dark:text-white leading-none">
-                      KIIRO
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-extrabold text-xs tracking-tight text-neutral-900 dark:text-white leading-none">
+                        KIIRO
+                      </span>
+                      <span className="text-[9px] font-mono tracking-wide px-1.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-neutral-600 dark:text-neutral-300 font-semibold leading-none border border-black/5 dark:border-white/10">
+                        {APP_VERSION}
+                      </span>
                     </div>
                     <div className="text-[9px] text-neutral-400 font-mono tracking-widest mt-0.5">
                       DYNAMIC ISLAND

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { api, Wallet, WalletMemberInfo, WalletSummary } from '../services/api.js';
+import { APP_VERSION } from '../version.js';
 
 interface WalletsPageProps {
   currentWalletId: string;
@@ -294,6 +295,9 @@ export const WalletsPage: React.FC<WalletsPageProps> = ({
         <span className="text-[10px] tracking-[0.3em] text-stone-400/60 dark:text-stone-600/80 [writing-mode:vertical-rl]">
           KIIRO ARCHIVE
         </span>
+        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-stone-200/60 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border border-stone-300/40 dark:border-stone-700/60">
+          {APP_VERSION}
+        </span>
       </motion.aside>
 
       {/* 右側直書：策展篇章序號與副標（置於右上角，徹底避開右下角動態島 Navbar） */}
@@ -328,6 +332,9 @@ export const WalletsPage: React.FC<WalletsPageProps> = ({
                 <span className="inline-block w-2 h-2 rounded-full bg-[#E6F040]" />
                 <span className="text-xs uppercase tracking-[0.25em] text-stone-400 dark:text-stone-400 font-medium">
                   Curated Ledgers
+                </span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#E6F040]/25 text-stone-800 dark:text-[#E6F040] border border-[#E6F040]/40 font-medium">
+                  {APP_VERSION}
                 </span>
               </div>
               <h1 className="text-3xl md:text-4xl font-normal tracking-tight text-stone-900 dark:text-white">

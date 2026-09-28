@@ -15,6 +15,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { APP_VERSION } from '../version.js';
 
 interface SettingsPageProps {
   darkMode: boolean;
@@ -94,6 +95,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <span className="text-[10px] tracking-[0.3em] text-stone-400/60 dark:text-stone-600/80 [writing-mode:vertical-rl]">
           KIIRO ARCHIVE
         </span>
+        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-stone-200/60 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border border-stone-300/40 dark:border-stone-700/60">
+          {APP_VERSION}
+        </span>
       </motion.aside>
 
       {/* 右側直書：系統設定章節標題（置於右上角，徹底避開右下角動態島 Navbar） */}
@@ -124,6 +128,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <span className="inline-block w-2 h-2 rounded-full bg-[#E6F040]" />
                 <span className="text-xs uppercase tracking-[0.25em] text-stone-400 dark:text-stone-400 font-medium">
                   Preferences & Identity
+                </span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#E6F040]/25 text-stone-800 dark:text-[#E6F040] border border-[#E6F040]/40 font-medium">
+                  {APP_VERSION}
                 </span>
               </div>
               <h1 className="text-3xl md:text-4xl font-normal tracking-tight text-stone-900 dark:text-white">

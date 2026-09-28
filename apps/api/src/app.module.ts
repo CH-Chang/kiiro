@@ -14,6 +14,11 @@ import {
   CardCycleRuleUsage,
 } from './database/entities/index.js';
 
+import { WalletsModule } from './modules/wallets/wallets.module.js';
+import { ChannelsModule } from './modules/channels/channels.module.js';
+import { PaymentMethodsModule } from './modules/payment-methods/payment-methods.module.js';
+import { TransactionsModule } from './modules/transactions/transactions.module.js';
+
 @Module({
   imports: [
     TypeOrmModule.forRoot({
@@ -35,6 +40,10 @@ import {
       synchronize: process.env.NODE_ENV !== 'production',
       logging: false,
     }),
+    WalletsModule,
+    ChannelsModule,
+    PaymentMethodsModule,
+    TransactionsModule,
   ],
 })
 export class AppModule {}

@@ -26,3 +26,5 @@ export function calculateBillingCycleKey(date: Date | string, statementDay: numb
   const dd = statementDay.toString().padStart(2, '0');
   return `${cycleYear}-${mm}-${dd}`;
 }
+
+export const calculateCycleKey = calculateBillingCycleKey;

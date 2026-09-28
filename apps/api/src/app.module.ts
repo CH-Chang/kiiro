@@ -18,6 +18,7 @@ import { WalletsModule } from './modules/wallets/wallets.module.js';
 import { ChannelsModule } from './modules/channels/channels.module.js';
 import { PaymentMethodsModule } from './modules/payment-methods/payment-methods.module.js';
 import { TransactionsModule } from './modules/transactions/transactions.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 import { SeedService } from './database/seed.service.js';
 
 const isPostgres = process.env.DATABASE_URL && process.env.DATABASE_URL.startsWith('postgres');
@@ -69,6 +70,7 @@ const isPostgres = process.env.DATABASE_URL && process.env.DATABASE_URL.startsWi
     ChannelsModule,
     PaymentMethodsModule,
     TransactionsModule,
+    UsersModule,
   ],
   providers: [SeedService],
 })

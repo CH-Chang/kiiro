@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Channel } from '../../database/entities/index.js';
+import { Channel, CashbackRule, Transaction } from '../../database/entities/index.js';
 import { ChannelsService } from './channels.service.js';
 import { ChannelsController } from './channels.controller.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Channel])],
+  imports: [TypeOrmModule.forFeature([Channel, CashbackRule, Transaction])],
   controllers: [ChannelsController],
   providers: [ChannelsService],
   exports: [ChannelsService],

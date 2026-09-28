@@ -118,10 +118,10 @@ const RootLayout: React.FC = () => {
         onSelectWallet={handleSelectWallet}
       />
 
-      {/* 主視圖內容 (帳本頁與設定頁專屬滿版左上開闊佈局，其餘頁面維持標準置中) */}
+      {/* 主視圖內容 (帳本頁、設定頁與通路頁專屬滿版左上開闊佈局，其餘頁面維持標準置中) */}
       <main
         className={`w-full flex-1 ${
-          currentTab === 'wallets' || currentTab === 'settings'
+          currentTab === 'wallets' || currentTab === 'settings' || currentTab === 'channels'
             ? 'p-0'
             : 'max-w-6xl mx-auto px-4 sm:px-6 pt-16 md:pt-8 pb-16'
         }`}

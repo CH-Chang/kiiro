@@ -1,6 +1,17 @@
 // API 串接與資料模型轉換
 const BASE_URL = '/api';
 
+export interface UserProfile {
+  id: string;
+  email: string;
+  displayName: string;
+  photoUrl?: string;
+  isGoogleLinked: boolean;
+  totalWallets: number;
+  totalTransactions: number;
+  joinedAt: string;
+}
+
 export interface WalletMemberInfo {
   id: string;
   userId: string;
@@ -61,6 +72,28 @@ export interface Card {
   cardColor?: string;
   last4Digits?: string;
   rules?: CashbackRule[];
+}
+
+export interface ApplicableCardInfo {
+  ruleId: string;
+  campaignName: string;
+  rate: number;
+  maxCashback?: number;
+  startDate: string;
+  endDate: string;
+  isActive: boolean;
+  paymentMethod: {
+    id: string;
+    cardName: string;
+    bankName: string;
+    billingCycleDay: number;
+    baseCashbackRate: number;
+  };
+  paymentTool?: {
+    id: string;
+    name: string;
+    icon: string;
+  };
 }
 
 export interface Channel {
@@ -263,18 +296,11 @@ export const api = {
       return (data || []).map((ch: any) => ({
         id: ch.id,
         name: ch.name,
-        icon: ch.icon || 'storefront',
+        icon: ch.icon || 'tag',
         isCustom: !ch.isSystem,
       }));
     } catch {
-      return [
-        { id: 'ch-store', name: '一般實體消費', icon: 'storefront', isCustom: false },
-        { id: 'ch-cvs', name: '超商便利商店', icon: 'local_convenience_store', isCustom: false },
-        { id: 'ch-delivery', name: '外送平台 (UberEats/Foodpanda)', icon: 'delivery_dining', isCustom: false },
-        { id: 'ch-online', name: '大型網購 (蝦皮/momo/PChome)', icon: 'shopping_cart', isCustom: false },
-        { id: 'ch-restaurant', name: '餐廳餐飲', icon: 'restaurant', isCustom: false },
-        { id: 'ch-transport', name: '交通出行 (高鐵/捷運/計程車)', icon: 'directions_subway', isCustom: false },
-      ];
+      return [];
     }
   },
 
@@ -282,9 +308,12 @@ export const api = {
     const res = await fetch(`${BASE_URL}/channels`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, icon, code: `custom_${Date.now()}` }),
+      body: JSON.stringify({ name, icon }),
     });
-    if (!res.ok) throw new Error('新增通路失敗');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '新增通路失敗');
+    }
     const ch = await res.json();
     return {
       id: ch.id,
@@ -292,6 +321,47 @@ export const api = {
       icon: ch.icon || icon,
       isCustom: true,
     };
+  },
+
+  async updateChannel(
+    id: string,
+    updates: { name?: string; icon?: string },
+  ): Promise<Channel> {
+    const res = await fetch(`${BASE_URL}/channels/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updates),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '更新通路失敗');
+    }
+    const ch = await res.json();
+    return {
+      id: ch.id,
+      name: ch.name,
+      icon: ch.icon || 'tag',
+      isCustom: !ch.isSystem,
+    };
+  },
+
+  async deleteChannel(id: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/channels/${id}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '刪除通路失敗');
+    }
+  },
+
+  async getChannelApplicableCards(channelId: string): Promise<ApplicableCardInfo[]> {
+    const res = await fetch(`${BASE_URL}/channels/${channelId}/applicable-cards`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '反查優惠卡片失敗');
+    }
+    return res.json();
   },
 
   async getPaymentTools(): Promise<PaymentTool[]> {
@@ -495,5 +565,26 @@ export const api = {
       note: t.note,
       wallets: t.wallets,
     };
+  },
+
+  async getUserProfile(userId?: string): Promise<UserProfile> {
+    const query = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+    const res = await fetch(`${BASE_URL}/users/me${query}`);
+    if (!res.ok) {
+      throw new Error('無法載入使用者個人資料');
+    }
+    return res.json();
+  },
+
+  async updateUserProfile(displayName: string, userId?: string): Promise<UserProfile> {
+    const res = await fetch(`${BASE_URL}/users/me`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName, userId }),
+    });
+    if (!res.ok) {
+      throw new Error('無法更新個人資料');
+    }
+    return res.json();
   },
 };

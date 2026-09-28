@@ -54,20 +54,8 @@ export class SeedService implements OnModuleInit {
       );
     }
 
-    // 3. 通用消費通路 (系統基礎通路分類)
-    const channelRepo = this.dataSource.getRepository(Channel);
-    const channelCount = await channelRepo.count();
-
-    if (channelCount === 0) {
-      await channelRepo.save([
-        channelRepo.create({ id: 'ch-store', code: 'store', name: '一般實體消費', icon: 'storefront', isSystem: true }),
-        channelRepo.create({ id: 'ch-cvs', code: 'cvs', name: '超商便利商店', icon: 'local_convenience_store', isSystem: true }),
-        channelRepo.create({ id: 'ch-delivery', code: 'delivery', name: '外送平台 (UberEats/Foodpanda)', icon: 'delivery_dining', isSystem: true }),
-        channelRepo.create({ id: 'ch-online', code: 'online', name: '大型網購 (蝦皮/momo/PChome)', icon: 'shopping_cart', isSystem: true }),
-        channelRepo.create({ id: 'ch-restaurant', code: 'restaurant', name: '餐廳餐飲', icon: 'restaurant', isSystem: true }),
-        channelRepo.create({ id: 'ch-transport', code: 'transport', name: '交通出行 (高鐵/捷運/計程車)', icon: 'directions_subway', isSystem: true }),
-      ]);
-    }
+    // 3. 通用消費通路：不預先塞入任何通路，保持乾淨環境供使用者自訂管理
+    // (已依使用者要求移除預設通路資料)
 
     // 4. 第一層支付工具 (系統支援之基礎 Gateway)
     const toolRepo = this.dataSource.getRepository(PaymentTool);

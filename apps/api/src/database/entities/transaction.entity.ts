@@ -40,10 +40,10 @@ export class Transaction {
   @JoinColumn({ name: 'paymentMethodId' })
   paymentMethod: PaymentMethod;
 
-  @Column({ type: 'uuid' })
+  @Column({ type: 'uuid', nullable: true })
   channelId: string;
 
-  @ManyToOne(() => Channel, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => Channel, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'channelId' })
   channel: Channel;
 

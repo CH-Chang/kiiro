@@ -1,4 +1,12 @@
-import { Controller, Get, Post, Body } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Param,
+  Body,
+} from '@nestjs/common';
 import { ChannelsService } from './channels.service.js';
 
 @Controller('channels')
@@ -14,4 +22,23 @@ export class ChannelsController {
   async createChannel(@Body() body: { name: string; icon?: string }) {
     return this.channelsService.createChannel(body.name, body.icon);
   }
+
+  @Patch(':id')
+  async updateChannel(
+    @Param('id') id: string,
+    @Body() body: { name?: string; icon?: string },
+  ) {
+    return this.channelsService.updateChannel(id, body);
+  }
+
+  @Delete(':id')
+  async deleteChannel(@Param('id') id: string) {
+    return this.channelsService.deleteChannel(id);
+  }
+
+  @Get(':id/applicable-cards')
+  async getApplicableCards(@Param('id') id: string) {
+    return this.channelsService.getApplicableCards(id);
+  }
 }
+

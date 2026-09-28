@@ -100,6 +100,7 @@ export interface Channel {
   id: string;
   name: string;
   icon: string;
+  category?: string;
   isCustom: boolean;
 }
 
@@ -297,6 +298,7 @@ export const api = {
         id: ch.id,
         name: ch.name,
         icon: ch.icon || 'tag',
+        category: ch.category || 'GENERAL',
         isCustom: !ch.isSystem,
       }));
     } catch {
@@ -304,11 +306,11 @@ export const api = {
     }
   },
 
-  async createChannel(name: string, icon = 'tag'): Promise<Channel> {
+  async createChannel(name: string, icon = 'tag', category = 'GENERAL'): Promise<Channel> {
     const res = await fetch(`${BASE_URL}/channels`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, icon }),
+      body: JSON.stringify({ name, icon, category }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -319,13 +321,14 @@ export const api = {
       id: ch.id,
       name: ch.name,
       icon: ch.icon || icon,
+      category: ch.category || category,
       isCustom: true,
     };
   },
 
   async updateChannel(
     id: string,
-    updates: { name?: string; icon?: string },
+    updates: { name?: string; icon?: string; category?: string },
   ): Promise<Channel> {
     const res = await fetch(`${BASE_URL}/channels/${id}`, {
       method: 'PATCH',
@@ -341,6 +344,7 @@ export const api = {
       id: ch.id,
       name: ch.name,
       icon: ch.icon || 'tag',
+      category: ch.category || 'GENERAL',
       isCustom: !ch.isSystem,
     };
   },

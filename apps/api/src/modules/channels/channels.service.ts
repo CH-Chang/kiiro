@@ -48,7 +48,11 @@ export class ChannelsService {
     return channel;
   }
 
-  async createChannel(name: string, icon?: string): Promise<Channel> {
+  async createChannel(
+    name: string,
+    icon?: string,
+    category = 'GENERAL',
+  ): Promise<Channel> {
     const trimmed = name?.trim();
     if (!trimmed) {
       throw new BadRequestException('通路名稱不可為空');
@@ -59,6 +63,7 @@ export class ChannelsService {
       code,
       name: trimmed,
       icon: icon || 'tag',
+      category: category || 'GENERAL',
       isSystem: false,
     });
     return this.channelRepo.save(channel);
@@ -66,7 +71,7 @@ export class ChannelsService {
 
   async updateChannel(
     id: string,
-    updates: { name?: string; icon?: string },
+    updates: { name?: string; icon?: string; category?: string },
   ): Promise<Channel> {
     const channel = await this.findOne(id);
     if (updates.name !== undefined) {
@@ -78,6 +83,9 @@ export class ChannelsService {
     }
     if (updates.icon !== undefined) {
       channel.icon = updates.icon;
+    }
+    if (updates.category !== undefined) {
+      channel.category = updates.category;
     }
     return this.channelRepo.save(channel);
   }

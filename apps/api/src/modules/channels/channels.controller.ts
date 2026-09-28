@@ -19,14 +19,16 @@ export class ChannelsController {
   }
 
   @Post()
-  async createChannel(@Body() body: { name: string; icon?: string }) {
-    return this.channelsService.createChannel(body.name, body.icon);
+  async createChannel(
+    @Body() body: { name: string; icon?: string; category?: string },
+  ) {
+    return this.channelsService.createChannel(body.name, body.icon, body.category);
   }
 
   @Patch(':id')
   async updateChannel(
     @Param('id') id: string,
-    @Body() body: { name?: string; icon?: string },
+    @Body() body: { name?: string; icon?: string; category?: string },
   ) {
     return this.channelsService.updateChannel(id, body);
   }

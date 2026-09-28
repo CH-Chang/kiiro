@@ -11,8 +11,11 @@ export class Channel {
   @Column({ type: 'varchar', length: 50 })
   name: string;
 
-  @Column({ type: 'varchar', length: 50, nullable: true })
+  @Column({ type: 'text', nullable: true })
   icon: string;
+
+  @Column({ type: 'varchar', length: 50, default: 'GENERAL' })
+  category: string;
 
   @Column({ type: 'boolean', default: true })
   isSystem: boolean;

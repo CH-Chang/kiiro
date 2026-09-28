@@ -1,6 +1,20 @@
-import React from 'react';
-import { Sun, Moon, LogOut, ShieldCheck, Sparkles, Bell } from 'lucide-react';
-import { motion } from 'framer-motion';
+import React, { useState } from 'react';
+import {
+  Sun,
+  Moon,
+  LogOut,
+  ShieldCheck,
+  Sparkles,
+  Bell,
+  Coins,
+  Globe,
+  Sliders,
+  Check,
+  CheckCircle2,
+  ArrowRight,
+  ExternalLink,
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface SettingsPageProps {
   darkMode: boolean;
@@ -8,127 +22,499 @@ interface SettingsPageProps {
   onLogout: () => void;
 }
 
+// 容器階梯入場動態
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.07,
+      delayChildren: 0.05,
+    },
+  },
+};
+
+// 子項目浮現動態
+const itemVariants = {
+  hidden: { opacity: 0, y: 14 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      type: 'spring' as const,
+      stiffness: 380,
+      damping: 28,
+    },
+  },
+};
+
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   darkMode,
   onToggleDarkMode,
   onLogout,
 }) => {
+  // 偏好設定本機狀態（模擬持久開關）
+  const [billingAlert, setBillingAlert] = useState<boolean>(() => {
+    return localStorage.getItem('kiiro_alert_billing') !== 'false';
+  });
+  const [collabAlert, setCollabAlert] = useState<boolean>(() => {
+    return localStorage.getItem('kiiro_alert_collab') !== 'false';
+  });
+  const [currency] = useState('TWD');
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  const toggleBillingAlert = () => {
+    const next = !billingAlert;
+    setBillingAlert(next);
+    localStorage.setItem('kiiro_alert_billing', String(next));
+  };
+
+  const toggleCollabAlert = () => {
+    const next = !collabAlert;
+    setCollabAlert(next);
+    localStorage.setItem('kiiro_alert_collab', String(next));
+  };
+
   return (
-    <div className="pb-28 pt-2 px-4 max-w-3xl mx-auto space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">
-          個人帳戶與偏好設定
-        </h2>
-        <p className="text-xs text-neutral-400 mt-0.5">
-          管理您的 Google 登入資料、色彩主題與結帳日提醒偏好
-        </p>
-      </div>
+    <div className="relative w-full text-stone-800 dark:text-stone-100 selection:bg-[#E6F040] selection:text-stone-900">
+      {/* 左右兩側直書裝飾標語 (Editorial Vertical Typography) */}
+      {/* 左側直書：品牌精神標語 */}
+      <motion.aside
+        initial={{ opacity: 0, x: -16 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.8, ease: 'easeOut' }}
+        className="hidden 2xl:flex fixed left-6 top-1/2 -translate-y-1/2 z-20 pointer-events-none select-none flex-col items-center gap-6"
+        aria-hidden="true"
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-[#E6F040] shadow-[0_0_10px_rgba(230,240,64,0.9)]" />
+        <span className="text-xs font-normal tracking-[0.42em] text-stone-400/80 dark:text-stone-500/80 [writing-mode:vertical-rl]">
+          留白生活，螢光標記。
+        </span>
+        <div className="w-[1px] h-16 bg-gradient-to-b from-stone-300 to-transparent dark:from-stone-700" />
+        <span className="text-[10px] tracking-[0.3em] text-stone-400/60 dark:text-stone-600/80 [writing-mode:vertical-rl]">
+          KIIRO ARCHIVE
+        </span>
+      </motion.aside>
 
-      {/* 個人檔案卡片 (原型視覺) */}
-      <div className="bg-white dark:bg-charcoal-card rounded-2xl border border-kinari-border dark:border-charcoal-border p-6 space-y-4 shadow-xs">
-        <div className="text-xs font-bold uppercase tracking-wider text-neutral-400">帳戶資訊</div>
+      {/* 右側直書：系統設定章節標題（置於右上角，徹底避開右下角動態島 Navbar） */}
+      <motion.aside
+        initial={{ opacity: 0, y: -16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.8, ease: 'easeOut' }}
+        className="hidden 2xl:flex fixed right-8 top-14 z-20 pointer-events-none select-none flex-col items-center gap-5"
+        aria-hidden="true"
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-[#E6F040] shadow-[0_0_8px_rgba(230,240,64,0.8)]" />
+        <span className="text-xs tracking-[0.35em] text-stone-400/80 dark:text-stone-500/80 [writing-mode:vertical-rl]">
+          章節 05 / 05
+        </span>
+        <div className="w-[1px] h-12 bg-gradient-to-b from-stone-300 to-transparent dark:from-stone-700" />
+        <span className="text-xs font-normal tracking-[0.42em] text-stone-400/80 dark:text-stone-500/80 [writing-mode:vertical-rl]">
+          偏好策展 · 系統輯錄
+        </span>
+      </motion.aside>
 
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-full bg-neutral-900 text-white dark:bg-white dark:text-black flex items-center justify-center font-bold text-base shadow-xs">
-              A
-            </div>
+      {/* 主內容區：偏左上自然鋪展，手機端 pt-20 安全避開頂部動態島膠囊，電腦端 md:pt-12 */}
+      <div className="w-full max-w-6xl xl:max-w-7xl ml-0 sm:ml-4 lg:ml-8 xl:ml-12 mr-auto px-4 sm:px-6 lg:px-10 pt-20 sm:pt-24 md:pt-12 pb-14">
+        {/* 頂部索引與操作列 */}
+        <header className="mb-8 sm:mb-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-stone-200/60 dark:border-stone-800/80">
             <div>
-              <div className="text-sm font-bold text-neutral-900 dark:text-white">Alex Chang</div>
-              <div className="text-xs text-neutral-400 font-mono mt-0.5">alex.chang@kiiro.app</div>
+              <div className="flex items-center gap-2.5 mb-2">
+                <span className="inline-block w-2 h-2 rounded-full bg-[#E6F040]" />
+                <span className="text-xs uppercase tracking-[0.25em] text-stone-400 dark:text-stone-400 font-medium">
+                  Preferences & Identity
+                </span>
+              </div>
+              <h1 className="text-3xl md:text-4xl font-normal tracking-tight text-stone-900 dark:text-white">
+                個人設定
+              </h1>
             </div>
-          </div>
-          <span className="px-3 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-xs text-neutral-600 dark:text-neutral-300 font-medium flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-            Google 帳戶已連結
-          </span>
-        </div>
-      </div>
 
-      {/* 介面偏好與外觀卡片 (原型視覺) */}
-      <div className="bg-white dark:bg-charcoal-card rounded-2xl border border-kinari-border dark:border-charcoal-border p-6 space-y-4 shadow-xs">
-        <div className="text-xs font-bold uppercase tracking-wider text-neutral-400">外觀視覺與偏好</div>
-
-        <div className="divide-y divide-kinari-border dark:divide-charcoal-border text-xs">
-          {/* 色彩模式 */}
-          <div className="py-3.5 flex items-center justify-between">
+            {/* 功能快捷操作 */}
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-600 dark:text-neutral-300">
-                {darkMode ? <Moon className="w-4 h-4 text-acid" /> : <Sun className="w-4 h-4" />}
-              </div>
-              <div>
-                <div className="font-semibold text-neutral-900 dark:text-white">外觀視覺風格</div>
-                <div className="text-neutral-400 text-[11px] mt-0.5">
-                  支援深色柔和護眼模式與清爽淺色和紙模式
-                </div>
-              </div>
+              <motion.button
+                whileHover={{ scale: 1.03, y: -1 }}
+                whileTap={{ scale: 0.96 }}
+                onClick={() => setShowLogoutConfirm(true)}
+                className="group inline-flex items-center gap-2 px-4 py-2 text-xs tracking-wider text-rose-500/80 hover:text-rose-600 transition-colors"
+              >
+                <LogOut size={13} className="text-rose-400 group-hover:translate-x-0.5 transition-transform" />
+                <span>登出帳號</span>
+              </motion.button>
             </div>
-            <button
-              type="button"
-              onClick={onToggleDarkMode}
-              className="px-3.5 py-1.5 rounded-xl border border-kinari-border dark:border-charcoal-border text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:border-neutral-900 dark:hover:border-acid transition cursor-pointer"
-            >
-              切換為{darkMode ? '淺色' : '深色'}
-            </button>
           </div>
+        </header>
 
-          {/* 結帳日推播提醒 */}
-          <div className="py-3.5 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-600 dark:text-neutral-300">
-                <Bell className="w-4 h-4 text-neutral-500" />
-              </div>
-              <div>
-                <div className="font-semibold text-neutral-900 dark:text-white">結帳日推播提醒</div>
-                <div className="text-neutral-400 text-[11px] mt-0.5">
-                  在信用卡結帳日前 3 天提醒對帳與確認加碼檔期
-                </div>
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              defaultChecked
-              className="w-4 h-4 rounded text-neutral-900 focus:ring-acid cursor-pointer accent-black dark:accent-acid"
-            />
-          </div>
-
-          {/* 貨幣符號 */}
-          <div className="py-3.5 flex items-center justify-between">
-            <div>
-              <div className="font-semibold text-neutral-900 dark:text-white">貨幣單位</div>
-              <div className="text-neutral-400 text-[11px] mt-0.5">預設以新台幣記帳精算</div>
-            </div>
-            <span className="font-mono text-neutral-500 font-medium">TWD (NT$)</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 關於品牌與精神 */}
-      <div className="bg-white dark:bg-charcoal-card rounded-2xl border border-kinari-border dark:border-charcoal-border p-6 shadow-xs text-center space-y-2">
-        <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-acid/20 text-neutral-900 dark:text-acid mb-1">
-          <Sparkles className="w-4 h-4" />
-        </div>
-        <div className="font-mono text-sm font-bold tracking-widest text-neutral-800 dark:text-neutral-200">
-          KIIRO
-        </div>
-        <p className="text-xs text-neutral-400 whitespace-pre-line leading-relaxed">
-          留白生活，{'\n'}
-          螢光標記。
-        </p>
-      </div>
-
-      {/* 登出按鈕 */}
-      <div className="pt-2">
-        <button
-          type="button"
-          onClick={onLogout}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-red-500/30 text-red-500 text-xs font-semibold hover:bg-red-500/5 active:scale-98 transition-colors cursor-pointer"
+        {/* 雙欄主展幅（5 : 7 黃金比例，跳脫一框一框死板容器） */}
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start"
         >
-          <LogOut className="w-4 h-4" />
-          登出此帳號
-        </button>
+          {/* ================= 左欄：個人身份檔案與視覺主題（無界大器排版） ================= */}
+          <div className="lg:col-span-5 flex flex-col justify-between space-y-10">
+            {/* 1. 使用者個人識別 */}
+            <motion.div variants={itemVariants}>
+              <div className="flex items-center gap-3 mb-4">
+                <span className="text-xs tracking-widest text-stone-400 dark:text-stone-400 font-medium">
+                  NO. 01
+                </span>
+                <span className="w-1 h-1 rounded-full bg-stone-300 dark:bg-stone-700" />
+                <span className="text-xs tracking-widest text-stone-500 dark:text-stone-400 uppercase">
+                  Profile & Credentials
+                </span>
+              </div>
+
+              {/* 使用者姓名與頭像（無生硬卡片，純粹優雅呈現） */}
+              <div className="flex items-center gap-5">
+                <div className="relative group">
+                  <div className="w-16 h-16 rounded-full bg-stone-900 text-stone-50 dark:bg-stone-100 dark:text-stone-900 flex items-center justify-center text-xl font-normal tracking-wide shadow-sm">
+                    A
+                  </div>
+                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#E6F040] border-2 border-white dark:border-stone-900 flex items-center justify-center">
+                    <Check size={10} className="text-stone-900" />
+                  </span>
+                </div>
+
+                <div>
+                  <div className="group relative inline-block">
+                    <h2 className="text-2xl sm:text-3xl font-light tracking-tight text-stone-900 dark:text-stone-50">
+                      Alex Chang
+                    </h2>
+                    {/* 螢光微光標記條 */}
+                    <motion.div
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ delay: 0.2, duration: 0.45, ease: 'easeOut' }}
+                      style={{ originX: 0 }}
+                      className="mt-1 h-[2px] w-16 bg-[#E6F040] shadow-[0_0_8px_rgba(230,240,64,0.6)]"
+                    />
+                  </div>
+                  <div className="text-xs text-stone-400 mt-1">
+                    alex.chang@kiiro.app
+                  </div>
+                </div>
+              </div>
+
+              {/* 安全憑證狀態 */}
+              <div className="flex items-center gap-2 mt-5">
+                <span className="inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium tracking-wider">
+                  <ShieldCheck size={14} />
+                  <span>Google 帳戶已安全驗證</span>
+                </span>
+                <span className="text-stone-300 dark:text-stone-700">|</span>
+                <span className="text-xs text-stone-400">
+                  創立者身分
+                </span>
+              </div>
+            </motion.div>
+
+            {/* 2. 外觀視覺風格切換 */}
+            <motion.div
+              variants={itemVariants}
+              className="pt-6 border-t border-stone-200/50 dark:border-stone-800/60"
+            >
+              <div className="text-xs uppercase tracking-[0.2em] text-stone-400 dark:text-stone-400 mb-3 font-medium">
+                Theme Aesthetics · 介面外觀風格
+              </div>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mb-5 leading-relaxed">
+                在清爽澄淨的和紙淺色，與沉穩內斂的石墨深色之間自由切換。
+              </p>
+
+              {/* 雙風格切換卡（跳脫粗糙邊框，精美微互動） */}
+              <div className="grid grid-cols-2 gap-4">
+                {/* 淺色和紙模式 */}
+                <motion.button
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => {
+                    if (darkMode) onToggleDarkMode();
+                  }}
+                  className={`p-4 rounded-xl text-left transition-all relative ${
+                    !darkMode
+                      ? 'bg-stone-100 dark:bg-stone-800/80 shadow-sm border border-stone-300/80 dark:border-stone-700'
+                      : 'border border-stone-200/60 dark:border-stone-800/80 opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <Sun size={16} className={!darkMode ? 'text-amber-500' : 'text-stone-400'} />
+                    {!darkMode && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#E6F040]" />
+                    )}
+                  </div>
+                  <div className="text-xs font-medium text-stone-900 dark:text-stone-100">
+                    和紙淺色
+                  </div>
+                  <div className="text-[10px] text-stone-400 mt-0.5">
+                    Kinari Paper
+                  </div>
+                </motion.button>
+
+                {/* 深色護眼模式 */}
+                <motion.button
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => {
+                    if (!darkMode) onToggleDarkMode();
+                  }}
+                  className={`p-4 rounded-xl text-left transition-all relative ${
+                    darkMode
+                      ? 'bg-stone-800 text-stone-100 shadow-sm border border-stone-700'
+                      : 'border border-stone-200/60 dark:border-stone-800/80 opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <Moon size={16} className={darkMode ? 'text-[#E6F040]' : 'text-stone-400'} />
+                    {darkMode && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#E6F040]" />
+                    )}
+                  </div>
+                  <div className="text-xs font-medium text-stone-900 dark:text-stone-100">
+                    石墨深色
+                  </div>
+                  <div className="text-[10px] text-stone-400 mt-0.5">
+                    Charcoal Night
+                  </div>
+                </motion.button>
+              </div>
+            </motion.div>
+
+            {/* 3. 系統識別與快速登出 */}
+            <motion.div variants={itemVariants} className="pt-2">
+              <motion.button
+                whileHover={{ scale: 1.02, y: -1 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => setShowLogoutConfirm(true)}
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-stone-200 dark:border-stone-800 hover:border-rose-400 dark:hover:border-rose-600 text-stone-600 dark:text-stone-300 hover:text-rose-500 text-xs transition-colors"
+              >
+                <LogOut size={13} />
+                <span>登出當前 Google 帳戶</span>
+              </motion.button>
+            </motion.div>
+          </div>
+
+          {/* ================= 右欄：生活紀實偏好、提醒與品牌展卷（佔 7 格豐富大方） ================= */}
+          <div className="lg:col-span-7 space-y-10 lg:pl-8 lg:border-l border-stone-200/50 dark:border-stone-800/60">
+            {/* 狀態微膠囊群 */}
+            <motion.div variants={itemVariants} className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-stone-100/70 dark:bg-stone-800/60 text-xs text-stone-600 dark:text-stone-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#E6F040]" />
+                <span>帳戶狀態良好</span>
+              </div>
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-stone-100/70 dark:bg-stone-800/60 text-xs text-stone-600 dark:text-stone-300">
+                <Bell size={12} className="text-stone-400" />
+                <span>結帳提醒啟用中</span>
+              </div>
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-stone-100/70 dark:bg-stone-800/60 text-xs text-stone-600 dark:text-stone-300">
+                <Globe size={12} className="text-stone-400" />
+                <span>繁體中文 (台灣)</span>
+              </div>
+            </motion.div>
+
+            {/* 1. 結帳與協作提醒通知 */}
+            <motion.div variants={itemVariants}>
+              <div className="flex items-center justify-between pb-3 mb-4 border-b border-stone-200/40 dark:border-stone-800/40">
+                <div className="flex items-center gap-2">
+                  <Bell size={14} className="text-stone-400" />
+                  <h3 className="text-xs uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400 font-medium">
+                    Notifications · 紀實與結帳推播提醒
+                  </h3>
+                </div>
+              </div>
+
+              {/* 開關清單（無框純淨列表，帶 hover 微動態） */}
+              <div className="divide-y divide-stone-100 dark:divide-stone-800/50">
+                {/* 結帳日提醒 */}
+                <motion.div
+                  whileHover={{ x: 4 }}
+                  transition={{ duration: 0.15 }}
+                  className="py-4 flex items-center justify-between gap-4 cursor-pointer"
+                  onClick={toggleBillingAlert}
+                >
+                  <div>
+                    <div className="text-sm font-normal text-stone-900 dark:text-stone-100">
+                      信用卡結帳日前 3 天提醒
+                    </div>
+                    <div className="text-xs text-stone-400 mt-0.5">
+                      於各卡結帳日前提醒核對帳目明細與本期回饋加碼達成度
+                    </div>
+                  </div>
+
+                  {/* 彈簧開關 Toggle */}
+                  <div
+                    className={`w-11 h-6 rounded-full transition-colors flex items-center px-1 ${
+                      billingAlert ? 'bg-stone-900 dark:bg-[#E6F040]' : 'bg-stone-200 dark:bg-stone-700'
+                    }`}
+                  >
+                    <motion.div
+                      layout
+                      transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                      className={`w-4 h-4 rounded-full ${
+                        billingAlert
+                          ? 'bg-white dark:bg-stone-900 translate-x-5'
+                          : 'bg-white translate-x-0'
+                      }`}
+                    />
+                  </div>
+                </motion.div>
+
+                {/* 共同帳本協作異動提醒 */}
+                <motion.div
+                  whileHover={{ x: 4 }}
+                  transition={{ duration: 0.15 }}
+                  className="py-4 flex items-center justify-between gap-4 cursor-pointer"
+                  onClick={toggleCollabAlert}
+                >
+                  <div>
+                    <div className="text-sm font-normal text-stone-900 dark:text-stone-100">
+                      共同帳本異動推播
+                    </div>
+                    <div className="text-xs text-stone-400 mt-0.5">
+                      當協作成員登記新消費或更新紀錄時即時通知
+                    </div>
+                  </div>
+
+                  {/* 彈簧開關 Toggle */}
+                  <div
+                    className={`w-11 h-6 rounded-full transition-colors flex items-center px-1 ${
+                      collabAlert ? 'bg-stone-900 dark:bg-[#E6F040]' : 'bg-stone-200 dark:bg-stone-700'
+                    }`}
+                  >
+                    <motion.div
+                      layout
+                      transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                      className={`w-4 h-4 rounded-full ${
+                        collabAlert
+                          ? 'bg-white dark:bg-stone-900 translate-x-5'
+                          : 'bg-white translate-x-0'
+                      }`}
+                    />
+                  </div>
+                </motion.div>
+              </div>
+            </motion.div>
+
+            {/* 2. 貨幣與記帳偏好 */}
+            <motion.div variants={itemVariants}>
+              <div className="flex items-center justify-between pb-3 mb-4 border-b border-stone-200/40 dark:border-stone-800/40">
+                <div className="flex items-center gap-2">
+                  <Coins size={14} className="text-stone-400" />
+                  <h3 className="text-xs uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400 font-medium">
+                    Accounting Standards · 計量標準
+                  </h3>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="py-2 flex items-center justify-between text-xs">
+                  <div>
+                    <span className="text-stone-800 dark:text-stone-200 font-normal">
+                      基準貨幣
+                    </span>
+                    <p className="text-[11px] text-stone-400">
+                      所有統計與消費總覽之計量基準單位
+                    </p>
+                  </div>
+                  {/* 僅金額/幣別保留 font-mono */}
+                  <span className="font-mono text-stone-900 dark:text-stone-100 font-medium px-2 py-1 rounded bg-stone-100 dark:bg-stone-800">
+                    TWD (NT$)
+                  </span>
+                </div>
+
+                <div className="py-2 flex items-center justify-between text-xs">
+                  <div>
+                    <span className="text-stone-800 dark:text-stone-200 font-normal">
+                      海外交易匯率折算
+                    </span>
+                    <p className="text-[11px] text-stone-400">
+                      登記日幣/美元等外幣時自動換算回饋基準
+                    </p>
+                  </div>
+                  <span className="text-stone-500 dark:text-stone-400">
+                    自動同步即時匯率
+                  </span>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* 3. 關於品牌策展 (Editorial Brand Statement) */}
+            <motion.div
+              variants={itemVariants}
+              className="pt-6 border-t border-stone-200/50 dark:border-stone-800/60 space-y-4"
+            >
+              <div className="flex items-center gap-2">
+                <Sparkles size={14} className="text-[#E6F040]" />
+                <h3 className="text-xs uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400 font-medium">
+                  Philosophy · 品牌精神與設計宣言
+                </h3>
+              </div>
+
+              <div className="p-5 rounded-xl bg-stone-50/70 dark:bg-stone-800/40 border border-stone-200/50 dark:border-stone-800/60">
+                <div className="text-sm font-light text-stone-900 dark:text-stone-100 leading-relaxed mb-2">
+                  「 留白生活，螢光標記。 」
+                </div>
+                <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
+                  KIIRO
+                  源於日文「黃色」，象徵生活中的一抹亮點。我們將留白的極簡美學與智慧精算深度融合，讓每一次金流紀錄，都成為條理分明、秩序自在的生活策展。
+                </p>
+
+                <div className="mt-4 pt-3 border-t border-stone-200/40 dark:border-stone-700/40 flex items-center justify-between text-[11px] text-stone-400">
+                  <span>KIIRO LEDGER ARCHIVE · NO.05</span>
+                  {/* 版本號保留 font-mono */}
+                  <span className="font-mono">v1.0.0</span>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </motion.div>
       </div>
+
+      {/* 登出確認彈窗 */}
+      <AnimatePresence>
+        {showLogoutConfirm && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowLogoutConfirm(false)}
+              className="absolute inset-0 bg-stone-900/40 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 12 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+              className="relative w-full max-w-sm p-6 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-2xl z-10 text-center"
+            >
+              <h3 className="text-lg font-normal mb-2">確定要登出 KIIRO 帳戶？</h3>
+              <p className="text-xs text-stone-400 mb-6">
+                登出後本機的快速存取憑證將被移除，您可隨時透過 Google 帳號再次登入。
+              </p>
+              <div className="flex items-center justify-center gap-3">
+                <motion.button
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => setShowLogoutConfirm(false)}
+                  className="px-4 py-2 text-xs text-stone-500"
+                >
+                  取消
+                </motion.button>
+                <motion.button
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={onLogout}
+                  className="px-5 py-2 rounded-full bg-rose-600 text-white text-xs font-medium hover:bg-rose-700"
+                >
+                  確認登出
+                </motion.button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
-

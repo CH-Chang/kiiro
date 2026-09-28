@@ -33,6 +33,6 @@ export class TransactionWallet {
   @Column({ type: 'boolean', default: false })
   isPrimary: boolean;
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn()
   createdAt: Date;
 }

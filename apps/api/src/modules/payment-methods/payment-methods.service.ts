@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -9,7 +9,7 @@ import {
 } from '../../database/entities/index.js';
 
 @Injectable()
-export class PaymentMethodsService implements OnModuleInit {
+export class PaymentMethodsService {
   constructor(
     @InjectRepository(PaymentTool)
     private readonly toolRepo: Repository<PaymentTool>,
@@ -20,22 +20,6 @@ export class PaymentMethodsService implements OnModuleInit {
     @InjectRepository(CardCycleSummary)
     private readonly summaryRepo: Repository<CardCycleSummary>,
   ) {}
-
-  async onModuleInit() {
-    const count = await this.toolRepo.count();
-    if (count === 0) {
-      const defaultTools = [
-        { name: 'LINE Pay', icon: 'line_pay', requiresPaymentMethod: true },
-        { name: '街口支付', icon: 'jkopay', requiresPaymentMethod: true },
-        { name: 'Apple Pay', icon: 'apple', requiresPaymentMethod: true },
-        { name: '實體信用卡', icon: 'credit_card', requiresPaymentMethod: true },
-        { name: '現金', icon: 'payments', requiresPaymentMethod: false },
-      ];
-      for (const t of defaultTools) {
-        await this.toolRepo.save(this.toolRepo.create(t));
-      }
-    }
-  }
 
   async getTools(): Promise<PaymentTool[]> {
     return this.toolRepo.find();
@@ -54,17 +38,21 @@ export class PaymentMethodsService implements OnModuleInit {
     dto: {
       bankName: string;
       cardName: string;
-      billingCycleDay: number;
-      baseCashbackRate: number;
-      cardColor?: string;
+      billingCycleDay?: number;
+      billingStatementDay?: number;
+      baseCashbackRate?: number;
+      defaultCashbackRate?: number;
       last4Digits?: string;
+      cardLastFour?: string;
     },
   ): Promise<PaymentMethod> {
     const card = this.cardRepo.create({
       userId,
-      ...dto,
-      baseCashbackRate: Number(dto.baseCashbackRate),
-      billingCycleDay: Number(dto.billingCycleDay),
+      bankName: dto.bankName,
+      cardName: dto.cardName,
+      cardLastFour: dto.cardLastFour || dto.last4Digits || '8888',
+      billingStatementDay: Number(dto.billingStatementDay || dto.billingCycleDay || 10),
+      defaultCashbackRate: Number(dto.defaultCashbackRate ?? dto.baseCashbackRate ?? 0.5),
     });
     return this.cardRepo.save(card);
   }
@@ -72,10 +60,14 @@ export class PaymentMethodsService implements OnModuleInit {
   async addRule(
     paymentMethodId: string,
     dto: {
-      name: string;
-      bonusRate: number;
+      name?: string;
+      campaignName?: string;
+      rate?: number;
+      bonusRate?: number;
       monthlyCap?: number;
+      maxCashback?: number;
       channelId?: string;
+      paymentToolId?: string;
       startDate?: string;
       endDate?: string;
     },
@@ -86,12 +78,18 @@ export class PaymentMethodsService implements OnModuleInit {
     }
     const rule = this.ruleRepo.create({
       paymentMethodId,
-      name: dto.name,
-      bonusRate: Number(dto.bonusRate),
-      monthlyCap: dto.monthlyCap !== undefined ? Number(dto.monthlyCap) : undefined,
+      campaignName: dto.campaignName || dto.name || '加碼活動',
+      rate: Number(dto.rate ?? dto.bonusRate ?? 0),
+      maxCashback:
+        dto.maxCashback !== undefined
+          ? Number(dto.maxCashback)
+          : dto.monthlyCap !== undefined
+          ? Number(dto.monthlyCap)
+          : undefined,
       channelId: dto.channelId,
-      startDate: dto.startDate,
-      endDate: dto.endDate,
+      paymentToolId: dto.paymentToolId,
+      startDate: dto.startDate || '2026-01-01',
+      endDate: dto.endDate || '2026-12-31',
     });
     return this.ruleRepo.save(rule);
   }

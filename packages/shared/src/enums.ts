@@ -10,6 +10,7 @@ export enum WalletRole {
 
 export enum PaymentToolCode {
   LINE_PAY = 'LINE_PAY',
+  JKOPAY = 'JKOPAY',
   APPLE_PAY = 'APPLE_PAY',
   PHYSICAL_CARD = 'PHYSICAL_CARD',
   CASH = 'CASH',

@@ -11,9 +11,12 @@ export class Channel {
   @Column({ type: 'varchar', length: 50 })
   name: string;
 
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  icon: string;
+
   @Column({ type: 'boolean', default: true })
   isSystem: boolean;
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn()
   createdAt: Date;
 }

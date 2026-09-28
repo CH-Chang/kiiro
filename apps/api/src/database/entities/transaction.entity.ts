@@ -63,8 +63,8 @@ export class Transaction {
   @Column({ type: 'numeric', precision: 12, scale: 2 })
   netAmount: number;
 
-  @Column({ type: 'timestamptz' })
-  transactionDate: Date;
+  @Column({ type: 'date' })
+  transactionDate: string | Date;
 
   @Column({ type: 'varchar', length: 20 })
   cycleKey: string;
@@ -81,6 +81,6 @@ export class Transaction {
   @OneToMany(() => TransactionWallet, (tw) => tw.transaction, { cascade: true })
   wallets: TransactionWallet[];
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn()
   createdAt: Date;
 }

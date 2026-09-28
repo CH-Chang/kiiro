@@ -12,63 +12,65 @@ import {
   CardCycleSummary,
   CardCycleRuleUsage,
 } from '../../src/database/entities/index.js';
+import { WalletType, WalletRole, PaymentToolCode } from '@kiiro/shared';
 
 describe('TypeORM Entities Definition', () => {
   it('should instantiate User and assign properties correctly', () => {
     const user = new User();
     user.id = 'u-1';
+    user.firebaseUid = 'fb-uid-1';
     user.email = 'test@example.com';
     user.displayName = '小明';
-    user.darkMode = false;
 
     expect(user.id).toBe('u-1');
     expect(user.displayName).toBe('小明');
-    expect(user.darkMode).toBe(false);
   });
 
   it('should instantiate Wallet and WalletMember correctly', () => {
     const wallet = new Wallet();
     wallet.id = 'w-1';
     wallet.name = '香港旅遊';
+    wallet.type = WalletType.SHARED;
     wallet.inviteCode = 'HK2026';
-    wallet.creatorId = 'u-1';
+    wallet.ownerId = 'u-1';
 
     const member = new WalletMember();
     member.id = 'wm-1';
     member.walletId = wallet.id;
     member.userId = 'u-1';
-    member.role = 'owner';
+    member.role = WalletRole.OWNER;
 
     expect(wallet.name).toBe('香港旅遊');
     expect(wallet.inviteCode).toBe('HK2026');
-    expect(member.role).toBe('owner');
+    expect(member.role).toBe(WalletRole.OWNER);
   });
 
   it('should instantiate PaymentTool, PaymentMethod and CashbackRule correctly', () => {
     const tool = new PaymentTool();
     tool.id = 'pt-1';
+    tool.code = PaymentToolCode.LINE_PAY;
     tool.name = 'LINE Pay';
-    tool.requiresPaymentMethod = true;
+    tool.requiresFundingCard = true;
 
     const method = new PaymentMethod();
     method.id = 'pm-1';
     method.bankName = '台新銀行';
     method.cardName = '黑狗卡 (@GoGo)';
-    method.billingCycleDay = 15;
-    method.baseCashbackRate = 0.5;
+    method.billingStatementDay = 15;
+    method.defaultCashbackRate = 0.5;
 
     const rule = new CashbackRule();
     rule.id = 'cr-1';
     rule.paymentMethodId = method.id;
-    rule.name = '指定行動支付加碼';
-    rule.bonusRate = 3.3;
-    rule.monthlyCap = 1000;
+    rule.campaignName = '指定行動支付加碼';
+    rule.rate = 3.3;
+    rule.maxCashback = 1000;
     rule.startDate = '2026-01-01';
     rule.endDate = '2026-12-31';
 
-    expect(tool.requiresPaymentMethod).toBe(true);
+    expect(tool.requiresFundingCard).toBe(true);
     expect(method.bankName).toBe('台新銀行');
-    expect(rule.bonusRate).toBe(3.3);
+    expect(rule.rate).toBe(3.3);
     expect(rule.startDate).toBe('2026-01-01');
     expect(rule.endDate).toBe('2026-12-31');
   });

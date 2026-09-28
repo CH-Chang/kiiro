@@ -7,9 +7,8 @@ import {
   CashbackRule,
   CardCycleSummary,
   CardCycleRuleUsage,
-  Transaction,
-  TransactionWallet,
 } from '../../src/database/entities/index.js';
+import { PaymentToolCode } from '@kiiro/shared';
 
 describe('TransactionsService Business Logic', () => {
   let service: TransactionsService;
@@ -40,15 +39,16 @@ describe('TransactionsService Business Logic', () => {
   it('should apply bonus cashback when transaction date is within rule active period', async () => {
     const mockTool = new PaymentTool();
     mockTool.id = 'pt-linepay';
+    mockTool.code = PaymentToolCode.LINE_PAY;
     mockTool.name = 'LINE Pay';
-    mockTool.requiresPaymentMethod = true;
+    mockTool.requiresFundingCard = true;
 
     const mockRule = new CashbackRule();
     mockRule.id = 'rule-promo';
     mockRule.channelId = 'ch-shopee';
-    mockRule.name = '蝦皮加碼活動';
-    mockRule.bonusRate = 5.0;
-    mockRule.monthlyCap = 300;
+    mockRule.campaignName = '蝦皮加碼活動';
+    mockRule.rate = 5.0;
+    mockRule.maxCashback = 300;
     mockRule.startDate = '2026-09-01';
     mockRule.endDate = '2026-09-30';
 
@@ -56,20 +56,20 @@ describe('TransactionsService Business Logic', () => {
     mockCard.id = 'card-taishin';
     mockCard.bankName = '台新銀行';
     mockCard.cardName = '黑狗卡';
-    mockCard.billingCycleDay = 15;
-    mockCard.baseCashbackRate = 1.0;
+    mockCard.billingStatementDay = 15;
+    mockCard.defaultCashbackRate = 1.0;
     mockCard.rules = [mockRule];
 
     const mockChannel = new Channel();
     mockChannel.id = 'ch-shopee';
     mockChannel.name = '蝦皮購物';
 
-    mockManager.findOne.mockImplementation(async (entityClass: any, options: any) => {
+    mockManager.findOne.mockImplementation(async (entityClass: any) => {
       if (entityClass === PaymentTool) return mockTool;
       if (entityClass === PaymentMethod) return mockCard;
       if (entityClass === Channel) return mockChannel;
-      if (entityClass === CardCycleSummary) return null; // new cycle summary
-      if (entityClass === CardCycleRuleUsage) return null; // 0 used cap
+      if (entityClass === CardCycleSummary) return null;
+      if (entityClass === CardCycleRuleUsage) return null;
       return null;
     });
 
@@ -79,14 +79,13 @@ describe('TransactionsService Business Logic', () => {
       paymentMethodId: 'card-taishin',
       channelId: 'ch-shopee',
       originalAmount: 1000,
-      transactionDate: '2026-09-15', // 在 9/1 ~ 9/30 區間內
+      transactionDate: '2026-09-15',
       walletIds: ['w-personal', 'w-hk-trip'],
       note: '購買日本行李箱',
     };
 
     const result = await service.createTransaction(dto);
 
-    // 基礎 1% = 10, 加碼 5% = 50, 合計 60
     expect(result.originalAmount).toBe(1000);
     expect(result.cashbackAmount).toBe(60);
     expect(result.netAmount).toBe(940);
@@ -95,7 +94,6 @@ describe('TransactionsService Business Logic', () => {
     expect(result.paymentSnapshot).toContain('台新銀行');
     expect(result.channelSnapshot).toBe('蝦皮購物');
 
-    // 驗證多帳本指派
     expect(result.wallets.length).toBe(2);
     expect(result.wallets[0].walletId).toBe('w-personal');
     expect(result.wallets[0].isPrimary).toBe(true);
@@ -106,24 +104,25 @@ describe('TransactionsService Business Logic', () => {
   it('should NOT apply bonus cashback when transaction date is outside rule active period', async () => {
     const mockTool = new PaymentTool();
     mockTool.id = 'pt-linepay';
+    mockTool.code = PaymentToolCode.LINE_PAY;
     mockTool.name = 'LINE Pay';
-    mockTool.requiresPaymentMethod = true;
+    mockTool.requiresFundingCard = true;
 
     const mockRule = new CashbackRule();
     mockRule.id = 'rule-expired';
     mockRule.channelId = 'ch-shopee';
-    mockRule.name = '8月限定活動';
-    mockRule.bonusRate = 5.0;
-    mockRule.monthlyCap = 300;
+    mockRule.campaignName = '8月限定活動';
+    mockRule.rate = 5.0;
+    mockRule.maxCashback = 300;
     mockRule.startDate = '2026-08-01';
-    mockRule.endDate = '2026-08-31'; // 已於 8/31 截止
+    mockRule.endDate = '2026-08-31';
 
     const mockCard = new PaymentMethod();
     mockCard.id = 'card-taishin';
     mockCard.bankName = '台新銀行';
     mockCard.cardName = '黑狗卡';
-    mockCard.billingCycleDay = 15;
-    mockCard.baseCashbackRate = 1.0;
+    mockCard.billingStatementDay = 15;
+    mockCard.defaultCashbackRate = 1.0;
     mockCard.rules = [mockRule];
 
     const mockChannel = new Channel();
@@ -143,15 +142,14 @@ describe('TransactionsService Business Logic', () => {
       paymentMethodId: 'card-taishin',
       channelId: 'ch-shopee',
       originalAmount: 1000,
-      transactionDate: '2026-09-02', // 9月消費，已過活動期
+      transactionDate: '2026-09-02',
       walletIds: ['w-personal'],
     };
 
     const result = await service.createTransaction(dto);
 
-    // 僅有基礎 1% = 10，無加碼回饋
     expect(result.cashbackAmount).toBe(10);
     expect(result.netAmount).toBe(990);
-    expect(result.appliedRuleId).toBeUndefined();
+    expect(result.appliedRuleId).toBeFalsy();
   });
 });

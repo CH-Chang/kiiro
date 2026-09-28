@@ -36,6 +36,6 @@ export class CardCycleSummary {
   @OneToMany(() => CardCycleRuleUsage, (usage) => usage.cycleSummary, { cascade: true })
   ruleUsages: CardCycleRuleUsage[];
 
-  @UpdateDateColumn({ type: 'timestamptz' })
+  @UpdateDateColumn()
   updatedAt: Date;
 }

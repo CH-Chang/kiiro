@@ -32,12 +32,12 @@ export class WalletMember {
   user: User;
 
   @Column({
-    type: 'enum',
+    type: 'simple-enum',
     enum: WalletRole,
     default: WalletRole.MEMBER,
   })
   role: WalletRole;
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn()
   joinedAt: Date;
 }

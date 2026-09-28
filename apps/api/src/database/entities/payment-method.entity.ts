@@ -45,9 +45,9 @@ export class PaymentMethod {
   @OneToMany(() => CardCycleSummary, (summary) => summary.paymentMethod)
   cycleSummaries: CardCycleSummary[];
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn()
   createdAt: Date;
 
-  @UpdateDateColumn({ type: 'timestamptz' })
+  @UpdateDateColumn()
   updatedAt: Date;
 }

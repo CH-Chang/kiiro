@@ -7,7 +7,7 @@ export class PaymentTool {
   id: string;
 
   @Column({
-    type: 'enum',
+    type: 'simple-enum',
     enum: PaymentToolCode,
     unique: true,
   })
@@ -19,6 +19,6 @@ export class PaymentTool {
   @Column({ type: 'boolean', default: true })
   requiresFundingCard: boolean;
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn()
   createdAt: Date;
 }

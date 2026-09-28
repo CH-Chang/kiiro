@@ -51,6 +51,6 @@ export class CashbackRule {
   @Column({ type: 'date' })
   endDate: string;
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn()
   createdAt: Date;
 }

@@ -33,6 +33,6 @@ export class CardCycleRuleUsage {
   @Column({ type: 'numeric', precision: 12, scale: 2, default: 0 })
   usedCap: number;
 
-  @UpdateDateColumn({ type: 'timestamptz' })
+  @UpdateDateColumn()
   updatedAt: Date;
 }

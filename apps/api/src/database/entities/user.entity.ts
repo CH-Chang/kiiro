@@ -39,9 +39,9 @@ export class User {
   @OneToMany(() => Transaction, (tx) => tx.user)
   transactions: Transaction[];
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn()
   createdAt: Date;
 
-  @UpdateDateColumn({ type: 'timestamptz' })
+  @UpdateDateColumn()
   updatedAt: Date;
 }

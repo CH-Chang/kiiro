@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Wallet, WalletMember } from '../../database/entities/index.js';
+import { WalletType, WalletRole } from '@kiiro/shared';
 
 @Injectable()
 export class WalletsService {
@@ -37,8 +38,8 @@ export class WalletsService {
 
     const wallet = this.walletRepo.create({
       name,
-      isShared,
-      creatorId: userId,
+      type: isShared ? WalletType.SHARED : WalletType.PERSONAL,
+      ownerId: userId,
       inviteCode,
     });
     const savedWallet = await this.walletRepo.save(wallet);
@@ -46,7 +47,7 @@ export class WalletsService {
     const member = this.memberRepo.create({
       walletId: savedWallet.id,
       userId,
-      role: 'owner',
+      role: WalletRole.OWNER,
     });
     await this.memberRepo.save(member);
 
@@ -71,7 +72,7 @@ export class WalletsService {
     const newMember = this.memberRepo.create({
       walletId: wallet.id,
       userId,
-      role: 'member',
+      role: WalletRole.MEMBER,
     });
     await this.memberRepo.save(newMember);
 

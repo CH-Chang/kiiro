@@ -55,7 +55,7 @@ export class TransactionsService {
       const tool = await manager.findOne(PaymentTool, { where: { id: paymentToolId } });
       if (!tool) throw new NotFoundException('找不到指定付款工具');
 
-      if (tool.requiresPaymentMethod && !paymentMethodId) {
+      if (tool.requiresFundingCard && !paymentMethodId) {
         throw new BadRequestException(`${tool.name} 需要選擇綁定之信用卡或帳戶`);
       }
 
@@ -73,12 +73,13 @@ export class TransactionsService {
         });
         if (!card) throw new NotFoundException('找不到指定信用卡');
 
-        cycleKey = calculateCycleKey(txDate, card.billingCycleDay);
+        cycleKey = calculateCycleKey(txDate, card.billingStatementDay || 10);
 
         const txDateStr = txDate.toISOString().slice(0, 10);
         // 尋找符合通路的加碼規則，且必須在活動起訖期間內
         const matchedRule = card.rules?.find((r) => {
           if (r.channelId && r.channelId !== channelId) return false;
+          if (r.paymentToolId && r.paymentToolId !== paymentToolId) return false;
           if (r.startDate && txDateStr < r.startDate) return false;
           if (r.endDate && txDateStr > r.endDate) return false;
           return true;
@@ -108,9 +109,9 @@ export class TransactionsService {
 
         const calc = calculateCashback({
           amount: originalAmount,
-          baseRate: Number(card.baseCashbackRate || 0),
-          bonusRate: matchedRule ? Number(matchedRule.bonusRate || 0) : 0,
-          bonusCap: matchedRule?.monthlyCap ? Number(matchedRule.monthlyCap) : undefined,
+          baseRate: Number(card.defaultCashbackRate || 0),
+          bonusRate: matchedRule ? Number(matchedRule.rate || 0) : 0,
+          bonusCap: matchedRule?.maxCashback ? Number(matchedRule.maxCashback) : undefined,
           usedBonusCap,
         });
 
@@ -208,26 +209,25 @@ export class TransactionsService {
   }
 
   async getCalendarSummary(walletId: string, yearMonth: string) {
-    // yearMonth: '2026-09'
     const startDate = `${yearMonth}-01`;
-    // 計算該月最後一天
     const [y, m] = yearMonth.split('-').map(Number);
     const lastDay = new Date(y, m, 0).getDate();
     const endDate = `${yearMonth}-${String(lastDay).padStart(2, '0')} 23:59:59`;
 
     const txs = await this.findWalletTransactions(walletId, startDate, endDate);
 
-    // 聚合每日總額與回饋
     const dailyMap: Record<string, { totalSpent: number; totalCashback: number; count: number }> =
       {};
-    // 聚合通路佔比 (圓餅圖用)
     const channelMap: Record<string, { name: string; amount: number }> = {};
 
     let totalMonthSpent = 0;
     let totalMonthCashback = 0;
 
     for (const tx of txs) {
-      const dateKey = tx.transactionDate.toISOString().slice(0, 10);
+      const dateKey =
+        tx.transactionDate instanceof Date
+          ? tx.transactionDate.toISOString().slice(0, 10)
+          : String(tx.transactionDate).slice(0, 10);
       const spent = Number(tx.originalAmount);
       const cashback = Number(tx.cashbackAmount);
 

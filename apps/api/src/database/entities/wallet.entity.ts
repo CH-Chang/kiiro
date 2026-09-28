@@ -22,7 +22,7 @@ export class Wallet {
   name: string;
 
   @Column({
-    type: 'enum',
+    type: 'simple-enum',
     enum: WalletType,
     default: WalletType.PERSONAL,
   })
@@ -44,9 +44,9 @@ export class Wallet {
   @OneToMany(() => TransactionWallet, (tw) => tw.wallet)
   transactionWallets: TransactionWallet[];
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn()
   createdAt: Date;
 
-  @UpdateDateColumn({ type: 'timestamptz' })
+  @UpdateDateColumn()
   updatedAt: Date;
 }

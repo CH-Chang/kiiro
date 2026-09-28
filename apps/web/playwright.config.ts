@@ -28,10 +28,18 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: 'pnpm dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: true,
-    timeout: 30000,
-  },
+  webServer: [
+    {
+      command: 'pnpm --filter @kiiro/api dev',
+      url: 'http://localhost:3001/api/wallets',
+      reuseExistingServer: true,
+      timeout: 30000,
+    },
+    {
+      command: 'pnpm --filter @kiiro/web dev',
+      url: 'http://localhost:5173',
+      reuseExistingServer: true,
+      timeout: 30000,
+    },
+  ],
 });

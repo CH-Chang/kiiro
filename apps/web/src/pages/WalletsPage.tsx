@@ -322,11 +322,12 @@ export const WalletsPage: React.FC<WalletsPageProps> = ({
         </span>
       </motion.aside>
 
-      {/* 主內容區：偏左上自然鋪展，手機端 pt-20 安全避開頂部動態島膠囊，電腦端 md:pt-12 */}
-      <div className="w-full max-w-6xl xl:max-w-7xl ml-0 sm:ml-4 lg:ml-8 xl:ml-12 mr-auto px-4 sm:px-6 lg:px-10 pt-20 sm:pt-24 md:pt-12 pb-14">
+      {/* 主內容區：偏左上自然鋪展，手機端 pt-16 操作優先無多餘大標題，電腦端 md:pt-12 大氣展卷 */}
+      <div className="w-full max-w-6xl xl:max-w-7xl ml-0 sm:ml-4 lg:ml-8 xl:ml-12 mr-auto px-4 sm:px-6 lg:px-10 pt-16 sm:pt-20 md:pt-12 pb-14">
         {/* 頂部索引與操作列 */}
-        <header className="mb-8 sm:mb-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-stone-200/60 dark:border-stone-800/80">
+        <header className="mb-6 sm:mb-10">
+          {/* 電腦端桌面專屬大標題（手機端由頂部動態島接管，不浪費螢幕垂直空間） */}
+          <div className="hidden md:flex flex-row items-end justify-between gap-6 pb-6 border-b border-stone-200/60 dark:border-stone-800/80">
             <div>
               <div className="flex items-center gap-2.5 mb-2">
                 <span className="inline-block w-2 h-2 rounded-full bg-[#E6F040]" />
@@ -365,6 +366,33 @@ export const WalletsPage: React.FC<WalletsPageProps> = ({
               >
                 <Plus size={14} className="text-[#E6F040] dark:text-stone-900" />
                 <span>新建冊本</span>
+              </motion.button>
+            </div>
+          </div>
+
+          {/* 手機端專屬緊湊操作欄：操作優先 (Action First) */}
+          <div className="md:hidden flex items-center justify-between pb-3 border-b border-stone-200/60 dark:border-stone-800/80">
+            <span className="text-xs tracking-wider text-stone-400 font-mono">
+              FOLIO 0{currentIndex + 1} / 0{wallets.length}
+            </span>
+            <div className="flex items-center gap-2">
+              <motion.button
+                whileTap={{ scale: 0.94 }}
+                onClick={() => setShowJoinModal(true)}
+                className="px-2.5 py-1 rounded-full text-xs text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-800"
+              >
+                加入
+              </motion.button>
+              <motion.button
+                whileTap={{ scale: 0.94 }}
+                onClick={() => {
+                  setNewWalletName('');
+                  setShowCreateModal(true);
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-stone-900 text-stone-50 dark:bg-stone-100 dark:text-stone-900 text-xs font-medium"
+              >
+                <Plus size={12} className="text-[#E6F040] dark:text-stone-900" />
+                <span>新建</span>
               </motion.button>
             </div>
           </div>

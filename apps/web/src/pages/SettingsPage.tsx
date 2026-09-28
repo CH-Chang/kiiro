@@ -54,27 +54,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onToggleDarkMode,
   onLogout,
 }) => {
-  // 偏好設定本機狀態（模擬持久開關）
-  const [billingAlert, setBillingAlert] = useState<boolean>(() => {
-    return localStorage.getItem('kiiro_alert_billing') !== 'false';
-  });
-  const [collabAlert, setCollabAlert] = useState<boolean>(() => {
-    return localStorage.getItem('kiiro_alert_collab') !== 'false';
-  });
-  const [currency] = useState('TWD');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-
-  const toggleBillingAlert = () => {
-    const next = !billingAlert;
-    setBillingAlert(next);
-    localStorage.setItem('kiiro_alert_billing', String(next));
-  };
-
-  const toggleCollabAlert = () => {
-    const next = !collabAlert;
-    setCollabAlert(next);
-    localStorage.setItem('kiiro_alert_collab', String(next));
-  };
 
   return (
     <div className="relative w-full text-stone-800 dark:text-stone-100 selection:bg-[#E6F040] selection:text-stone-900">
@@ -118,11 +98,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </span>
       </motion.aside>
 
-      {/* 主內容區：偏左上自然鋪展，手機端 pt-20 安全避開頂部動態島膠囊，電腦端 md:pt-12 */}
-      <div className="w-full max-w-6xl xl:max-w-7xl ml-0 sm:ml-4 lg:ml-8 xl:ml-12 mr-auto px-4 sm:px-6 lg:px-10 pt-20 sm:pt-24 md:pt-12 pb-14">
+      {/* 主內容區：偏左上自然鋪展，手機端 pt-16 操作優先無多餘大標題，電腦端 md:pt-12 大氣展卷 */}
+      <div className="w-full max-w-6xl xl:max-w-7xl ml-0 sm:ml-4 lg:ml-8 xl:ml-12 mr-auto px-4 sm:px-6 lg:px-10 pt-16 sm:pt-20 md:pt-12 pb-14">
         {/* 頂部索引與操作列 */}
-        <header className="mb-8 sm:mb-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-stone-200/60 dark:border-stone-800/80">
+        <header className="mb-6 sm:mb-10">
+          {/* 電腦端桌面專屬大標題（手機端由動態島接管，不佔用空間） */}
+          <div className="hidden md:flex flex-row items-end justify-between gap-6 pb-6 border-b border-stone-200/60 dark:border-stone-800/80">
             <div>
               <div className="flex items-center gap-2.5 mb-2">
                 <span className="inline-block w-2 h-2 rounded-full bg-[#E6F040]" />
@@ -150,6 +131,21 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <span>登出帳號</span>
               </motion.button>
             </div>
+          </div>
+
+          {/* 手機端專屬緊湊操作欄：操作優先 (Action First) */}
+          <div className="md:hidden flex items-center justify-between pb-3 border-b border-stone-200/60 dark:border-stone-800/80">
+            <span className="text-xs tracking-wider text-stone-400 font-mono">
+              SYSTEM IDENTITY
+            </span>
+            <motion.button
+              whileTap={{ scale: 0.94 }}
+              onClick={() => setShowLogoutConfirm(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs text-rose-500 border border-rose-200/60 dark:border-rose-900/60"
+            >
+              <LogOut size={11} />
+              <span>登出</span>
+            </motion.button>
           </div>
         </header>
 
@@ -302,7 +298,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </motion.div>
           </div>
 
-          {/* ================= 右欄：生活紀實偏好、提醒與品牌展卷（佔 7 格豐富大方） ================= */}
+          {/* ================= 右欄：生活紀實偏好與品牌展卷（佔 7 格豐富大方） ================= */}
           <div className="lg:col-span-7 space-y-10 lg:pl-8 lg:border-l border-stone-200/50 dark:border-stone-800/60">
             {/* 狀態微膠囊群 */}
             <motion.div variants={itemVariants} className="flex flex-wrap items-center gap-3">
@@ -311,99 +307,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <span>帳戶狀態良好</span>
               </div>
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-stone-100/70 dark:bg-stone-800/60 text-xs text-stone-600 dark:text-stone-300">
-                <Bell size={12} className="text-stone-400" />
-                <span>結帳提醒啟用中</span>
-              </div>
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-stone-100/70 dark:bg-stone-800/60 text-xs text-stone-600 dark:text-stone-300">
                 <Globe size={12} className="text-stone-400" />
                 <span>繁體中文 (台灣)</span>
               </div>
-            </motion.div>
-
-            {/* 1. 結帳與協作提醒通知 */}
-            <motion.div variants={itemVariants}>
-              <div className="flex items-center justify-between pb-3 mb-4 border-b border-stone-200/40 dark:border-stone-800/40">
-                <div className="flex items-center gap-2">
-                  <Bell size={14} className="text-stone-400" />
-                  <h3 className="text-xs uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400 font-medium">
-                    Notifications · 紀實與結帳推播提醒
-                  </h3>
-                </div>
-              </div>
-
-              {/* 開關清單（無框純淨列表，帶 hover 微動態） */}
-              <div className="divide-y divide-stone-100 dark:divide-stone-800/50">
-                {/* 結帳日提醒 */}
-                <motion.div
-                  whileHover={{ x: 4 }}
-                  transition={{ duration: 0.15 }}
-                  className="py-4 flex items-center justify-between gap-4 cursor-pointer"
-                  onClick={toggleBillingAlert}
-                >
-                  <div>
-                    <div className="text-sm font-normal text-stone-900 dark:text-stone-100">
-                      信用卡結帳日前 3 天提醒
-                    </div>
-                    <div className="text-xs text-stone-400 mt-0.5">
-                      於各卡結帳日前提醒核對帳目明細與本期回饋加碼達成度
-                    </div>
-                  </div>
-
-                  {/* 彈簧開關 Toggle */}
-                  <div
-                    className={`w-11 h-6 rounded-full transition-colors flex items-center px-1 ${
-                      billingAlert ? 'bg-stone-900 dark:bg-[#E6F040]' : 'bg-stone-200 dark:bg-stone-700'
-                    }`}
-                  >
-                    <motion.div
-                      layout
-                      transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                      className={`w-4 h-4 rounded-full ${
-                        billingAlert
-                          ? 'bg-white dark:bg-stone-900 translate-x-5'
-                          : 'bg-white translate-x-0'
-                      }`}
-                    />
-                  </div>
-                </motion.div>
-
-                {/* 共同帳本協作異動提醒 */}
-                <motion.div
-                  whileHover={{ x: 4 }}
-                  transition={{ duration: 0.15 }}
-                  className="py-4 flex items-center justify-between gap-4 cursor-pointer"
-                  onClick={toggleCollabAlert}
-                >
-                  <div>
-                    <div className="text-sm font-normal text-stone-900 dark:text-stone-100">
-                      共同帳本異動推播
-                    </div>
-                    <div className="text-xs text-stone-400 mt-0.5">
-                      當協作成員登記新消費或更新紀錄時即時通知
-                    </div>
-                  </div>
-
-                  {/* 彈簧開關 Toggle */}
-                  <div
-                    className={`w-11 h-6 rounded-full transition-colors flex items-center px-1 ${
-                      collabAlert ? 'bg-stone-900 dark:bg-[#E6F040]' : 'bg-stone-200 dark:bg-stone-700'
-                    }`}
-                  >
-                    <motion.div
-                      layout
-                      transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                      className={`w-4 h-4 rounded-full ${
-                        collabAlert
-                          ? 'bg-white dark:bg-stone-900 translate-x-5'
-                          : 'bg-white translate-x-0'
-                      }`}
-                    />
-                  </div>
-                </motion.div>
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-stone-100/70 dark:bg-stone-800/60 text-xs text-stone-600 dark:text-stone-300">
+                <ShieldCheck size={12} className="text-stone-400" />
+                <span>雲端端對端同步</span>
               </div>
             </motion.div>
 
-            {/* 2. 貨幣與記帳偏好 */}
+            {/* 1. 貨幣與記帳偏好 */}
             <motion.div variants={itemVariants}>
               <div className="flex items-center justify-between pb-3 mb-4 border-b border-stone-200/40 dark:border-stone-800/40">
                 <div className="flex items-center gap-2">
@@ -414,28 +327,28 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <div className="py-2 flex items-center justify-between text-xs">
+              <div className="space-y-4">
+                <div className="py-2.5 flex items-center justify-between text-xs">
                   <div>
                     <span className="text-stone-800 dark:text-stone-200 font-normal">
                       基準貨幣
                     </span>
-                    <p className="text-[11px] text-stone-400">
+                    <p className="text-[11px] text-stone-400 mt-0.5">
                       所有統計與消費總覽之計量基準單位
                     </p>
                   </div>
                   {/* 僅金額/幣別保留 font-mono */}
-                  <span className="font-mono text-stone-900 dark:text-stone-100 font-medium px-2 py-1 rounded bg-stone-100 dark:bg-stone-800">
+                  <span className="font-mono text-stone-900 dark:text-stone-100 font-medium px-2.5 py-1 rounded bg-stone-100 dark:bg-stone-800">
                     TWD (NT$)
                   </span>
                 </div>
 
-                <div className="py-2 flex items-center justify-between text-xs">
+                <div className="py-2.5 flex items-center justify-between text-xs">
                   <div>
                     <span className="text-stone-800 dark:text-stone-200 font-normal">
                       海外交易匯率折算
                     </span>
-                    <p className="text-[11px] text-stone-400">
+                    <p className="text-[11px] text-stone-400 mt-0.5">
                       登記日幣/美元等外幣時自動換算回饋基準
                     </p>
                   </div>

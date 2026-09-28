@@ -23,9 +23,10 @@ export const BankLogo: React.FC<BankLogoProps> = ({
 
   const code = bank?.code || bankCode || '';
   const name = bank?.shortName || bank?.name || bankName || '銀行';
-  const initialUrl = code
-    ? `/bank-logos/${code}.jpg`
-    : bank?.logoUrl || (code ? `https://raw.githubusercontent.com/eyzim/BankinTaiwan/master/assets/images/bankLogo/${code}.jpg` : null);
+  const initialUrl =
+    bank?.logoUrl ||
+    (code ? `/bank-logos/${code}.jpg` : null) ||
+    (code ? `https://raw.githubusercontent.com/eyzim/BankinTaiwan/master/assets/images/bankLogo/${code}.jpg` : null);
 
   const currentSrc = imgSrc || initialUrl;
 
@@ -50,8 +51,9 @@ export const BankLogo: React.FC<BankLogoProps> = ({
             src={currentSrc}
             alt={name}
             onError={() => {
-              if (code && currentSrc.startsWith('/bank-logos/')) {
-                // 如果本地路徑失敗，嘗試遠端 GitHub raw
+              if (currentSrc && !currentSrc.includes('/bank-logos/') && code) {
+                setImgSrc(`/bank-logos/${code}.jpg`);
+              } else if (code && !currentSrc?.includes('githubusercontent')) {
                 setImgSrc(`https://raw.githubusercontent.com/eyzim/BankinTaiwan/master/assets/images/bankLogo/${code}.jpg`);
               } else {
                 setLoadError(true);

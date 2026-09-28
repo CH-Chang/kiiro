@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Plus,
   CreditCard,
   Calendar,
   Sparkles,
   ChevronRight,
+  ChevronLeft,
   ChevronDown,
   ChevronUp,
   X,
@@ -623,27 +624,59 @@ export const CardsPage: React.FC = () => {
     }
   };
 
+  // 卡片庫活動設定狀態篩選 ('ALL' | 'HAS_RULES' | 'NO_RULES')
+  const [catalogActivityFilter, setCatalogActivityFilter] = useState<'ALL' | 'HAS_RULES' | 'NO_RULES'>('ALL');
+  const [catalogPage, setCatalogPage] = useState(1);
+  const CATALOG_PAGE_SIZE = 24;
+
   // 篩選卡片庫
-  const filteredCatalog = catalog.filter((card) => {
-    if (bankFilter !== 'ALL' && card.bankId !== bankFilter && card.bank?.code !== bankFilter) {
-      return false;
-    }
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      const matchName = card.cardName.toLowerCase().includes(query);
-      const matchBank = card.bankName.toLowerCase().includes(query);
-      return matchName || matchBank;
-    }
-    return true;
-  });
+  const filteredCatalog = useMemo(() => {
+    return catalog.filter((card) => {
+      if (bankFilter !== 'ALL' && card.bankId !== bankFilter && card.bank?.code !== bankFilter) {
+        return false;
+      }
+      const hasRules = Boolean(card.rules && card.rules.length > 0);
+      if (catalogActivityFilter === 'HAS_RULES' && !hasRules) {
+        return false;
+      }
+      if (catalogActivityFilter === 'NO_RULES' && hasRules) {
+        return false;
+      }
+      if (searchQuery.trim()) {
+        const query = searchQuery.toLowerCase();
+        const matchName = card.cardName.toLowerCase().includes(query);
+        const matchBank = card.bankName.toLowerCase().includes(query);
+        return matchName || matchBank;
+      }
+      return true;
+    });
+  }, [catalog, bankFilter, catalogActivityFilter, searchQuery]);
 
-  const [catalogDisplayLimit, setCatalogDisplayLimit] = useState(48);
-
+  // 重設分頁
   useEffect(() => {
-    setCatalogDisplayLimit(48);
-  }, [searchQuery, bankFilter]);
+    setCatalogPage(1);
+  }, [searchQuery, bankFilter, catalogActivityFilter]);
 
-  const displayedCatalog = filteredCatalog.slice(0, catalogDisplayLimit);
+  const totalCatalogPages = Math.max(1, Math.ceil(filteredCatalog.length / CATALOG_PAGE_SIZE));
+  const currentCatalogPage = Math.min(catalogPage, totalCatalogPages);
+
+  const pagedCatalog = useMemo(() => {
+    const start = (currentCatalogPage - 1) * CATALOG_PAGE_SIZE;
+    return filteredCatalog.slice(start, start + CATALOG_PAGE_SIZE);
+  }, [filteredCatalog, currentCatalogPage, CATALOG_PAGE_SIZE]);
+
+  // 統計已設定活動與未設定活動卡片數量
+  const catalogStats = useMemo(() => {
+    let hasRulesCount = 0;
+    for (const c of catalog) {
+      if (c.rules && c.rules.length > 0) hasRulesCount++;
+    }
+    return {
+      total: catalog.length,
+      hasRules: hasRulesCount,
+      noRules: catalog.length - hasRulesCount,
+    };
+  }, [catalog]);
 
   // 嚮導中的銀行即時過濾
   const wizardFilteredBanks = banks.filter((b) => {
@@ -1359,9 +1392,76 @@ export const CardsPage: React.FC = () => {
                       );
                     })}
                   </div>
+
+                  {/* 活動設定狀態過濾膠囊與分頁控制 */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-stone-100 dark:border-stone-800 text-xs">
+                    <div className="flex items-center gap-1.5 p-1 bg-stone-100/90 dark:bg-stone-800/90 rounded-xl">
+                      <button
+                        type="button"
+                        onClick={() => setCatalogActivityFilter('ALL')}
+                        className={`px-3 py-1 rounded-lg font-medium transition ${
+                          catalogActivityFilter === 'ALL'
+                            ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-white shadow-xs font-semibold'
+                            : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                        }`}
+                      >
+                        全部卡片 ({catalogStats.total})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCatalogActivityFilter('HAS_RULES')}
+                        className={`px-3 py-1 rounded-lg font-medium transition flex items-center gap-1 ${
+                          catalogActivityFilter === 'HAS_RULES'
+                            ? 'bg-[#E6F040] text-stone-900 shadow-xs font-bold'
+                            : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                        }`}
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>已設定活動 ({catalogStats.hasRules})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCatalogActivityFilter('NO_RULES')}
+                        className={`px-3 py-1 rounded-lg font-medium transition ${
+                          catalogActivityFilter === 'NO_RULES'
+                            ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-white shadow-xs font-semibold'
+                            : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                        }`}
+                      >
+                        未設定活動 ({catalogStats.noRules})
+                      </button>
+                    </div>
+
+                    {/* 頂部快速分頁指示 */}
+                    <div className="flex items-center gap-2 font-mono text-xs text-stone-500">
+                      <span>
+                        第 {currentCatalogPage} / {totalCatalogPages} 頁（符合 {filteredCatalog.length} 張）
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={currentCatalogPage <= 1}
+                          onClick={() => setCatalogPage((p) => Math.max(1, p - 1))}
+                          className="p-1 rounded-lg border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-30 disabled:pointer-events-none transition"
+                          title="上一頁"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={currentCatalogPage >= totalCatalogPages}
+                          onClick={() => setCatalogPage((p) => Math.min(totalCatalogPages, p + 1))}
+                          className="p-1 rounded-lg border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-30 disabled:pointer-events-none transition"
+                          title="下一頁"
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                {/* 卡片庫清單 (精緻小巧每排 4 張) */}
+                {/* 卡片庫清單 (分頁呈現，零延遲高速渲染) */}
                 {filteredCatalog.length === 0 ? (
                   <div className="py-16 text-center text-stone-500 dark:text-stone-400">
                     <p className="text-xs">沒有找到符合搜尋條件的卡片</p>
@@ -1370,158 +1470,221 @@ export const CardsPage: React.FC = () => {
                       onClick={() => {
                         setSearchQuery('');
                         setBankFilter('ALL');
+                        setCatalogActivityFilter('ALL');
                       }}
                       className="mt-2 text-xs text-[#b8c218] dark:text-[#E6F040] underline font-medium"
                     >
-                      清除篩選條件
+                      清除全部篩選條件
                     </button>
                   </div>
                 ) : (
                   <>
-                    <motion.div
-                      variants={containerVariants}
-                      initial="hidden"
-                      animate="visible"
-                      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
-                    >
-                      {displayedCatalog.map((card) => {
-                      const hasCustomImage = Boolean(card.imageUrl);
-                      const isOwned = holdings.some(
-                        (h) => h.catalogCardId === card.id || h.cardName === card.cardName,
-                      );
-                      const rulesCount = card.rules ? card.rules.length : 0;
-                      const baseRule = card.rules?.find((r) =>
-                        (r.campaignName || r.name || '').includes('一般'),
-                      );
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                      {pagedCatalog.map((card) => {
+                        const hasCustomImage = Boolean(card.imageUrl);
+                        const isOwned = holdings.some(
+                          (h) => h.catalogCardId === card.id || h.cardName === card.cardName,
+                        );
+                        const hasRules = Boolean(card.rules && card.rules.length > 0);
+                        const rulesCount = card.rules ? card.rules.length : 0;
+                        const topRule = card.rules?.[0];
 
-                      return (
-                        <motion.div
-                          key={card.id}
-                          variants={itemVariants}
-                          className={`group bg-white dark:bg-stone-850 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 p-3.5 shadow-xs hover:shadow-md transition space-y-2.5 flex flex-col justify-between ${
-                            card.isDiscontinued ? 'opacity-85' : ''
-                          }`}
-                        >
-                          {/* 迷你擬物卡面預覽 (精美小卡) */}
+                        return (
                           <div
-                            className={`w-full aspect-[1.586/1] rounded-xl p-3 relative flex flex-col justify-between overflow-hidden shadow-xs ${
-                              hasCustomImage
-                                ? 'bg-stone-900'
-                                : `bg-gradient-to-br ${card.cardColor || 'from-stone-900 to-stone-700'}`
+                            key={card.id}
+                            className={`group bg-white dark:bg-stone-850 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 p-3.5 shadow-xs hover:shadow-md transition space-y-2.5 flex flex-col justify-between ${
+                              card.isDiscontinued ? 'opacity-85' : ''
                             }`}
                           >
-                            {/* 自訂卡面背景圖 (撐滿卡格，平時原圖呈現，hover 時才上黑色半透明遮罩) */}
-                            {hasCustomImage && (
-                              <>
-                                <img
-                                  src={card.imageUrl}
-                                  alt={card.cardName}
-                                  className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none transition-transform duration-300 group-hover:scale-105"
-                                />
-                                <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                              </>
-                            )}
-                            <div className="relative z-10 flex items-center justify-between pointer-events-none">
-                              {/* 晶片裝飾 */}
-                              <div className="w-6 h-4.5 rounded bg-gradient-to-tr from-amber-200 to-amber-400 border border-amber-500/30 opacity-80" />
-                              <div className="flex items-center gap-1">
-                                {card.isDiscontinued && (
-                                  <span className="px-1.5 py-0.5 rounded-full bg-stone-900/90 text-stone-300 border border-stone-600/70 text-[9px] font-bold shadow-xs">
-                                    已停發
-                                  </span>
-                                )}
-                                {isOwned && (
-                                  <span className="px-1.5 py-0.5 rounded-full bg-[#E6F040] text-stone-900 text-[9px] font-bold flex items-center gap-0.5 shadow-xs">
-                                    <Check className="w-2.5 h-2.5 stroke-[3]" />
-                                    已持有
-                                  </span>
+                            {/* 迷你擬物卡面預覽 */}
+                            <div
+                              className={`w-full aspect-[1.586/1] rounded-xl p-3 relative flex flex-col justify-between overflow-hidden shadow-xs ${
+                                hasCustomImage
+                                  ? 'bg-stone-900'
+                                  : `bg-gradient-to-br ${card.cardColor || 'from-stone-900 to-stone-700'}`
+                              }`}
+                            >
+                              {/* 自訂卡面背景圖 */}
+                              {hasCustomImage && (
+                                <>
+                                  <img
+                                    src={card.imageUrl}
+                                    alt={card.cardName}
+                                    className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none transition-transform duration-300 group-hover:scale-105"
+                                    loading="lazy"
+                                  />
+                                  <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                                </>
+                              )}
+                              <div className="relative z-10 flex items-center justify-between pointer-events-none">
+                                {/* 晶片裝飾 */}
+                                <div className="w-6 h-4.5 rounded bg-gradient-to-tr from-amber-200 to-amber-400 border border-amber-500/30 opacity-80" />
+                                <div className="flex items-center gap-1">
+                                  {card.isDiscontinued && (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-stone-900/90 text-stone-300 border border-stone-600/70 text-[9px] font-bold shadow-xs">
+                                      已停發
+                                    </span>
+                                  )}
+                                  {hasRules ? (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-[#E6F040] text-stone-900 text-[9px] font-extrabold flex items-center gap-0.5 shadow-xs">
+                                      <Sparkles className="w-2.5 h-2.5" />
+                                      已設定活動
+                                    </span>
+                                  ) : (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-black/60 text-stone-300 border border-stone-700/60 text-[9px] font-medium shadow-xs">
+                                      未設定活動
+                                    </span>
+                                  )}
+                                  {isOwned && (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-bold flex items-center gap-0.5 shadow-xs">
+                                      <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                      已持有
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* 卡面下方：銀行 Logo、卡片名稱、活動設定狀態與動作列 */}
+                            <div className="space-y-1.5 pt-1">
+                              <div className="flex items-center gap-2">
+                                <BankLogo bank={card.bank} bankName={card.bankName} size="sm" />
+                                <span className="text-xs text-stone-500 dark:text-stone-400 font-medium truncate">
+                                  {card.bankName}
+                                </span>
+                              </div>
+
+                              <h4 className="text-sm font-bold text-stone-900 dark:text-white truncate">
+                                {card.cardName}
+                              </h4>
+
+                              <div className="flex items-center justify-between text-[11px] font-mono">
+                                {hasRules ? (
+                                  <>
+                                    <span className="text-stone-700 dark:text-stone-300 font-semibold truncate flex items-center gap-1">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[#E6F040] shrink-0" />
+                                      {topRule?.campaignName ? `${topRule.campaignName} ${topRule.rate}%` : `已設定活動`}
+                                    </span>
+                                    <span className="text-[#858e0a] dark:text-[#E6F040] font-bold shrink-0">{rulesCount} 檔活動</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="text-stone-400">尚未配置活動規則</span>
+                                    <span className="text-stone-400 shrink-0">0 檔活動</span>
+                                  </>
                                 )}
                               </div>
                             </div>
-                          </div>
 
-                          {/* 卡面下方：銀行 Logo、卡片名稱、回饋資訊與動作列 */}
-                          <div className="space-y-1.5 pt-1">
-                            <div className="flex items-center gap-2">
-                              <BankLogo bank={card.bank} bankName={card.bankName} size="sm" />
-                              <span className="text-xs text-stone-500 dark:text-stone-400 font-medium truncate">
-                                {card.bankName}
-                              </span>
-                            </div>
+                            {/* 卡片動作列 (包含直接編修卡面與名稱) */}
+                            <div className="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800/80 text-[11px]">
+                              <div className="flex items-center gap-1.5">
+                                {/* 編輯卡面與名稱快捷按鈕 */}
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleOpenEditCatalog(card, e)}
+                                  className="p-1 rounded-md text-stone-500 hover:text-stone-900 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+                                  title="編輯卡片名稱與外觀"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
 
-                            <h4 className="text-sm font-bold text-stone-900 dark:text-white truncate">
-                              {card.cardName}
-                            </h4>
+                                {/* 活動策展跳轉 */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDetailCardId(card.id);
+                                    setActiveTab('DETAIL');
+                                  }}
+                                  className="font-medium text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white transition flex items-center gap-1"
+                                >
+                                  <span>活動 ({rulesCount})</span>
+                                </button>
+                              </div>
 
-                            <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 font-mono">
-                              <span>
-                                {baseRule
-                                  ? `${baseRule.campaignName} ${baseRule.rate}%`
-                                  : `基礎回饋 ${card.baseCashbackRate}%`}
-                              </span>
-                              <span>{rulesCount} 檔活動</span>
-                            </div>
-                          </div>
-
-                          {/* 卡片動作列 (包含直接編修卡面與名稱) */}
-                          <div className="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800/80 text-[11px]">
-                            <div className="flex items-center gap-1.5">
-                              {/* 編輯卡面與名稱快捷按鈕 */}
-                              <button
-                                type="button"
-                                onClick={(e) => handleOpenEditCatalog(card, e)}
-                                className="p-1 rounded-md text-stone-500 hover:text-stone-900 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition"
-                                title="編輯卡片名稱與外觀"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                              </button>
-
-                              {/* 活動策展跳轉 */}
+                              {/* 收納至卡夾按鈕 */}
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setDetailCardId(card.id);
-                                  setActiveTab('DETAIL');
+                                  setHoldingCatalogId(card.id);
+                                  setHoldingCycleDay(10);
+                                  setShowAddHoldingModal(true);
                                 }}
-                                className="font-medium text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white transition flex items-center gap-1"
+                                className="px-2.5 py-1 rounded-lg bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 font-semibold text-[11px] hover:opacity-90 transition flex items-center gap-1 shadow-xs"
                               >
-                                <span>活動 ({rulesCount})</span>
+                                <Plus className="w-3 h-3" />
+                                <span>{card.isDiscontinued ? '收納(停發)' : '收納'}</span>
                               </button>
                             </div>
-
-                            {/* 收納至卡夾按鈕 */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setHoldingCatalogId(card.id);
-                                setHoldingCycleDay(10);
-                                setShowAddHoldingModal(true);
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 font-semibold text-[11px] hover:opacity-90 transition flex items-center gap-1 shadow-xs"
-                            >
-                              <Plus className="w-3 h-3" />
-                              <span>{card.isDiscontinued ? '收納(停發)' : '收納'}</span>
-                            </button>
                           </div>
-                        </motion.div>
-                      );
-                    })}
-                  </motion.div>
+                        );
+                      })}
+                    </div>
 
-                    {/* 當符合卡片多於每頁限制時，提供順暢的分頁載入控制 */}
-                    {filteredCatalog.length > catalogDisplayLimit && (
-                      <div className="pt-6 pb-2 flex flex-col items-center gap-2">
-                        <p className="text-xs text-stone-500 dark:text-stone-400 font-mono">
-                          已顯示 {displayedCatalog.length} / {filteredCatalog.length} 張卡片
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setCatalogDisplayLimit((prev) => prev + 48)}
-                          className="px-5 py-2.5 rounded-xl bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 text-xs font-semibold hover:opacity-90 transition shadow-xs flex items-center gap-1.5"
-                        >
-                          <span>載入更多卡片 (+48)</span>
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        </button>
+                    {/* 底部完整分頁列 */}
+                    {totalCatalogPages > 1 && (
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-6 pb-2 border-t border-stone-200/80 dark:border-stone-800 text-xs">
+                        <div className="text-stone-500 dark:text-stone-400 font-mono">
+                          顯示第 {(currentCatalogPage - 1) * CATALOG_PAGE_SIZE + 1} - {Math.min(currentCatalogPage * CATALOG_PAGE_SIZE, filteredCatalog.length)} 筆，共 {filteredCatalog.length} 張卡片
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={currentCatalogPage <= 1}
+                            onClick={() => {
+                              setCatalogPage((p) => Math.max(1, p - 1));
+                              window.scrollTo({ top: 120, behavior: 'smooth' });
+                            }}
+                            className="px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-30 disabled:pointer-events-none transition flex items-center gap-1 font-medium"
+                          >
+                            <ChevronLeft className="w-3.5 h-3.5" />
+                            <span>上一頁</span>
+                          </button>
+
+                          {/* 智能頁碼按鈕 */}
+                          <div className="flex items-center gap-1">
+                            {Array.from({ length: totalCatalogPages }, (_, i) => i + 1)
+                              .filter((p) => p === 1 || p === totalCatalogPages || Math.abs(p - currentCatalogPage) <= 2)
+                              .map((p, idx, arr) => {
+                                const prev = arr[idx - 1];
+                                return (
+                                  <React.Fragment key={p}>
+                                    {prev && p - prev > 1 && (
+                                      <span className="px-1 text-stone-400">…</span>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setCatalogPage(p);
+                                        window.scrollTo({ top: 120, behavior: 'smooth' });
+                                      }}
+                                      className={`min-w-8 h-8 rounded-xl font-mono text-xs font-semibold transition ${
+                                        currentCatalogPage === p
+                                          ? 'bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 shadow-xs'
+                                          : 'border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300'
+                                      }`}
+                                    >
+                                      {p}
+                                    </button>
+                                  </React.Fragment>
+                                );
+                              })}
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={currentCatalogPage >= totalCatalogPages}
+                            onClick={() => {
+                              setCatalogPage((p) => Math.min(totalCatalogPages, p + 1));
+                              window.scrollTo({ top: 120, behavior: 'smooth' });
+                            }}
+                            className="px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-30 disabled:pointer-events-none transition flex items-center gap-1 font-medium"
+                          >
+                            <span>下一頁</span>
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     )}
                   </>

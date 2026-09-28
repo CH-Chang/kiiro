@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import fs from 'fs';
-import path from 'path';
+import * as fs from 'fs';
+import * as path from 'path';
 import {
   User,
   Wallet,
@@ -93,68 +93,42 @@ export class SeedService implements OnModuleInit {
       }
     }
 
-    // 6. 初始化台灣常見主流發卡商業銀行與信用卡機構（整合官方與 TW Card Catalog）
+    // 6. 初始化台灣發卡商業銀行機構（以 tw-card-catalog/banks.json 為唯一準據）
     const bankRepo = this.dataSource.getRepository(Bank);
     
-    let catalogBanks: any[] = [];
-    try {
-      const res = await fetch('https://tw-card-catalog.gnehs.net/data/v1/banks.json', {
-        signal: AbortSignal.timeout(6000),
-      });
-      if (res.ok) {
-        catalogBanks = await res.json();
+    const findCatalogFile = (fileName: string): string | null => {
+      const candidates = [
+        path.resolve(process.cwd(), 'src/database/data/tw-card-catalog', fileName),
+        path.resolve(process.cwd(), 'apps/api/src/database/data/tw-card-catalog', fileName),
+        path.resolve(__dirname, 'data/tw-card-catalog', fileName),
+        path.resolve(__dirname, '../src/database/data/tw-card-catalog', fileName),
+      ];
+      for (const p of candidates) {
+        if (fs.existsSync(p)) return p;
       }
-    } catch {
-      // 離線回退
+      return null;
+    };
+
+    let catalogBanks: any[] = [];
+    const localBanksPath = findCatalogFile('banks.json');
+    if (localBanksPath && fs.existsSync(localBanksPath)) {
+      catalogBanks = JSON.parse(fs.readFileSync(localBanksPath, 'utf-8'));
+    } else {
       try {
-        const localBanksPath = path.resolve(process.cwd(), 'src/database/data/tw-card-catalog/banks.json');
-        if (fs.existsSync(localBanksPath)) {
-          catalogBanks = JSON.parse(fs.readFileSync(localBanksPath, 'utf-8'));
-        }
+        const res = await fetch('https://tw-card-catalog.gnehs.net/data/v1/banks.json');
+        if (res.ok) catalogBanks = await res.json();
       } catch {}
     }
 
-    const defaultBanks = [
-      { code: '004', name: '臺灣銀行', shortName: '臺灣銀行', color: 'stone', isSystem: true },
-      { code: '005', name: '臺灣土地銀行', shortName: '土地銀行', color: 'emerald', isSystem: true },
-      { code: '006', name: '合作金庫商業銀行', shortName: '合作金庫', color: 'emerald', isSystem: true },
-      { code: '007', name: '第一商業銀行', shortName: '第一銀行', color: 'emerald', isSystem: true },
-      { code: '008', name: '華南商業銀行', shortName: '華南銀行', color: 'rose', isSystem: true },
-      { code: '009', name: '彰化商業銀行', shortName: '彰化銀行', color: 'blue', isSystem: true },
-      { code: '011', name: '上海商業儲蓄銀行', shortName: '上海商銀', color: 'rose', isSystem: true },
-      { code: '012', name: '台北富邦商業銀行', shortName: '台北富邦', color: 'sky', isSystem: true },
-      { code: '013', name: '國泰世華商業銀行', shortName: '國泰世華', color: 'emerald', isSystem: true },
-      { code: '016', name: '高雄銀行', shortName: '高雄銀行', color: 'emerald', isSystem: true },
-      { code: '017', name: '兆豐國際商業銀行', shortName: '兆豐銀行', color: 'rose', isSystem: true },
-      { code: '021', name: '渣打國際商業銀行', shortName: '渣打銀行', color: 'blue', isSystem: true },
-      { code: '050', name: '臺灣中小企業銀行', shortName: '臺灣企銀', color: 'amber', isSystem: true },
-      { code: '053', name: '台中商業銀行', shortName: '台中銀行', color: 'rose', isSystem: true },
-      { code: '081', name: '滙豐（台灣）商業銀行', shortName: '滙豐銀行', color: 'rose', isSystem: true },
-      { code: '083', name: '渣打商業銀行', shortName: '渣打銀行', color: 'blue', isSystem: true },
-      { code: '102', name: '華泰商業銀行', shortName: '華泰銀行', color: 'rose', isSystem: true },
-      { code: '103', name: '臺灣新光商業銀行', shortName: '新光銀行', color: 'rose', isSystem: true },
-      { code: '108', name: '陽信商業銀行', shortName: '陽信銀行', color: 'emerald', isSystem: true },
-      { code: '147', name: '三信商業銀行', shortName: '三信商銀', color: 'blue', isSystem: true },
-      { code: '803', name: '聯邦商業銀行', shortName: '聯邦銀行', color: 'blue', isSystem: true },
-      { code: '805', name: '遠東國際商業銀行', shortName: '遠東商銀', color: 'rose', isSystem: true },
-      { code: '806', name: '元大商業銀行', shortName: '元大銀行', color: 'amber', isSystem: true },
-      { code: '807', name: '永豐商業銀行', shortName: '永豐銀行', color: 'amber', isSystem: true },
-      { code: '808', name: '玉山商業銀行', shortName: '玉山銀行', color: 'emerald', isSystem: true },
-      { code: '809', name: '凱基商業銀行 (原萬泰)', shortName: '凱基銀行', color: 'rose', isSystem: true },
-      { code: '810', name: '星展（台灣）商業銀行', shortName: '星展銀行', color: 'rose', isSystem: true },
-      { code: '812', name: '台新國際商業銀行', shortName: '台新銀行', color: 'rose', isSystem: true },
-      { code: '814', name: '大眾商業銀行', shortName: '大眾銀行', color: 'purple', isSystem: true },
-      { code: '815', name: '日盛國際商業銀行', shortName: '日盛銀行', color: 'amber', isSystem: true },
-      { code: '816', name: '安泰商業銀行', shortName: '安泰銀行', color: 'blue', isSystem: true },
-      { code: '822', name: '中國信託商業銀行', shortName: '中國信託', color: 'emerald', isSystem: true },
-      { code: '960', name: '台灣樂天信用卡', shortName: '樂天信用卡', color: 'rose', isSystem: true },
-      { code: '978', name: '永旺信用卡', shortName: '永旺信用卡', color: 'purple', isSystem: true },
-    ];
-
-    for (const b of defaultBanks) {
+    for (const b of catalogBanks) {
+      if (!b.code) continue;
       const bankData = {
-        ...b,
-        logoUrl: `/bank-logos/${b.code}.jpg`,
+        code: b.code,
+        name: b.name,
+        shortName: b.shortName || b.name,
+        color: 'stone',
+        logoUrl: b.logoUrl ? `https://tw-card-catalog.gnehs.net${b.logoUrl}` : `/bank-logos/${b.code}.jpg`,
+        isSystem: true,
       };
       const exists = await bankRepo.findOne({ where: { code: b.code } });
       if (!exists) {
@@ -165,46 +139,25 @@ export class SeedService implements OnModuleInit {
       }
     }
 
-    // 補充 TW Card Catalog 的銀行資料
-    for (const cb of catalogBanks) {
-      if (!cb.code) continue;
-      const exists = await bankRepo.findOne({ where: { code: cb.code } });
-      if (!exists) {
-        await bankRepo.save(
-          bankRepo.create({
-            code: cb.code,
-            name: cb.name,
-            shortName: cb.shortName || cb.name,
-            color: 'stone',
-            logoUrl: `/bank-logos/${cb.code}.jpg`,
-            isSystem: true,
-          }),
-        );
-      }
-    }
-
     const allBanks = await bankRepo.find();
     const bankCodeMap = new Map(allBanks.map((b) => [b.code, b]));
 
-    // 7. 初始化系統卡片庫 (Card Catalog)
+    // 7. 初始化系統卡片庫 (以 tw-card-catalog/cards-expanded.json 為唯一準據，不預設任何活動規則)
     const cardRepo = this.dataSource.getRepository(PaymentMethod);
-    const ruleRepo = this.dataSource.getRepository(CashbackRule);
+
+    // 清理先前批次塞入的「全通路常態一般消費回饋」預設規則，回歸「有手動設定才有活動」原則
+    await this.dataSource.query(
+      `DELETE FROM cashback_rules WHERE campaignName = '全通路常態一般消費回饋' AND paymentMethodId IN (SELECT id FROM payment_methods WHERE isCatalog = 1)`
+    );
 
     let catalogCardsData: any[] = [];
-    try {
-      const res = await fetch('https://tw-card-catalog.gnehs.net/data/v1/cards-expanded.json', {
-        signal: AbortSignal.timeout(10000),
-      });
-      if (res.ok) {
-        catalogCardsData = await res.json();
-      }
-    } catch {
-      // 離線回退
+    const localCardsPath = findCatalogFile('cards-expanded.json');
+    if (localCardsPath && fs.existsSync(localCardsPath)) {
+      catalogCardsData = JSON.parse(fs.readFileSync(localCardsPath, 'utf-8'));
+    } else {
       try {
-        const localCardsPath = path.resolve(process.cwd(), 'src/database/data/tw-card-catalog/cards-expanded.json');
-        if (fs.existsSync(localCardsPath)) {
-          catalogCardsData = JSON.parse(fs.readFileSync(localCardsPath, 'utf-8'));
-        }
+        const res = await fetch('https://tw-card-catalog.gnehs.net/data/v1/cards-expanded.json');
+        if (res.ok) catalogCardsData = await res.json();
       } catch {}
     }
 
@@ -251,7 +204,7 @@ export class SeedService implements OnModuleInit {
           isDiscontinued: Boolean(isDiscontinued),
           cardColor: 'from-stone-900 to-stone-700',
           billingStatementDay: 10,
-          defaultCashbackRate: 1.0,
+          defaultCashbackRate: 0,
           isCatalog: true,
         });
         cardsToInsert.push(newCard);
@@ -263,18 +216,7 @@ export class SeedService implements OnModuleInit {
     }
 
     if (cardsToInsert.length > 0) {
-      const savedCards = await cardRepo.save(cardsToInsert, { chunk: 100 });
-      // 為所有全新卡片自動生成一筆基礎常態一般消費回饋活動規則
-      const rulesToInsert = savedCards.map((c) =>
-        ruleRepo.create({
-          paymentMethodId: c.id,
-          campaignName: '全通路常態一般消費回饋',
-          rate: 1.0,
-          startDate: '2026-01-01',
-          endDate: '2029-12-31',
-        }),
-      );
-      await ruleRepo.save(rulesToInsert, { chunk: 100 });
+      await cardRepo.save(cardsToInsert, { chunk: 100 });
     }
   }
 }

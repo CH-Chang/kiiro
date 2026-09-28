@@ -38,6 +38,44 @@ export class ChannelsController {
     return this.channelsService.deleteChannel(id);
   }
 
+  // ===== 類別管理 (Categories) =====
+  @Get('categories')
+  async getCategories() {
+    return this.channelsService.getCategories();
+  }
+
+  @Post('categories')
+  async createCategory(
+    @Body()
+    body: {
+      name: string;
+      description?: string;
+      color?: string;
+      icon?: string;
+    },
+  ) {
+    return this.channelsService.createCategory(body);
+  }
+
+  @Patch('categories/:id')
+  async updateCategory(
+    @Param('id') id: string,
+    @Body()
+    body: {
+      name?: string;
+      description?: string;
+      color?: string;
+      icon?: string;
+    },
+  ) {
+    return this.channelsService.updateCategory(id, body);
+  }
+
+  @Delete('categories/:id')
+  async deleteCategory(@Param('id') id: string) {
+    return this.channelsService.deleteCategory(id);
+  }
+
   @Get(':id/applicable-cards')
   async getApplicableCards(@Param('id') id: string) {
     return this.channelsService.getApplicableCards(id);

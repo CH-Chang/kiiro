@@ -31,75 +31,75 @@ import {
   Link as LinkIcon,
   Image as ImageIcon,
   Sparkles,
-  RefreshCw,
+  Settings,
+  FolderPlus,
+  Palette,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from '@tanstack/react-router';
-import { api, Channel, ApplicableCardInfo } from '../services/api.js';
+import {
+  api,
+  Channel,
+  ChannelCategory,
+  ApplicableCardInfo,
+} from '../services/api.js';
 import { APP_VERSION } from '../version.js';
 
-// 7 大生活消費類別定義
-export interface ChannelCategory {
-  id: string;
-  name: string;
-  description: string;
-  badgeClass: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
+// 類別調色盤與樣式對應
+export const CATEGORY_COLORS: Record<
+  string,
+  { badge: string; dot: string; label: string }
+> = {
+  amber: {
+    badge: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20',
+    dot: 'bg-amber-500',
+    label: '琥珀橘',
+  },
+  indigo: {
+    badge: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/20',
+    dot: 'bg-indigo-500',
+    label: '靛藍色',
+  },
+  sky: {
+    badge: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20',
+    dot: 'bg-sky-500',
+    label: '天空藍',
+  },
+  purple: {
+    badge: 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20',
+    dot: 'bg-purple-500',
+    label: '丁香紫',
+  },
+  blue: {
+    badge: 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20',
+    dot: 'bg-blue-500',
+    label: '寶石藍',
+  },
+  rose: {
+    badge: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20',
+    dot: 'bg-rose-500',
+    label: '玫瑰粉',
+  },
+  emerald: {
+    badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
+    dot: 'bg-emerald-500',
+    label: '翡翠綠',
+  },
+  stone: {
+    badge: 'bg-stone-500/10 text-stone-700 dark:text-stone-300 border-stone-500/20',
+    dot: 'bg-stone-500',
+    label: '沉穩灰',
+  },
+};
 
-export const CHANNEL_CATEGORIES: ChannelCategory[] = [
-  {
-    id: 'DINING',
-    name: '餐飲美食',
-    description: '咖啡、餐廳、手搖、外送平台',
-    badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20',
-    icon: Utensils,
-  },
-  {
-    id: 'SHOPPING',
-    name: '購物百貨',
-    description: '超商、量販、大型網購、服飾穿搭',
-    badgeClass: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/20',
-    icon: ShoppingBag,
-  },
-  {
-    id: 'TRANSPORT',
-    name: '交通出行',
-    description: '捷運高鐵、計程乘車、機票旅遊、加油能源',
-    badgeClass: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20',
-    icon: Train,
-  },
-  {
-    id: 'ENTERTAINMENT',
-    name: '休閒娛樂',
-    description: '影音劇院、串流平台、書店文教',
-    badgeClass: 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20',
-    icon: Film,
-  },
-  {
-    id: 'DIGITAL',
-    name: '數位生活',
-    description: '3C科技、電信資費、軟體服務',
-    badgeClass: 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20',
-    icon: Smartphone,
-  },
-  {
-    id: 'HEALTH',
-    name: '美妝保健',
-    description: '藥妝門市、個人護理、健身醫療',
-    badgeClass: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20',
-    icon: HeartPulse,
-  },
-  {
-    id: 'GENERAL',
-    name: '日常綜合',
-    description: '生活雜支、專屬標籤、其他消費',
-    badgeClass: 'bg-stone-500/10 text-stone-700 dark:text-stone-300 border-stone-500/20',
-    icon: Tag,
-  },
-];
+export const getCategoryBadgeClass = (color = 'stone') => {
+  return (
+    CATEGORY_COLORS[color]?.badge ||
+    CATEGORY_COLORS.stone.badge
+  );
+};
 
-// 內建圖示依類別分類對應表
+// 內建圖示清單
 export interface BuiltinIconItem {
   id: string;
   label: string;
@@ -138,6 +138,33 @@ export const BUILTIN_ICONS: BuiltinIconItem[] = [
   { id: 'tag', label: '通用標籤', category: 'GENERAL', icon: Tag },
   { id: 'layers', label: '複合通路', category: 'GENERAL', icon: Layers },
 ];
+
+export const getCategoryIconComponent = (iconStr?: string) => {
+  switch (iconStr) {
+    case 'utensils':
+    case 'coffee':
+      return Utensils;
+    case 'shopping-bag':
+    case 'store':
+    case 'shirt':
+      return ShoppingBag;
+    case 'train':
+    case 'car':
+    case 'plane':
+    case 'fuel':
+      return Train;
+    case 'film':
+    case 'tv':
+    case 'book-open':
+      return Film;
+    case 'smartphone':
+      return Smartphone;
+    case 'heart-pulse':
+      return HeartPulse;
+    default:
+      return Tag;
+  }
+};
 
 // 檢查是否為外部圖片或 Base64
 export const isCustomImageIcon = (iconStr?: string | null): boolean => {
@@ -181,7 +208,6 @@ export const ChannelIcon: React.FC<{
 // 輔助將上傳圖檔壓縮或轉 Base64
 const processImageFile = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
-    // 若為 SVG，直接以 Data URL 讀取以保持高解析度向量
     if (file.type === 'image/svg+xml') {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result as string);
@@ -190,7 +216,6 @@ const processImageFile = (file: File): Promise<string> => {
       return;
     }
 
-    // 若為 JPG/PNG，透過 Canvas 智慧縮圖至適當大小 (最大 128x128)，確保資料庫輕盈高效
     const reader = new FileReader();
     reader.onload = (e) => {
       const img = new Image();
@@ -215,7 +240,12 @@ const processImageFile = (file: File): Promise<string> => {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.88));
+          resolve(
+            canvas.toDataURL(
+              file.type === 'image/png' ? 'image/png' : 'image/jpeg',
+              0.88,
+            ),
+          );
         } else {
           resolve(e.target?.result as string);
         }
@@ -257,6 +287,7 @@ export const ChannelsPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [channels, setChannels] = useState<Channel[]>([]);
+  const [categories, setCategories] = useState<ChannelCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
 
@@ -273,9 +304,10 @@ export const ChannelsPage: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showCategoryManagerModal, setShowCategoryManagerModal] = useState(false);
   const [showMobileCardsDrawer, setShowMobileCardsDrawer] = useState(false);
 
-  // 表單資料狀態
+  // 通路表單暫存
   const [channelFormName, setChannelFormName] = useState('');
   const [channelFormCategory, setChannelFormCategory] = useState('GENERAL');
   const [channelFormIcon, setChannelFormIcon] = useState('tag');
@@ -284,36 +316,51 @@ export const ChannelsPage: React.FC = () => {
   const [customFilePreview, setCustomFilePreview] = useState<string | null>(null);
   const [urlTestError, setUrlTestError] = useState(false);
 
+  // 類別編修表單暫存
+  const [categoryFormMode, setCategoryFormMode] = useState<'LIST' | 'CREATE' | 'EDIT'>('LIST');
+  const [categoryTargetId, setCategoryTargetId] = useState<string | null>(null);
+  const [catNameInput, setCatNameInput] = useState('');
+  const [catDescInput, setCatDescInput] = useState('');
+  const [catColorInput, setCatColorInput] = useState('stone');
+
   const [targetChannel, setTargetChannel] = useState<Channel | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [feedbackMsg, setFeedbackMsg] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 載入通路清單
-  const fetchChannels = async () => {
+  // 載入資料（通路與類別）
+  const loadData = async () => {
     setIsLoading(true);
     try {
-      const data = await api.getChannels();
-      setChannels(data);
-      if (data.length > 0) {
+      const [channelsData, categoriesData] = await Promise.all([
+        api.getChannels(),
+        api.getChannelCategories(),
+      ]);
+      setChannels(channelsData);
+      setCategories(categoriesData);
+
+      if (channelsData.length > 0) {
         setSelectedChannelId((prev) => {
-          if (prev && data.some((c) => c.id === prev)) return prev;
-          return data[0].id;
+          if (prev && channelsData.some((c) => c.id === prev)) return prev;
+          return channelsData[0].id;
         });
       } else {
         setSelectedChannelId(null);
       }
     } catch (err: any) {
       console.error(err);
-      setFeedbackMsg({ type: 'error', text: '載入通路清單失敗' });
+      setFeedbackMsg({ type: 'error', text: '載入資料失敗' });
     } finally {
       setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchChannels();
+    loadData();
   }, []);
 
   // 當選中通路改變時，反查其生效的信用卡加碼規則
@@ -330,9 +377,7 @@ export const ChannelsPage: React.FC = () => {
     api
       .getChannelApplicableCards(selectedChannelId)
       .then((cards) => {
-        if (isMounted) {
-          setApplicableCards(cards);
-        }
+        if (isMounted) setApplicableCards(cards);
       })
       .catch((err) => {
         if (isMounted) {
@@ -341,9 +386,7 @@ export const ChannelsPage: React.FC = () => {
         }
       })
       .finally(() => {
-        if (isMounted) {
-          setIsLoadingCards(false);
-        }
+        if (isMounted) setIsLoadingCards(false);
       });
 
     return () => {
@@ -351,10 +394,10 @@ export const ChannelsPage: React.FC = () => {
     };
   }, [selectedChannelId]);
 
-  // 開啟新增彈窗
+  // 開啟新增通路彈窗
   const handleOpenCreateModal = () => {
     setChannelFormName('');
-    setChannelFormCategory('GENERAL');
+    setChannelFormCategory(categories[0]?.code || 'GENERAL');
     setChannelFormIcon('tag');
     setIconMode('BUILTIN');
     setCustomUrlInput('');
@@ -363,7 +406,7 @@ export const ChannelsPage: React.FC = () => {
     setShowCreateModal(true);
   };
 
-  // 開啟編輯彈窗
+  // 開啟編輯通路彈窗
   const handleOpenEditModal = (ch: Channel, e?: React.MouseEvent) => {
     e?.stopPropagation();
     setTargetChannel(ch);
@@ -390,12 +433,11 @@ export const ChannelsPage: React.FC = () => {
     setShowEditModal(true);
   };
 
-  // 處理自訂圖片檔案選取
+  // 處理本機圖片上傳
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // 檢查檔案格式
     const validTypes = ['image/jpeg', 'image/png', 'image/svg+xml'];
     if (!validTypes.includes(file.type)) {
       setFeedbackMsg({
@@ -410,12 +452,11 @@ export const ChannelsPage: React.FC = () => {
       setCustomFilePreview(dataUrl);
       setCustomUrlInput('');
       setUrlTestError(false);
-    } catch (err) {
+    } catch {
       setFeedbackMsg({ type: 'error', text: '圖片讀取失敗，請重新選取' });
     }
   };
 
-  // 計算最終要儲存的 icon 字串
   const getFinalIconValue = (): string => {
     if (iconMode === 'CUSTOM') {
       if (customFilePreview) return customFilePreview;
@@ -424,7 +465,7 @@ export const ChannelsPage: React.FC = () => {
     return channelFormIcon || 'tag';
   };
 
-  // 新增通路提交
+  // 提交新增通路
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!channelFormName.trim()) return;
@@ -448,7 +489,7 @@ export const ChannelsPage: React.FC = () => {
     }
   };
 
-  // 編輯通路提交
+  // 提交編輯通路
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!targetChannel || !channelFormName.trim()) return;
@@ -498,25 +539,114 @@ export const ChannelsPage: React.FC = () => {
     }
   };
 
-  // 過濾後的通路清單（支援搜尋關鍵字與類別膠囊篩選）
+  // ===== 類別管理操作 =====
+  const handleOpenCategoryManager = () => {
+    setCategoryFormMode('LIST');
+    setShowCategoryManagerModal(true);
+  };
+
+  const handleStartCreateCategory = () => {
+    setCatNameInput('');
+    setCatDescInput('');
+    setCatColorInput('stone');
+    setCategoryFormMode('CREATE');
+  };
+
+  const handleStartEditCategory = (cat: ChannelCategory) => {
+    setCategoryTargetId(cat.id);
+    setCatNameInput(cat.name);
+    setCatDescInput(cat.description || '');
+    setCatColorInput(cat.color || 'stone');
+    setCategoryFormMode('EDIT');
+  };
+
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!catNameInput.trim()) return;
+    setIsSubmitting(true);
+    try {
+      if (categoryFormMode === 'CREATE') {
+        const created = await api.createChannelCategory({
+          name: catNameInput.trim(),
+          description: catDescInput.trim(),
+          color: catColorInput,
+        });
+        setCategories((prev) => [...prev, created]);
+        setFeedbackMsg({ type: 'success', text: `已新增自訂類別「${created.name}」` });
+      } else if (categoryFormMode === 'EDIT' && categoryTargetId) {
+        const updated = await api.updateChannelCategory(categoryTargetId, {
+          name: catNameInput.trim(),
+          description: catDescInput.trim(),
+          color: catColorInput,
+        });
+        setCategories((prev) =>
+          prev.map((c) => (c.id === updated.id ? updated : c)),
+        );
+        setFeedbackMsg({ type: 'success', text: `已更新類別「${updated.name}」` });
+      }
+      setCategoryFormMode('LIST');
+      setTimeout(() => setFeedbackMsg(null), 3000);
+    } catch (err: any) {
+      setFeedbackMsg({ type: 'error', text: err.message || '儲存類別失敗' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteCategory = async (cat: ChannelCategory) => {
+    if (cat.isSystem) {
+      setFeedbackMsg({ type: 'error', text: '系統預設類別無法刪除' });
+      return;
+    }
+    if (!window.confirm(`確定要刪除「${cat.name}」類別嗎？此類別下的通路將自動歸入日常綜合。`)) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await api.deleteChannelCategory(cat.id);
+      setCategories((prev) => prev.filter((c) => c.id !== cat.id));
+      // 重新載入通路以同步更新轉移後的類別
+      const refreshedChannels = await api.getChannels();
+      setChannels(refreshedChannels);
+      setFeedbackMsg({ type: 'success', text: `已刪除類別「${cat.name}」` });
+      setTimeout(() => setFeedbackMsg(null), 3000);
+    } catch (err: any) {
+      setFeedbackMsg({ type: 'error', text: err.message || '刪除類別失敗' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // 過濾後的通路清單
   const filteredChannels = channels.filter((ch) => {
-    const matchQuery = ch.name.toLowerCase().includes(searchQuery.trim().toLowerCase());
+    const matchQuery = ch.name
+      .toLowerCase()
+      .includes(searchQuery.trim().toLowerCase());
     const matchCategory =
-      selectedCategoryFilter === 'ALL' || (ch.category || 'GENERAL') === selectedCategoryFilter;
+      selectedCategoryFilter === 'ALL' ||
+      (ch.category || 'GENERAL') === selectedCategoryFilter;
     return matchQuery && matchCategory;
   });
 
   const currentSelectedChannel = channels.find((c) => c.id === selectedChannelId);
 
-  // 取得某個類別物件
-  const getCategoryObj = (catId?: string) => {
-    return CHANNEL_CATEGORIES.find((c) => c.id === catId) || CHANNEL_CATEGORIES[6];
+  const getCategoryInfo = (catCode?: string) => {
+    const found = categories.find((c) => c.code === catCode);
+    if (found) return found;
+    return {
+      id: 'general',
+      code: 'GENERAL',
+      name: '日常綜合',
+      description: '生活雜支、專屬標籤、其他消費',
+      color: 'stone',
+      isSystem: true,
+    };
   };
 
   return (
     <div className="relative w-full text-stone-800 dark:text-stone-100 selection:bg-[#E6F040] selection:text-stone-900 min-h-screen">
       {/* 左右兩側直書裝飾標語 (Editorial Vertical Typography) */}
-      {/* 左側直書：品牌精神標語 */}
       <motion.aside
         initial={{ opacity: 0, x: -16 }}
         animate={{ opacity: 1, x: 0 }}
@@ -584,7 +714,7 @@ export const ChannelsPage: React.FC = () => {
 
         {/* 頂部索引與操作列 */}
         <header className="mb-6 sm:mb-8">
-          {/* 電腦端桌面專屬大標題（手機端隱藏） */}
+          {/* 電腦端桌面專屬大標題 */}
           <div className="hidden md:flex flex-row items-end justify-between gap-6 pb-6 border-b border-stone-200/60 dark:border-stone-800/80">
             <div>
               <div className="flex items-center gap-2.5 mb-2">
@@ -600,12 +730,22 @@ export const ChannelsPage: React.FC = () => {
                 通路策展
               </h1>
               <p className="text-xs text-stone-400 dark:text-stone-500 mt-1">
-                建立專屬消費商家標籤庫，支援生活類別歸納、自訂上傳圖示，即時反查信用卡檔期優惠
+                建立專屬消費商家標籤庫，支援生活類別歸納與編修、自訂圖示，即時反查信用卡檔期優惠
               </p>
             </div>
 
-            {/* 電腦端快捷新增按鈕 */}
-            <div className="flex items-center gap-3">
+            {/* 電腦端快捷按鈕：管理類別 + 新增通路 */}
+            <div className="flex items-center gap-2.5">
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={handleOpenCategoryManager}
+                className="px-3.5 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200/80 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 text-xs font-medium tracking-wide flex items-center gap-2 transition-colors border border-stone-200/70 dark:border-stone-700/60"
+              >
+                <Settings className="w-3.5 h-3.5 stroke-[2]" />
+                <span>管理類別</span>
+              </motion.button>
+
               <motion.button
                 whileHover={{ scale: 1.03, y: -1 }}
                 whileTap={{ scale: 0.96 }}
@@ -618,7 +758,7 @@ export const ChannelsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 手機端精簡操作欄（操作優先：首屏展示通路統計與新增膠囊，直接進入清單） */}
+          {/* 手機端精簡操作欄 */}
           <div className="md:hidden flex items-center justify-between pb-3 border-b border-stone-200/60 dark:border-stone-800/80">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#E6F040]" />
@@ -630,21 +770,31 @@ export const ChannelsPage: React.FC = () => {
               </span>
             </div>
 
-            <motion.button
-              whileTap={{ scale: 0.95 }}
-              onClick={handleOpenCreateModal}
-              className="px-3 py-1.5 rounded-full bg-stone-900 text-stone-50 dark:bg-[#E6F040] dark:text-stone-900 text-xs font-semibold flex items-center gap-1.5 shadow-xs"
-            >
-              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>新增通路</span>
-            </motion.button>
+            <div className="flex items-center gap-2">
+              <motion.button
+                whileTap={{ scale: 0.95 }}
+                onClick={handleOpenCategoryManager}
+                className="p-1.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200"
+                title="管理類別"
+              >
+                <Settings className="w-4 h-4" />
+              </motion.button>
+
+              <motion.button
+                whileTap={{ scale: 0.95 }}
+                onClick={handleOpenCreateModal}
+                className="px-3 py-1.5 rounded-full bg-stone-900 text-stone-50 dark:bg-[#E6F040] dark:text-stone-900 text-xs font-semibold flex items-center gap-1.5 shadow-xs"
+              >
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span>新增通路</span>
+              </motion.button>
+            </div>
           </div>
         </header>
 
-        {/* 搜尋與類別篩選膠囊 (Category Filter Pills) */}
+        {/* 搜尋與類別篩選膠囊 */}
         {channels.length > 0 && (
           <div className="mb-6 space-y-3.5">
-            {/* 搜尋欄 */}
             <div className="flex items-center justify-between gap-3">
               <div className="relative flex-1 max-w-md">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
@@ -674,7 +824,7 @@ export const ChannelsPage: React.FC = () => {
               </div>
             </div>
 
-            {/* 類別篩選滑動膠囊 */}
+            {/* 類別篩選滑動膠囊（末端含編修類別快速按鈕） */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 text-xs">
               <button
                 type="button"
@@ -688,17 +838,19 @@ export const ChannelsPage: React.FC = () => {
                 全部類別 ({channels.length})
               </button>
 
-              {CHANNEL_CATEGORIES.map((cat) => {
-                const count = channels.filter((c) => (c.category || 'GENERAL') === cat.id).length;
-                if (count === 0 && selectedCategoryFilter !== cat.id) return null; // 沒有通路的類別暫時隱藏以維持簡潔
-                const Icon = cat.icon;
-                const isSelected = selectedCategoryFilter === cat.id;
+              {categories.map((cat) => {
+                const count = channels.filter(
+                  (c) => (c.category || 'GENERAL') === cat.code,
+                ).length;
+                if (count === 0 && selectedCategoryFilter !== cat.code) return null;
+                const Icon = getCategoryIconComponent(cat.icon);
+                const isSelected = selectedCategoryFilter === cat.code;
 
                 return (
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => setSelectedCategoryFilter(cat.id)}
+                    onClick={() => setSelectedCategoryFilter(cat.code)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-all whitespace-nowrap text-xs ${
                       isSelected
                         ? 'bg-stone-900 text-stone-50 dark:bg-[#E6F040] dark:text-stone-900 shadow-2xs font-semibold'
@@ -711,13 +863,23 @@ export const ChannelsPage: React.FC = () => {
                   </button>
                 );
               })}
+
+              {/* 類別編修入口 */}
+              <button
+                type="button"
+                onClick={handleOpenCategoryManager}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 hover:bg-stone-150 dark:hover:bg-stone-800/80 whitespace-nowrap text-xs transition-colors"
+                title="編修生活消費類別"
+              >
+                <Settings className="w-3 h-3" />
+                <span>編修類別</span>
+              </button>
             </div>
           </div>
         )}
 
         {/* 核心內容區 (骨架屏 / 乾淨空狀態 / 雙欄展卷結構) */}
         {isLoading ? (
-          /* 骨架屏載入動態 */
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-pulse">
             <div className="lg:col-span-7 space-y-3">
               {[1, 2, 3, 4].map((i) => (
@@ -730,7 +892,6 @@ export const ChannelsPage: React.FC = () => {
             <div className="lg:col-span-5 h-72 rounded-2xl bg-stone-200/40 dark:bg-stone-800/30 border border-stone-200/50 dark:border-stone-800/40" />
           </div>
         ) : channels.length === 0 ? (
-          /* 極簡日系留白空狀態 */
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -745,18 +906,28 @@ export const ChannelsPage: React.FC = () => {
             <p className="text-xs text-stone-400 dark:text-stone-500 leading-relaxed mb-6">
               當前保持純淨未設定狀態。您可以根據日常消費習慣，自由建立超商、外送、網購或常用店家標籤，選擇生活分類或自訂專屬 Logo 圖示。
             </p>
-            <motion.button
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={handleOpenCreateModal}
-              className="px-5 py-2.5 rounded-xl bg-stone-900 text-stone-50 dark:bg-[#E6F040] dark:text-stone-900 text-xs font-semibold inline-flex items-center gap-2 shadow-sm"
-            >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>建立第一個通路</span>
-            </motion.button>
+            <div className="flex items-center justify-center gap-3">
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={handleOpenCategoryManager}
+                className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-semibold inline-flex items-center gap-2"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>編修類別</span>
+              </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={handleOpenCreateModal}
+                className="px-5 py-2.5 rounded-xl bg-stone-900 text-stone-50 dark:bg-[#E6F040] dark:text-stone-900 text-xs font-semibold inline-flex items-center gap-2 shadow-sm"
+              >
+                <Plus className="w-4 h-4 stroke-[2.5]" />
+                <span>建立第一個通路</span>
+              </motion.button>
+            </div>
           </motion.div>
         ) : (
-          /* 雙欄主展卷佈局 (桌面：左 7 通路清單，右 5 反查卡片；手機：單欄可點擊抽屜) */
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* 左側欄：通路管理列表 */}
             <motion.div
@@ -772,7 +943,8 @@ export const ChannelsPage: React.FC = () => {
               ) : (
                 filteredChannels.map((ch) => {
                   const isSelected = ch.id === selectedChannelId;
-                  const cat = getCategoryObj(ch.category);
+                  const cat = getCategoryInfo(ch.category);
+                  const badgeClass = getCategoryBadgeClass(cat.color);
 
                   return (
                     <motion.div
@@ -799,7 +971,6 @@ export const ChannelsPage: React.FC = () => {
                         />
                       )}
 
-                      {/* 通路主要資訊 */}
                       <div className="flex items-center gap-3.5 min-w-0 pl-1">
                         <div
                           className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden transition-colors ${
@@ -820,9 +991,8 @@ export const ChannelsPage: React.FC = () => {
                             <h3 className="text-sm font-medium text-stone-900 dark:text-stone-100 truncate">
                               {ch.name}
                             </h3>
-                            {/* 類別徽章 */}
                             <span
-                              className={`text-[10px] px-2 py-0.5 rounded-full border font-medium shrink-0 ${cat.badgeClass}`}
+                              className={`text-[10px] px-2 py-0.5 rounded-full border font-medium shrink-0 ${badgeClass}`}
                             >
                               {cat.name}
                             </span>
@@ -842,9 +1012,7 @@ export const ChannelsPage: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* 動作按鈕群 */}
                       <div className="flex items-center gap-1 shrink-0">
-                        {/* 編輯按鈕 */}
                         <motion.button
                           whileHover={{ scale: 1.1 }}
                           whileTap={{ scale: 0.92 }}
@@ -855,7 +1023,6 @@ export const ChannelsPage: React.FC = () => {
                           <Edit3 className="w-4 h-4 stroke-[1.8]" />
                         </motion.button>
 
-                        {/* 刪除按鈕 */}
                         <motion.button
                           whileHover={{ scale: 1.1 }}
                           whileTap={{ scale: 0.92 }}
@@ -866,7 +1033,6 @@ export const ChannelsPage: React.FC = () => {
                           <Trash2 className="w-4 h-4 stroke-[1.8]" />
                         </motion.button>
 
-                        {/* 手機端箭頭指示 */}
                         <div className="lg:hidden text-stone-300 dark:text-stone-700 pl-1">
                           <ChevronRight className="w-4 h-4" />
                         </div>
@@ -877,10 +1043,9 @@ export const ChannelsPage: React.FC = () => {
               )}
             </motion.div>
 
-            {/* 右側欄：桌面版反查生效優惠卡片面板 (Inverse Card Lookup Matrix) */}
+            {/* 右側欄：桌面版反查生效優惠卡片面板 */}
             <div className="hidden lg:block lg:col-span-5 sticky top-20">
               <div className="bg-white/80 dark:bg-stone-900/70 border border-stone-200 dark:border-stone-800 rounded-3xl p-6 shadow-xs backdrop-blur-xs space-y-5">
-                {/* 頂部選中通路標題 */}
                 <div className="flex items-center justify-between pb-4 border-b border-stone-200/60 dark:border-stone-800/80">
                   <div className="flex items-center gap-3">
                     {currentSelectedChannel && (
@@ -899,11 +1064,11 @@ export const ChannelsPage: React.FC = () => {
                         </h2>
                         {currentSelectedChannel && (
                           <span
-                            className={`text-[10px] px-2 py-0.2 rounded-full border font-medium ${
-                              getCategoryObj(currentSelectedChannel.category).badgeClass
-                            }`}
+                            className={`text-[10px] px-2 py-0.2 rounded-full border font-medium ${getCategoryBadgeClass(
+                              getCategoryInfo(currentSelectedChannel.category).color,
+                            )}`}
                           >
-                            {getCategoryObj(currentSelectedChannel.category).name}
+                            {getCategoryInfo(currentSelectedChannel.category).name}
                           </span>
                         )}
                         <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#E6F040]/30 text-stone-800 dark:text-[#E6F040] font-semibold">
@@ -917,7 +1082,6 @@ export const ChannelsPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* 反查卡片清單 */}
                 {isLoadingCards ? (
                   <div className="py-12 text-center space-y-2">
                     <div className="w-5 h-5 mx-auto border-2 border-stone-300 border-t-[#E6F040] rounded-full animate-spin" />
@@ -929,7 +1093,6 @@ export const ChannelsPage: React.FC = () => {
                     <span>{cardsError}</span>
                   </div>
                 ) : applicableCards.length === 0 ? (
-                  /* 尚無指定加碼信用卡之提示與引導 */
                   <div className="py-10 text-center space-y-3 px-4">
                     <div className="w-12 h-12 mx-auto rounded-2xl bg-stone-100 dark:bg-stone-800/80 flex items-center justify-center text-stone-400">
                       <CreditCard className="w-6 h-6 stroke-[1.5]" />
@@ -952,7 +1115,6 @@ export const ChannelsPage: React.FC = () => {
                     </button>
                   </div>
                 ) : (
-                  /* 有生效加碼卡片：以回饋率由高至低陳列 */
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-[11px] text-stone-400">
                       <span>共 {applicableCards.length} 檔生效優惠</span>
@@ -986,7 +1148,6 @@ export const ChannelsPage: React.FC = () => {
                               </div>
                             </div>
 
-                            {/* 總回饋率標籤 */}
                             <div className="text-right shrink-0">
                               <div className="text-base font-bold font-mono text-stone-900 dark:text-[#E6F040]">
                                 {card.rate}%
@@ -997,12 +1158,13 @@ export const ChannelsPage: React.FC = () => {
                             </div>
                           </div>
 
-                          {/* 活動詳情 */}
                           <div className="mt-2.5 pt-2 border-t border-stone-200/60 dark:border-stone-800/60 space-y-1.5 text-[11px] text-stone-500 dark:text-stone-400">
                             <div className="flex items-center justify-between">
                               <span className="truncate">{card.campaignName}</span>
                               <span className="font-mono text-stone-400 shrink-0">
-                                {card.maxCashback ? `上限 $${card.maxCashback}/月` : '無回饋上限'}
+                                {card.maxCashback
+                                  ? `上限 $${card.maxCashback}/月`
+                                  : '無回饋上限'}
                               </span>
                             </div>
 
@@ -1032,7 +1194,7 @@ export const ChannelsPage: React.FC = () => {
         )}
       </div>
 
-      {/* 手機端底部抽屜：反查生效優惠卡片 (Bottom Sheet Drawer) */}
+      {/* 手機端底部抽屜：反查生效優惠卡片 */}
       <AnimatePresence>
         {showMobileCardsDrawer && currentSelectedChannel && (
           <div className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/60 backdrop-blur-xs">
@@ -1116,7 +1278,9 @@ export const ChannelsPage: React.FC = () => {
                       </div>
                       <div className="text-[10px] text-stone-400 flex items-center justify-between pt-1 border-t border-stone-200 dark:border-stone-700/60 font-mono">
                         <span>{card.campaignName}</span>
-                        <span>{card.startDate} ~ {card.endDate}</span>
+                        <span>
+                          {card.startDate} ~ {card.endDate}
+                        </span>
                       </div>
                     </div>
                   ))}
@@ -1154,7 +1318,6 @@ export const ChannelsPage: React.FC = () => {
               </div>
 
               <form onSubmit={handleCreateSubmit} className="space-y-4">
-                {/* 通路名稱 */}
                 <div>
                   <label className="block text-xs font-medium text-stone-600 dark:text-stone-400 mb-1.5">
                     通路名稱
@@ -1169,24 +1332,37 @@ export const ChannelsPage: React.FC = () => {
                   />
                 </div>
 
-                {/* 消費類別選取 (Category Selector) */}
+                {/* 消費類別選取 */}
                 <div>
-                  <label className="block text-xs font-medium text-stone-600 dark:text-stone-400 mb-1.5">
-                    所屬生活消費類別
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {CHANNEL_CATEGORIES.map((cat) => {
-                      const Icon = cat.icon;
-                      const isSelected = channelFormCategory === cat.id;
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-medium text-stone-600 dark:text-stone-400">
+                      所屬生活消費類別
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCreateModal(false);
+                        handleOpenCategoryManager();
+                      }}
+                      className="text-[11px] text-stone-400 hover:text-stone-700 dark:hover:text-[#E6F040] flex items-center gap-1"
+                    >
+                      <Settings className="w-3 h-3" />
+                      <span>編修類別庫</span>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-36 overflow-y-auto p-1 bg-stone-50/60 dark:bg-stone-800/30 rounded-xl border border-stone-200/60 dark:border-stone-800/60">
+                    {categories.map((cat) => {
+                      const Icon = getCategoryIconComponent(cat.icon);
+                      const isSelected = channelFormCategory === cat.code;
                       return (
                         <button
                           key={cat.id}
                           type="button"
-                          onClick={() => setChannelFormCategory(cat.id)}
+                          onClick={() => setChannelFormCategory(cat.code)}
                           className={`flex items-center gap-2 p-2 rounded-xl text-xs text-left transition-all border ${
                             isSelected
                               ? 'bg-stone-900 text-stone-50 dark:bg-[#E6F040] dark:text-stone-900 border-stone-900 dark:border-[#E6F040] font-semibold'
-                              : 'bg-stone-50 dark:bg-stone-800/50 text-stone-600 dark:text-stone-400 border-stone-200/70 dark:border-stone-800 hover:border-stone-300'
+                              : 'bg-white dark:bg-stone-800/70 text-stone-600 dark:text-stone-400 border-stone-200/70 dark:border-stone-700/60 hover:border-stone-300'
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -1203,7 +1379,6 @@ export const ChannelsPage: React.FC = () => {
                     <label className="text-xs font-medium text-stone-600 dark:text-stone-400">
                       通路 Icon 圖示
                     </label>
-                    {/* 分頁切換鈕 */}
                     <div className="inline-flex p-0.5 rounded-lg bg-stone-100 dark:bg-stone-800 text-[11px]">
                       <button
                         type="button"
@@ -1230,7 +1405,6 @@ export const ChannelsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* 模式一：內建精選圖示（依類別分組） */}
                   {iconMode === 'BUILTIN' ? (
                     <div className="space-y-2.5 bg-stone-50/70 dark:bg-stone-800/40 p-3 rounded-2xl border border-stone-200/70 dark:border-stone-800 max-h-52 overflow-y-auto">
                       <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
@@ -1243,7 +1417,6 @@ export const ChannelsPage: React.FC = () => {
                               type="button"
                               onClick={() => {
                                 setChannelFormIcon(item.id);
-                                // 自動連帶設定該圖示對應的生活類別
                                 setChannelFormCategory(item.category);
                               }}
                               className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all ${
@@ -1262,11 +1435,9 @@ export const ChannelsPage: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    /* 模式二：自訂上傳檔案 (JPG/PNG/SVG) 或輸入 URL 網址 */
+                    /* 模式二：自訂上傳圖檔與貼網址（暗黑模式按鈕顏色已完全修正） */
                     <div className="space-y-3 bg-stone-50/70 dark:bg-stone-800/40 p-3.5 rounded-2xl border border-stone-200/70 dark:border-stone-800">
-                      {/* 預覽與本機上傳檔案區 */}
                       <div className="flex items-center gap-3">
-                        {/* 預覽圖框 */}
                         <div className="w-14 h-14 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
                           {customFilePreview ? (
                             <img
@@ -1287,7 +1458,6 @@ export const ChannelsPage: React.FC = () => {
                           )}
                         </div>
 
-                        {/* 上傳按鈕 */}
                         <div className="flex-1 space-y-1">
                           <input
                             type="file"
@@ -1299,18 +1469,17 @@ export const ChannelsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-stone-750 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 text-xs font-medium hover:bg-stone-50 dark:hover:bg-stone-700 transition-colors shadow-2xs"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-stone-50 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-100 border border-stone-200 dark:border-stone-700 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
                           >
                             <Upload className="w-3.5 h-3.5" />
                             <span>上傳圖片檔案 (JPG / PNG / SVG)</span>
                           </button>
                           <p className="text-[10px] text-stone-400">
-                            支援高解析度 SVG、PNG 透明背景或清晰商家商標
+                            支援高解析度 SVG、PNG 透明背景或清晰商標
                           </p>
                         </div>
                       </div>
 
-                      {/* 網址輸入 */}
                       <div>
                         <div className="relative">
                           <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-stone-400 pointer-events-none" />
@@ -1359,7 +1528,7 @@ export const ChannelsPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* 編輯通路 Modal (可改名稱、改分類、改圖示/上傳) */}
+      {/* 編輯通路 Modal */}
       <AnimatePresence>
         {showEditModal && targetChannel && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
@@ -1386,7 +1555,6 @@ export const ChannelsPage: React.FC = () => {
               </div>
 
               <form onSubmit={handleEditSubmit} className="space-y-4">
-                {/* 通路名稱 */}
                 <div>
                   <label className="block text-xs font-medium text-stone-600 dark:text-stone-400 mb-1.5">
                     通路名稱
@@ -1400,24 +1568,37 @@ export const ChannelsPage: React.FC = () => {
                   />
                 </div>
 
-                {/* 消費類別選取 (Category Selector) */}
+                {/* 消費類別選取 */}
                 <div>
-                  <label className="block text-xs font-medium text-stone-600 dark:text-stone-400 mb-1.5">
-                    所屬生活消費類別
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {CHANNEL_CATEGORIES.map((cat) => {
-                      const Icon = cat.icon;
-                      const isSelected = channelFormCategory === cat.id;
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-medium text-stone-600 dark:text-stone-400">
+                      所屬生活消費類別
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowEditModal(false);
+                        handleOpenCategoryManager();
+                      }}
+                      className="text-[11px] text-stone-400 hover:text-stone-700 dark:hover:text-[#E6F040] flex items-center gap-1"
+                    >
+                      <Settings className="w-3 h-3" />
+                      <span>編修類別庫</span>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-36 overflow-y-auto p-1 bg-stone-50/60 dark:bg-stone-800/30 rounded-xl border border-stone-200/60 dark:border-stone-800/60">
+                    {categories.map((cat) => {
+                      const Icon = getCategoryIconComponent(cat.icon);
+                      const isSelected = channelFormCategory === cat.code;
                       return (
                         <button
                           key={cat.id}
                           type="button"
-                          onClick={() => setChannelFormCategory(cat.id)}
+                          onClick={() => setChannelFormCategory(cat.code)}
                           className={`flex items-center gap-2 p-2 rounded-xl text-xs text-left transition-all border ${
                             isSelected
                               ? 'bg-stone-900 text-stone-50 dark:bg-[#E6F040] dark:text-stone-900 border-stone-900 dark:border-[#E6F040] font-semibold'
-                              : 'bg-stone-50 dark:bg-stone-800/50 text-stone-600 dark:text-stone-400 border-stone-200/70 dark:border-stone-800 hover:border-stone-300'
+                              : 'bg-white dark:bg-stone-800/70 text-stone-600 dark:text-stone-400 border-stone-200/70 dark:border-stone-700/60 hover:border-stone-300'
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -1428,7 +1609,7 @@ export const ChannelsPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* 圖示模式切換 Tabs */}
+                {/* 圖示模式切換 */}
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-xs font-medium text-stone-600 dark:text-stone-400">
@@ -1490,6 +1671,7 @@ export const ChannelsPage: React.FC = () => {
                       </div>
                     </div>
                   ) : (
+                    /* 模式二：自訂上傳圖檔與貼網址（暗黑模式按鈕顏色已完全修正） */
                     <div className="space-y-3 bg-stone-50/70 dark:bg-stone-800/40 p-3.5 rounded-2xl border border-stone-200/70 dark:border-stone-800">
                       <div className="flex items-center gap-3">
                         <div className="w-14 h-14 rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
@@ -1523,7 +1705,7 @@ export const ChannelsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-stone-750 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 text-xs font-medium hover:bg-stone-50 dark:hover:bg-stone-700 transition-colors shadow-2xs"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-stone-50 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-100 border border-stone-200 dark:border-stone-700 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
                           >
                             <Upload className="w-3.5 h-3.5" />
                             <span>重新上傳圖片 (JPG / PNG / SVG)</span>
@@ -1582,7 +1764,7 @@ export const ChannelsPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* 刪除確認 Modal */}
+      {/* 刪除通路確認 Modal */}
       <AnimatePresence>
         {showDeleteModal && targetChannel && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
@@ -1622,6 +1804,205 @@ export const ChannelsPage: React.FC = () => {
                   {isSubmitting ? '刪除中...' : '確認刪除'}
                 </button>
               </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ===== 生活消費類別管理 Modal (Categories Curator) ===== */}
+      <AnimatePresence>
+        {showCategoryManagerModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              className="w-full max-w-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-3xl p-6 shadow-2xl space-y-5 max-h-[88vh] overflow-y-auto"
+            >
+              {/* 頂部標題 */}
+              <div className="flex items-center justify-between pb-3 border-b border-stone-200 dark:border-stone-800">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-[#E6F040]/25 text-stone-900 dark:text-[#E6F040] flex items-center justify-center">
+                    <Settings className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100">
+                      生活消費類別管理
+                    </h3>
+                    <p className="text-[11px] text-stone-400">
+                      自訂您的消費維度與生活情境，通路將依此進行歸納與篩選
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCategoryManagerModal(false)}
+                  className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {categoryFormMode === 'LIST' ? (
+                /* 類別列表檢視 */
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono text-stone-400">
+                      共 {categories.length} 個消費類別
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleStartCreateCategory}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-900 text-stone-50 dark:bg-[#E6F040] dark:text-stone-900 text-xs font-semibold shadow-2xs"
+                    >
+                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                      <span>新增自訂類別</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {categories.map((cat) => {
+                      const count = channels.filter(
+                        (c) => (c.category || 'GENERAL') === cat.code,
+                      ).length;
+                      const Icon = getCategoryIconComponent(cat.icon);
+                      const badgeClass = getCategoryBadgeClass(cat.color);
+
+                      return (
+                        <div
+                          key={cat.id}
+                          className="p-3.5 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 bg-stone-50/50 dark:bg-stone-800/40 flex items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-white dark:bg-stone-800 flex items-center justify-center shrink-0 border border-stone-200/60 dark:border-stone-700/60">
+                              <Icon className="w-4 h-4 text-stone-600 dark:text-stone-300" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate">
+                                  {cat.name}
+                                </span>
+                                <span
+                                  className={`text-[10px] px-2 py-0.2 rounded-full border font-medium shrink-0 ${badgeClass}`}
+                                >
+                                  {CATEGORY_COLORS[cat.color || 'stone']?.label || '標籤'}
+                                </span>
+                                {cat.isSystem ? (
+                                  <span className="text-[10px] font-mono text-stone-400">
+                                    系統預設
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-mono text-amber-600 dark:text-amber-400">
+                                    自訂
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5 truncate">
+                                {cat.description || '無備註說明'} · 現有 {count} 個通路
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditCategory(cat)}
+                              title="編輯類別"
+                              className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-200/60 dark:hover:bg-stone-700/60"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            {!cat.isSystem && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCategory(cat)}
+                                title="刪除類別"
+                                className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                /* 類別新增/編輯表單 */
+                <form onSubmit={handleSaveCategory} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-medium text-stone-600 dark:text-stone-400 mb-1.5">
+                      類別名稱
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="例: 寵物生活、健身運動、孝親家用"
+                      value={catNameInput}
+                      onChange={(e) => setCatNameInput(e.target.value)}
+                      className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-[#E6F040]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-stone-600 dark:text-stone-400 mb-1.5">
+                      生活情境說明 (選填)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="例: 飼料零食、動物醫院、寵物美容"
+                      value={catDescInput}
+                      onChange={(e) => setCatDescInput(e.target.value)}
+                      className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-[#E6F040]"
+                    />
+                  </div>
+
+                  {/* 主題色彩選取 */}
+                  <div>
+                    <label className="block text-xs font-medium text-stone-600 dark:text-stone-400 mb-1.5">
+                      專屬主題色彩
+                    </label>
+                    <div className="grid grid-cols-4 gap-2">
+                      {Object.entries(CATEGORY_COLORS).map(([colorKey, cfg]) => {
+                        const isSelected = catColorInput === colorKey;
+                        return (
+                          <button
+                            key={colorKey}
+                            type="button"
+                            onClick={() => setCatColorInput(colorKey)}
+                            className={`flex items-center gap-2 p-2 rounded-xl text-xs border transition-all ${
+                              isSelected
+                                ? 'bg-white dark:bg-stone-800 border-stone-900 dark:border-[#E6F040] shadow-2xs font-semibold'
+                                : 'bg-stone-50/80 dark:bg-stone-800/40 border-stone-200/70 dark:border-stone-750 text-stone-600 dark:text-stone-400'
+                            }`}
+                          >
+                            <span className={`w-3 h-3 rounded-full ${cfg.dot}`} />
+                            <span className="truncate">{cfg.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-stone-200 dark:border-stone-800">
+                    <button
+                      type="button"
+                      onClick={() => setCategoryFormMode('LIST')}
+                      className="px-4 py-2 rounded-xl text-xs font-medium text-stone-500 hover:text-stone-800 dark:hover:text-stone-200"
+                    >
+                      返回列表
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSubmitting || !catNameInput.trim()}
+                      className="px-5 py-2 rounded-xl bg-stone-900 text-stone-50 dark:bg-[#E6F040] dark:text-stone-900 font-semibold text-xs disabled:opacity-50 transition-all shadow-xs"
+                    >
+                      {isSubmitting ? '儲存中...' : '儲存類別'}
+                    </button>
+                  </div>
+                </form>
+              )}
             </motion.div>
           </div>
         )}

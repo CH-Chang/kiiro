@@ -96,6 +96,17 @@ export interface ApplicableCardInfo {
   };
 }
 
+export interface ChannelCategory {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  icon?: string;
+  color?: string;
+  isSystem: boolean;
+  createdAt?: string;
+}
+
 export interface Channel {
   id: string;
   name: string;
@@ -366,6 +377,73 @@ export const api = {
       throw new Error(err.message || '反查優惠卡片失敗');
     }
     return res.json();
+  },
+
+  async getChannelCategories(): Promise<ChannelCategory[]> {
+    try {
+      const res = await fetch(`${BASE_URL}/channels/categories`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch {
+      return [
+        { id: 'cat-1', code: 'DINING', name: '餐飲美食', description: '咖啡、餐廳、手搖、外送平台', icon: 'utensils', color: 'amber', isSystem: true },
+        { id: 'cat-2', code: 'SHOPPING', name: '購物百貨', description: '超商、量販、大型網購、服飾穿搭', icon: 'shopping-bag', color: 'indigo', isSystem: true },
+        { id: 'cat-3', code: 'TRANSPORT', name: '交通出行', description: '捷運高鐵、計程乘車、機票旅遊、加油能源', icon: 'train', color: 'sky', isSystem: true },
+        { id: 'cat-4', code: 'ENTERTAINMENT', name: '休閒娛樂', description: '影音劇院、串流平台、書店文教', icon: 'film', color: 'purple', isSystem: true },
+        { id: 'cat-5', code: 'DIGITAL', name: '數位生活', description: '3C科技、電信資費、軟體服務', icon: 'smartphone', color: 'blue', isSystem: true },
+        { id: 'cat-6', code: 'HEALTH', name: '美妝保健', description: '藥妝門市、個人護理、健身醫療', icon: 'heart-pulse', color: 'rose', isSystem: true },
+        { id: 'cat-7', code: 'GENERAL', name: '日常綜合', description: '生活雜支、專屬標籤、其他消費', icon: 'tag', color: 'stone', isSystem: true },
+      ];
+    }
+  },
+
+  async createChannelCategory(dto: {
+    name: string;
+    description?: string;
+    color?: string;
+    icon?: string;
+  }): Promise<ChannelCategory> {
+    const res = await fetch(`${BASE_URL}/channels/categories`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(dto),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '新增類別失敗');
+    }
+    return res.json();
+  },
+
+  async updateChannelCategory(
+    id: string,
+    dto: {
+      name?: string;
+      description?: string;
+      color?: string;
+      icon?: string;
+    },
+  ): Promise<ChannelCategory> {
+    const res = await fetch(`${BASE_URL}/channels/categories/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(dto),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '更新類別失敗');
+    }
+    return res.json();
+  },
+
+  async deleteChannelCategory(id: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/channels/categories/${id}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '刪除類別失敗');
+    }
   },
 
   async getPaymentTools(): Promise<PaymentTool[]> {

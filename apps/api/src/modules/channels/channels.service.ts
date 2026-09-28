@@ -1,7 +1,12 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Channel, CashbackRule, Transaction } from '../../database/entities/index.js';
+import {
+  Channel,
+  CashbackRule,
+  Transaction,
+  ChannelCategory,
+} from '../../database/entities/index.js';
 
 export interface ApplicableCardInfo {
   ruleId: string;
@@ -34,6 +39,8 @@ export class ChannelsService {
     private readonly cashbackRuleRepo: Repository<CashbackRule>,
     @InjectRepository(Transaction)
     private readonly transactionRepo: Repository<Transaction>,
+    @InjectRepository(ChannelCategory)
+    private readonly categoryRepo: Repository<ChannelCategory>,
   ) {}
 
   async findAll(): Promise<Channel[]> {
@@ -136,5 +143,90 @@ export class ChannelsService {
           : undefined,
       };
     });
+  }
+
+  // ===== 類別管理 (Categories CRUD) =====
+
+  async getCategories(): Promise<ChannelCategory[]> {
+    return this.categoryRepo.find({
+      order: {
+        isSystem: 'DESC',
+        createdAt: 'ASC',
+      },
+    });
+  }
+
+  async createCategory(dto: {
+    name: string;
+    description?: string;
+    color?: string;
+    icon?: string;
+  }): Promise<ChannelCategory> {
+    const trimmed = dto.name?.trim();
+    if (!trimmed) {
+      throw new BadRequestException('類別名稱不可為空');
+    }
+
+    const code = `CAT_${Date.now()}`;
+    const category = this.categoryRepo.create({
+      code,
+      name: trimmed,
+      description: dto.description?.trim(),
+      color: dto.color || 'stone',
+      icon: dto.icon || 'tag',
+      isSystem: false,
+    });
+    return this.categoryRepo.save(category);
+  }
+
+  async updateCategory(
+    id: string,
+    dto: {
+      name?: string;
+      description?: string;
+      color?: string;
+      icon?: string;
+    },
+  ): Promise<ChannelCategory> {
+    const category = await this.categoryRepo.findOne({ where: { id } });
+    if (!category) {
+      throw new NotFoundException('找不到此類別');
+    }
+
+    if (dto.name !== undefined) {
+      const trimmed = dto.name.trim();
+      if (!trimmed) throw new BadRequestException('類別名稱不可為空');
+      category.name = trimmed;
+    }
+    if (dto.description !== undefined) {
+      category.description = dto.description.trim();
+    }
+    if (dto.color !== undefined) {
+      category.color = dto.color;
+    }
+    if (dto.icon !== undefined) {
+      category.icon = dto.icon;
+    }
+
+    return this.categoryRepo.save(category);
+  }
+
+  async deleteCategory(id: string): Promise<{ success: boolean }> {
+    const category = await this.categoryRepo.findOne({ where: { id } });
+    if (!category) {
+      throw new NotFoundException('找不到此類別');
+    }
+    if (category.isSystem) {
+      throw new BadRequestException('系統預設類別不可刪除');
+    }
+
+    // 刪除自訂類別前，將該類別下的通路安全轉移至日常綜合 (GENERAL)
+    await this.channelRepo.update(
+      { category: category.code },
+      { category: 'GENERAL' },
+    );
+
+    await this.categoryRepo.remove(category);
+    return { success: true };
   }
 }

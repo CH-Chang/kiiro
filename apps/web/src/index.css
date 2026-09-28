@@ -6,6 +6,13 @@
   body {
     -webkit-tap-highlight-color: transparent;
   }
+  input, select, textarea, button {
+    outline: none;
+  }
+  input:focus, select:focus, textarea:focus, button:focus,
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
+    outline: none !important;
+  }
 }
 
 /* Custom subtle scrollbar */

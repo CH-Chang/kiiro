@@ -637,6 +637,14 @@ export const CardsPage: React.FC = () => {
     return true;
   });
 
+  const [catalogDisplayLimit, setCatalogDisplayLimit] = useState(48);
+
+  useEffect(() => {
+    setCatalogDisplayLimit(48);
+  }, [searchQuery, bankFilter]);
+
+  const displayedCatalog = filteredCatalog.slice(0, catalogDisplayLimit);
+
   // 嚮導中的銀行即時過濾
   const wizardFilteredBanks = banks.filter((b) => {
     if (!wizardBankSearch.trim()) return true;
@@ -1300,7 +1308,7 @@ export const CardsPage: React.FC = () => {
                         placeholder="搜尋卡片名稱、發卡銀行..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                        className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                       />
                     </div>
 
@@ -1369,13 +1377,14 @@ export const CardsPage: React.FC = () => {
                     </button>
                   </div>
                 ) : (
-                  <motion.div
-                    variants={containerVariants}
-                    initial="hidden"
-                    animate="visible"
-                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
-                  >
-                    {filteredCatalog.map((card) => {
+                  <>
+                    <motion.div
+                      variants={containerVariants}
+                      initial="hidden"
+                      animate="visible"
+                      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+                    >
+                      {displayedCatalog.map((card) => {
                       const hasCustomImage = Boolean(card.imageUrl);
                       const isOwned = holdings.some(
                         (h) => h.catalogCardId === card.id || h.cardName === card.cardName,
@@ -1498,6 +1507,24 @@ export const CardsPage: React.FC = () => {
                       );
                     })}
                   </motion.div>
+
+                    {/* 當符合卡片多於每頁限制時，提供順暢的分頁載入控制 */}
+                    {filteredCatalog.length > catalogDisplayLimit && (
+                      <div className="pt-6 pb-2 flex flex-col items-center gap-2">
+                        <p className="text-xs text-stone-500 dark:text-stone-400 font-mono">
+                          已顯示 {displayedCatalog.length} / {filteredCatalog.length} 張卡片
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setCatalogDisplayLimit((prev) => prev + 48)}
+                          className="px-5 py-2.5 rounded-xl bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 text-xs font-semibold hover:opacity-90 transition shadow-xs flex items-center gap-1.5"
+                        >
+                          <span>載入更多卡片 (+48)</span>
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
               </>
             )}
@@ -1770,7 +1797,7 @@ export const CardsPage: React.FC = () => {
                     <select
                       value={holdingCatalogId}
                       onChange={(e) => setHoldingCatalogId(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                       required
                     >
                       {catalog.map((c) => (
@@ -1800,7 +1827,7 @@ export const CardsPage: React.FC = () => {
                           placeholder="例如 3410"
                           value={holdingLast4}
                           onChange={(e) => setHoldingLast4(e.target.value.replace(/\D/g, ''))}
-                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 font-mono text-center tracking-widest text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 font-mono text-center tracking-widest text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                         />
                       </div>
                       <div>
@@ -1813,7 +1840,7 @@ export const CardsPage: React.FC = () => {
                           placeholder="12/28"
                           value={holdingExpiry}
                           onChange={(e) => setHoldingExpiry(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 font-mono text-center text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 font-mono text-center text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                         />
                       </div>
                     </div>
@@ -1829,7 +1856,7 @@ export const CardsPage: React.FC = () => {
                           max={31}
                           value={holdingCycleDay}
                           onChange={(e) => setHoldingCycleDay(Number(e.target.value))}
-                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-xs font-mono hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-xs font-mono hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                         />
                       </div>
                       <div>
@@ -1841,7 +1868,7 @@ export const CardsPage: React.FC = () => {
                           placeholder="如：加油主力卡"
                           value={holdingNote}
                           onChange={(e) => setHoldingNote(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                         />
                       </div>
                     </div>
@@ -1915,7 +1942,7 @@ export const CardsPage: React.FC = () => {
                           placeholder="例如 3410"
                           value={holdingLast4}
                           onChange={(e) => setHoldingLast4(e.target.value.replace(/\D/g, ''))}
-                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 font-mono text-center tracking-widest text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 font-mono text-center tracking-widest text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                         />
                       </div>
                       <div>
@@ -1926,7 +1953,7 @@ export const CardsPage: React.FC = () => {
                           placeholder="12/28"
                           value={holdingExpiry}
                           onChange={(e) => setHoldingExpiry(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 font-mono text-center text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 font-mono text-center text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                         />
                       </div>
                     </div>
@@ -1940,7 +1967,7 @@ export const CardsPage: React.FC = () => {
                           max={31}
                           value={holdingCycleDay}
                           onChange={(e) => setHoldingCycleDay(Number(e.target.value))}
-                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-xs font-mono hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-xs font-mono hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                         />
                       </div>
                       <div>
@@ -1950,7 +1977,7 @@ export const CardsPage: React.FC = () => {
                           placeholder="如：網購主力卡"
                           value={holdingNote}
                           onChange={(e) => setHoldingNote(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                         />
                       </div>
                     </div>
@@ -2102,7 +2129,7 @@ export const CardsPage: React.FC = () => {
                         placeholder="搜尋銀行名稱或機構代碼 (如：國泰、812、013)..."
                         value={wizardBankSearch}
                         onChange={(e) => setWizardBankSearch(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2.5 text-xs rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                        className="w-full pl-9 pr-4 py-2.5 text-xs rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                         autoFocus
                       />
                     </div>
@@ -2299,7 +2326,7 @@ export const CardsPage: React.FC = () => {
                               placeholder="貼上卡面圖片網址 (https://...)"
                               value={catalogImageUrl}
                               onChange={(e) => setCatalogImageUrl(e.target.value)}
-                              className="w-full pl-9 pr-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                              className="w-full pl-9 pr-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                             />
                           </div>
                         </div>
@@ -2359,7 +2386,7 @@ export const CardsPage: React.FC = () => {
                         placeholder="例如：CUBE 卡、Unicard、@GoGo 悠遊御璽卡"
                         value={catalogName}
                         onChange={(e) => setCatalogName(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                         autoFocus
                         required
                       />
@@ -2376,7 +2403,7 @@ export const CardsPage: React.FC = () => {
                         min={0}
                         value={catalogBaseRate}
                         onChange={(e) => setCatalogBaseRate(Number(e.target.value))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                       />
                       <p className="text-[11px] text-stone-400">
                         系統將自動為此卡片建立一筆「全通路常態一般消費」活動規則，日後隨時可在活動策展增刪。
@@ -2455,7 +2482,7 @@ export const CardsPage: React.FC = () => {
                       placeholder="例如：全通路常態一般消費、指定串流影音加碼"
                       value={ruleName}
                       onChange={(e) => setRuleName(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                       required
                     />
                   </div>
@@ -2472,7 +2499,7 @@ export const CardsPage: React.FC = () => {
                         min={0}
                         value={ruleRate}
                         onChange={(e) => setRuleRate(Number(e.target.value))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                         required
                       />
                     </div>
@@ -2496,7 +2523,7 @@ export const CardsPage: React.FC = () => {
                           value={ruleCap}
                           onChange={(e) => setRuleCap(Number(e.target.value))}
                           placeholder="例如 500"
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                         />
                       ) : (
                         <div className="w-full px-3.5 py-2.5 rounded-xl border border-dashed border-stone-300 dark:border-stone-700 text-stone-400 text-center font-mono text-xs">
@@ -2515,7 +2542,7 @@ export const CardsPage: React.FC = () => {
                       <select
                         value={ruleChannelId}
                         onChange={(e) => setRuleChannelId(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                       >
                         <option value="">全通路適用</option>
                         {channels.map((ch) => (
@@ -2533,7 +2560,7 @@ export const CardsPage: React.FC = () => {
                       <select
                         value={ruleToolId}
                         onChange={(e) => setRuleToolId(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                       >
                         <option value="">全部支付方式</option>
                         {tools.map((t) => (
@@ -2555,7 +2582,7 @@ export const CardsPage: React.FC = () => {
                         type="date"
                         value={ruleStartDate}
                         onChange={(e) => setRuleStartDate(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -2566,7 +2593,7 @@ export const CardsPage: React.FC = () => {
                         type="date"
                         value={ruleEndDate}
                         onChange={(e) => setRuleEndDate(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                       />
                     </div>
                   </div>
@@ -2631,7 +2658,7 @@ export const CardsPage: React.FC = () => {
                         const b = banks.find((item) => item.id === e.target.value);
                         if (b) setCatalogBankName(b.shortName || b.name);
                       }}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                     >
                       {banks.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -2650,7 +2677,7 @@ export const CardsPage: React.FC = () => {
                       type="text"
                       value={catalogName}
                       onChange={(e) => setCatalogName(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                       required
                     />
                   </div>
@@ -2666,7 +2693,7 @@ export const CardsPage: React.FC = () => {
                       min={0}
                       value={catalogBaseRate}
                       onChange={(e) => setCatalogBaseRate(Number(e.target.value))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                     />
                   </div>
 
@@ -2762,7 +2789,7 @@ export const CardsPage: React.FC = () => {
                             placeholder="貼上卡面圖片網址 (https://...)"
                             value={catalogImageUrl}
                             onChange={(e) => setCatalogImageUrl(e.target.value)}
-                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 focus:outline-hidden focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                            className="w-full pl-9 pr-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                           />
                         </div>
                       </div>

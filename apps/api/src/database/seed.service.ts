@@ -1,5 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import fs from 'fs';
+import path from 'path';
 import {
   User,
   Wallet,
@@ -91,8 +93,27 @@ export class SeedService implements OnModuleInit {
       }
     }
 
-    // 6. 初始化台灣常見主流發卡商業銀行與信用卡機構（依主管機關與信用卡發卡行一覽）
+    // 6. 初始化台灣常見主流發卡商業銀行與信用卡機構（整合官方與 TW Card Catalog）
     const bankRepo = this.dataSource.getRepository(Bank);
+    
+    let catalogBanks: any[] = [];
+    try {
+      const res = await fetch('https://tw-card-catalog.gnehs.net/data/v1/banks.json', {
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.ok) {
+        catalogBanks = await res.json();
+      }
+    } catch {
+      // 離線回退
+      try {
+        const localBanksPath = path.resolve(process.cwd(), 'src/database/data/tw-card-catalog/banks.json');
+        if (fs.existsSync(localBanksPath)) {
+          catalogBanks = JSON.parse(fs.readFileSync(localBanksPath, 'utf-8'));
+        }
+      } catch {}
+    }
+
     const defaultBanks = [
       { code: '004', name: '臺灣銀行', shortName: '臺灣銀行', color: 'stone', isSystem: true },
       { code: '005', name: '臺灣土地銀行', shortName: '土地銀行', color: 'emerald', isSystem: true },
@@ -144,83 +165,116 @@ export class SeedService implements OnModuleInit {
       }
     }
 
-    // 7. 初始化系統卡片庫 (Card Catalog) 與常態一般消費活動規則
-    const cardRepo = this.dataSource.getRepository(PaymentMethod);
-    const ruleRepo = this.dataSource.getRepository(CashbackRule);
-
-    const catalogCardsSeed = [
-      {
-        bankCode: '013',
-        bankName: '國泰世華',
-        cardName: 'CUBE 卡',
-        cardColor: 'from-emerald-900 to-teal-800',
-        billingStatementDay: 15,
-        baseRule: { name: '全通路常態一般消費回饋', bonusRate: 0.3, monthlyCap: null },
-      },
-      {
-        bankCode: '808',
-        bankName: '玉山銀行',
-        cardName: 'Unicard',
-        cardColor: 'from-teal-900 to-emerald-700',
-        billingStatementDay: 10,
-        baseRule: { name: '全通路常態一般消費回饋', bonusRate: 1.0, monthlyCap: null },
-      },
-      {
-        bankCode: '812',
-        bankName: '台新銀行',
-        cardName: '@GoGo 悠遊御璽卡',
-        cardColor: 'from-rose-900 to-rose-700',
-        billingStatementDay: 7,
-        baseRule: { name: '全通路常態一般消費回饋', bonusRate: 0.5, monthlyCap: null },
-      },
-      {
-        bankCode: '012',
-        bankName: '台北富邦',
-        cardName: '富邦 J 卡',
-        cardColor: 'from-sky-900 to-blue-700',
-        billingStatementDay: 20,
-        baseRule: { name: '全通路常態一般消費回饋', bonusRate: 1.0, monthlyCap: null },
-      },
-      {
-        bankCode: '807',
-        bankName: '永豐銀行',
-        cardName: 'SPORT 卡',
-        cardColor: 'from-amber-900 to-orange-700',
-        billingStatementDay: 12,
-        baseRule: { name: '全通路常態一般消費回饋', bonusRate: 1.0, monthlyCap: null },
-      },
-    ];
-
-    for (const seed of catalogCardsSeed) {
-      const bank = await bankRepo.findOne({ where: { code: seed.bankCode } });
-      const existingCard = await cardRepo.findOne({
-        where: { cardName: seed.cardName, isCatalog: true },
-      });
-
-      if (!existingCard) {
-        const newCard = await cardRepo.save(
-          cardRepo.create({
-            bankId: bank?.id,
-            bankName: seed.bankName,
-            cardName: seed.cardName,
-            cardColor: seed.cardColor,
-            billingStatementDay: seed.billingStatementDay,
-            isCatalog: true,
-          }),
-        );
-
-        // 自動附帶一筆常態一般消費基礎活動規則
-        await ruleRepo.save(
-          ruleRepo.create({
-            paymentMethodId: newCard.id,
-            campaignName: seed.baseRule.name,
-            rate: seed.baseRule.bonusRate,
-            maxCashback: seed.baseRule.monthlyCap ?? undefined,
-            startDate: '2026-01-01',
-            endDate: '2029-12-31',
+    // 補充 TW Card Catalog 的銀行資料
+    for (const cb of catalogBanks) {
+      if (!cb.code) continue;
+      const exists = await bankRepo.findOne({ where: { code: cb.code } });
+      if (!exists) {
+        await bankRepo.save(
+          bankRepo.create({
+            code: cb.code,
+            name: cb.name,
+            shortName: cb.shortName || cb.name,
+            color: 'stone',
+            logoUrl: `/bank-logos/${cb.code}.jpg`,
+            isSystem: true,
           }),
         );
       }
+    }
+
+    const allBanks = await bankRepo.find();
+    const bankCodeMap = new Map(allBanks.map((b) => [b.code, b]));
+
+    // 7. 初始化系統卡片庫 (Card Catalog)
+    const cardRepo = this.dataSource.getRepository(PaymentMethod);
+    const ruleRepo = this.dataSource.getRepository(CashbackRule);
+
+    let catalogCardsData: any[] = [];
+    try {
+      const res = await fetch('https://tw-card-catalog.gnehs.net/data/v1/cards-expanded.json', {
+        signal: AbortSignal.timeout(10000),
+      });
+      if (res.ok) {
+        catalogCardsData = await res.json();
+      }
+    } catch {
+      // 離線回退
+      try {
+        const localCardsPath = path.resolve(process.cwd(), 'src/database/data/tw-card-catalog/cards-expanded.json');
+        if (fs.existsSync(localCardsPath)) {
+          catalogCardsData = JSON.parse(fs.readFileSync(localCardsPath, 'utf-8'));
+        }
+      } catch {}
+    }
+
+    const existingCatalogCards = await cardRepo.find({ where: { isCatalog: true } });
+    const existingCardsMap = new Map(existingCatalogCards.map((c) => [c.cardName, c]));
+
+    const cardsToInsert: PaymentMethod[] = [];
+    const cardsToUpdate: PaymentMethod[] = [];
+
+    for (const card of catalogCardsData) {
+      const bCode = card.bank?.code || card.bankId;
+      const bank = bankCodeMap.get(bCode);
+      const bankName = bank ? (bank.shortName || bank.name) : (card.bank?.shortName || card.bank?.name || '未知銀行');
+      const cardName = (card.name || '').trim();
+      if (!cardName) continue;
+
+      const imageUrl = card.faceUrl ? `https://tw-card-catalog.gnehs.net${card.faceUrl}` : undefined;
+      const isDiscontinued = card.status === 'discontinued' || card.status === 'inactive' || card.isActive === false;
+
+      const existing = existingCardsMap.get(cardName);
+      if (existing) {
+        let changed = false;
+        if (imageUrl && existing.imageUrl !== imageUrl) {
+          existing.imageUrl = imageUrl;
+          changed = true;
+        }
+        if (existing.isDiscontinued !== isDiscontinued) {
+          existing.isDiscontinued = isDiscontinued;
+          changed = true;
+        }
+        if (bank && existing.bankId !== bank.id) {
+          existing.bankId = bank.id;
+          changed = true;
+        }
+        if (changed) {
+          cardsToUpdate.push(existing);
+        }
+      } else {
+        const newCard = cardRepo.create({
+          bankId: bank?.id,
+          bankName,
+          cardName,
+          imageUrl,
+          isDiscontinued: Boolean(isDiscontinued),
+          cardColor: 'from-stone-900 to-stone-700',
+          billingStatementDay: 10,
+          defaultCashbackRate: 1.0,
+          isCatalog: true,
+        });
+        cardsToInsert.push(newCard);
+      }
+    }
+
+    if (cardsToUpdate.length > 0) {
+      await cardRepo.save(cardsToUpdate, { chunk: 100 });
+    }
+
+    if (cardsToInsert.length > 0) {
+      const savedCards = await cardRepo.save(cardsToInsert, { chunk: 100 });
+      // 為所有全新卡片自動生成一筆基礎常態一般消費回饋活動規則
+      const rulesToInsert = savedCards.map((c) =>
+        ruleRepo.create({
+          paymentMethodId: c.id,
+          campaignName: '全通路常態一般消費回饋',
+          rate: 1.0,
+          startDate: '2026-01-01',
+          endDate: '2029-12-31',
+        }),
+      );
+      await ruleRepo.save(rulesToInsert, { chunk: 100 });
     }
   }
 }

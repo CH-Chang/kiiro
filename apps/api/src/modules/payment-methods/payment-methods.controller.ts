@@ -96,6 +96,8 @@ export class PaymentMethodsController {
       baseCashbackRate?: number;
       defaultCashbackRate?: number;
       cardColor?: string;
+      imageUrl?: string;
+      isDiscontinued?: boolean;
       last4Digits?: string;
       cardLastFour?: string;
       expiryDate?: string;

@@ -42,6 +42,10 @@ export class PaymentMethod {
   @Column({ type: 'boolean', default: false })
   isCatalog: boolean;
 
+  // 卡片是否已下市/停發 (若下市，既有持卡不受影響，型錄標註已下市)
+  @Column({ type: 'boolean', default: false })
+  isDiscontinued: boolean;
+
   // 若為個人持卡，關聯之系統卡片產品 ID
   @Column({ type: 'uuid', nullable: true })
   catalogCardId: string;

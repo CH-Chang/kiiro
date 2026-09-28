@@ -60,6 +60,7 @@ export class PaymentMethodsService {
       cardColor: card.cardColor || 'from-stone-900 to-stone-700',
       imageUrl: card.imageUrl || '',
       isCatalog: Boolean(card.isCatalog),
+      isDiscontinued: Boolean(card.isDiscontinued),
       catalogCardId: card.catalogCardId || null,
     };
   }
@@ -264,6 +265,8 @@ export class PaymentMethodsService {
       cardLastFour?: string;
       expiryDate?: string;
       cardColor?: string;
+      imageUrl?: string;
+      isDiscontinued?: boolean;
       note?: string;
     },
   ) {
@@ -286,6 +289,12 @@ export class PaymentMethodsService {
       );
     }
     if (dto.cardColor !== undefined) card.cardColor = dto.cardColor;
+    if (dto.imageUrl !== undefined) {
+      card.imageUrl = dto.imageUrl ? dto.imageUrl.trim() : null;
+    }
+    if (dto.isDiscontinued !== undefined) {
+      card.isDiscontinued = Boolean(dto.isDiscontinued);
+    }
     if (dto.note !== undefined) card.note = dto.note?.trim();
 
     // 敏感資料更新時加密
@@ -302,13 +311,25 @@ export class PaymentMethodsService {
     return this.getCard(id);
   }
 
-  // 刪除信用卡
+  // 刪除信用卡 (若刪除系統卡片庫之卡面，對應連結之使用者持卡亦一併清除；若僅標記下市則持卡不刪除)
   async deleteCard(id: string): Promise<{ success: boolean }> {
     const card = await this.cardRepo.findOne({ where: { id } });
     if (!card) {
       throw new NotFoundException('找不到此信用卡');
     }
-    // 刪除其下關聯活動
+
+    if (card.isCatalog) {
+      // 依規範：刪除系統卡面時，對應連結之個人持卡要連帶刪除
+      const linkedHoldings = await this.cardRepo.find({
+        where: { catalogCardId: id },
+      });
+      for (const holding of linkedHoldings) {
+        await this.ruleRepo.delete({ paymentMethodId: holding.id });
+        await this.cardRepo.remove(holding);
+      }
+    }
+
+    // 刪除此卡關聯活動
     await this.ruleRepo.delete({ paymentMethodId: id });
     await this.cardRepo.remove(card);
     return { success: true };

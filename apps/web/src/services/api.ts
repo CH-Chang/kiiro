@@ -90,6 +90,7 @@ export interface Card {
   cardColor?: string;
   imageUrl?: string;
   isCatalog?: boolean;
+  isDiscontinued?: boolean;
   catalogCardId?: string;
   last4Digits?: string;
   cardLastFour?: string;
@@ -532,6 +533,7 @@ export const api = {
         cardColor: c.cardColor || CARD_COLORS[index % CARD_COLORS.length],
         imageUrl: c.imageUrl || '',
         isCatalog: true,
+        isDiscontinued: Boolean(c.isDiscontinued),
         bank: c.bank,
         rules: (c.rules || []).map((r: any) => ({
           id: r.id,
@@ -599,6 +601,7 @@ export const api = {
         cardColor: c.cardColor || CARD_COLORS[index % CARD_COLORS.length],
         imageUrl: c.imageUrl || '',
         isCatalog: false,
+        isDiscontinued: Boolean(c.isDiscontinued),
         catalogCardId: c.catalogCardId || null,
         last4Digits: c.cardLastFour || c.last4Digits || '',
         cardLastFour: c.cardLastFour || '',
@@ -641,6 +644,7 @@ export const api = {
       cardColor: c.cardColor || CARD_COLORS[0],
       imageUrl: c.imageUrl || '',
       isCatalog: Boolean(c.isCatalog),
+      isDiscontinued: Boolean(c.isDiscontinued),
       catalogCardId: c.catalogCardId || null,
       last4Digits: c.cardLastFour || '',
       cardLastFour: c.cardLastFour || '',
@@ -722,6 +726,7 @@ export const api = {
         defaultCashbackRate: data.baseCashbackRate,
         cardColor: data.cardColor,
         imageUrl: data.imageUrl,
+        isDiscontinued: data.isDiscontinued,
         cardLastFour: data.cardLastFour || data.last4Digits,
         expiryDate: data.expiryDate,
         note: data.note,
@@ -741,6 +746,8 @@ export const api = {
       baseCashbackRate: Number(c.defaultCashbackRate ?? 0.5),
       cardColor: c.cardColor || CARD_COLORS[0],
       imageUrl: c.imageUrl || '',
+      isCatalog: Boolean(c.isCatalog),
+      isDiscontinued: Boolean(c.isDiscontinued),
       catalogCardId: c.catalogCardId,
       last4Digits: c.cardLastFour || '',
       cardLastFour: c.cardLastFour || '',

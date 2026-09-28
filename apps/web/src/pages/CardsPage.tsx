@@ -80,6 +80,77 @@ const itemVariants = {
   },
 };
 
+// 雜誌風優雅骨架屏載入動畫元件
+const CardSkeletonGrid: React.FC<{ count?: number; showBankBar?: boolean }> = ({
+  count = 8,
+  showBankBar = true,
+}) => (
+  <div className="space-y-6">
+    {/* 頂部載入提示微動態 */}
+    <div className="flex items-center justify-between pb-1">
+      <div className="flex items-center gap-2">
+        <span className="relative flex h-2 w-2">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E6F040] opacity-75" />
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-[#d4de2a]" />
+        </span>
+        <span className="text-[11px] font-mono tracking-widest uppercase text-stone-400 dark:text-stone-500">
+          ARCHIVE SYNCHRONIZING · 正在檢索卡冊資產...
+        </span>
+      </div>
+      <div className="h-3 w-16 bg-stone-200/70 dark:bg-stone-800/80 rounded animate-pulse" />
+    </div>
+
+    {/* 銀行篩選骨架 */}
+    {showBankBar && (
+      <div className="bg-white dark:bg-stone-850 p-4 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 space-y-3 shadow-xs">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="h-8 w-44 bg-stone-200/80 dark:bg-stone-800/80 rounded-xl animate-pulse" />
+          <div className="h-8 w-28 bg-stone-200/80 dark:bg-stone-800/80 rounded-xl animate-pulse" />
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
+            <div
+              key={i}
+              className="h-6 w-20 rounded-full bg-stone-200/60 dark:bg-stone-800/60 animate-pulse"
+            />
+          ))}
+        </div>
+      </div>
+    )}
+
+    {/* 緊湊擬物卡面格狀骨架 */}
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      {Array.from({ length: count }).map((_, i) => (
+        <div
+          key={i}
+          className="bg-white dark:bg-stone-850 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 p-3.5 space-y-3 shadow-xs"
+        >
+          {/* 卡面骨架 (1.586:1 黃金比例) */}
+          <div className="w-full aspect-[1.586/1] rounded-xl bg-stone-200/70 dark:bg-stone-800/70 p-3.5 flex flex-col justify-between relative overflow-hidden animate-pulse">
+            <div className="flex items-center justify-between">
+              <div className="w-6 h-6 rounded-full bg-stone-300/80 dark:bg-stone-700/80" />
+              <div className="w-14 h-3.5 rounded-full bg-stone-300/80 dark:bg-stone-700/80" />
+            </div>
+            <div className="space-y-1.5 my-auto">
+              <div className="w-28 h-4 rounded bg-stone-300/80 dark:bg-stone-700/80" />
+              <div className="w-16 h-2.5 rounded bg-stone-300/80 dark:bg-stone-700/80" />
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="w-16 h-2.5 rounded bg-stone-300/80 dark:bg-stone-700/80" />
+              <div className="w-12 h-2.5 rounded bg-stone-300/80 dark:bg-stone-700/80" />
+            </div>
+          </div>
+          {/* 卡片下方控制骨架 */}
+          <div className="flex items-center justify-between pt-1">
+            <div className="w-16 h-3 rounded bg-stone-200/70 dark:bg-stone-800/70 animate-pulse" />
+            <div className="w-12 h-5 rounded-lg bg-stone-200/70 dark:bg-stone-800/70 animate-pulse" />
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
 export const CardsPage: React.FC = () => {
   // 核心資料狀態
   const [holdings, setHoldings] = useState<Card[]>([]);
@@ -344,7 +415,7 @@ export const CardsPage: React.FC = () => {
     }
   };
 
-  // 更新卡片庫產品屬性
+  // 更新卡片庫產品屬性 (修復卡面更換、圖片網址儲存無效問題)
   const handleUpdateCatalog = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!detailCardId) return;
@@ -355,17 +426,36 @@ export const CardsPage: React.FC = () => {
     const bank = banks.find((b) => b.id === catalogBankId);
     const bankName = bank?.shortName || bank?.name || catalogBankName || '自訂銀行';
 
+    // 若使用者選擇「色票漸層」或無圖片，傳空字串清空圖片；若為 URL 或 UPLOAD，傳送網址或 Base64
+    const resolvedImageUrl =
+      catalogImageType === 'URL' || catalogImageType === 'UPLOAD'
+        ? catalogImageUrl.trim()
+        : '';
+
     setIsSubmitting(true);
     try {
-      await api.updateCard(detailCardId, {
+      const updated = await api.updateCard(detailCardId, {
         bankId: catalogBankId || undefined,
         bankName,
         cardName: catalogName.trim(),
         baseCashbackRate: catalogBaseRate,
         cardColor: catalogColor,
-        imageUrl: catalogImageUrl.trim() || undefined,
+        imageUrl: resolvedImageUrl,
       });
-      showFeedback('success', `卡片產品「${catalogName}」屬性已更新`);
+
+      // 樂觀更新狀態確保卡面清單即時反映
+      setCatalog((prev) =>
+        prev.map((c) => (c.id === detailCardId ? { ...c, ...updated, imageUrl: resolvedImageUrl } : c)),
+      );
+      setHoldings((prev) =>
+        prev.map((h) =>
+          h.catalogCardId === detailCardId
+            ? { ...h, cardName: updated.cardName, cardColor: updated.cardColor, imageUrl: resolvedImageUrl }
+            : h,
+        ),
+      );
+
+      showFeedback('success', `卡片「${catalogName}」外觀與屬性已成功儲存！`);
       setShowEditCatalogModal(false);
       await loadData();
     } catch (err: any) {
@@ -375,17 +465,49 @@ export const CardsPage: React.FC = () => {
     }
   };
 
-  // 刪除卡片庫產品
-  const handleDeleteCatalog = async () => {
-    if (!detailCardId) return;
-    if (!window.confirm('確定要自系統資料庫中永久刪除這張卡片嗎？此操作將同時刪除所有關聯活動規則。')) return;
+  // 標記卡片下市 / 恢復上市 (下市不刪除既有個人持卡)
+  const handleToggleDiscontinued = async (cardId: string, currentDiscontinued: boolean) => {
     setIsSubmitting(true);
     try {
-      await api.deleteCatalogCard(detailCardId);
-      showFeedback('success', '卡片已自資料庫刪除');
+      await api.updateCard(cardId, {
+        isDiscontinued: !currentDiscontinued,
+      });
+      showFeedback(
+        'success',
+        !currentDiscontinued
+          ? '卡片已標記為「已下市/停發」（既有持有者不受影響，新用戶無法再收錄）'
+          : '卡片已恢復為「發行中」狀態',
+      );
       setShowEditCatalogModal(false);
-      setActiveTab('CATALOG');
-      setDetailCardId(null);
+      await loadData();
+    } catch (err: any) {
+      showFeedback('error', err.message || '更新下市狀態失敗');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // 永久刪除卡片庫產品 (警告並連帶刪除所有連結之個人持卡)
+  const handleDeleteCatalog = async (targetId?: string) => {
+    const idToDelete = targetId || detailCardId;
+    if (!idToDelete) return;
+    const targetCard = [...catalog, ...holdings].find((c) => c.id === idToDelete);
+    const cardTitle = targetCard?.cardName || '此卡片';
+
+    const confirmed = window.confirm(
+      `【永久刪除警告】\n確定要永久刪除「${cardTitle}」嗎？\n\n⚠️ 注意：此操作將同時刪除所有使用者的對應持卡紀錄與關聯活動規則！\n若只想停止新用戶申請，建議使用「標記下市」。`,
+    );
+    if (!confirmed) return;
+
+    setIsSubmitting(true);
+    try {
+      await api.deleteCatalogCard(idToDelete);
+      showFeedback('success', `卡片「${cardTitle}」及其所有關聯持卡已徹底自資料庫刪除`);
+      setShowEditCatalogModal(false);
+      if (detailCardId === idToDelete) {
+        setDetailCardId(null);
+        setActiveTab('CATALOG');
+      }
       await loadData();
     } catch (err: any) {
       showFeedback('error', err.message || '刪除失敗');
@@ -748,10 +870,7 @@ export const CardsPage: React.FC = () => {
         {activeTab === 'HOLDINGS' && (
           <div className="space-y-6">
             {isLoading ? (
-              <div className="py-24 flex flex-col items-center justify-center gap-3 text-stone-400">
-                <CreditCard className="w-8 h-8 animate-pulse text-[#E6F040]" />
-                <span className="text-xs tracking-wider">正在載入您的信用卡夾...</span>
-              </div>
+              <CardSkeletonGrid count={4} showBankBar={false} />
             ) : holdings.length === 0 ? (
               <div className="py-16 px-4 text-center rounded-2xl border border-dashed border-stone-200 dark:border-stone-800 bg-white/40 dark:bg-stone-850/40 flex flex-col items-center justify-center max-w-lg mx-auto">
                 <div className="w-14 h-14 rounded-2xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-400 mb-4 shadow-inner">
@@ -818,14 +937,16 @@ export const CardsPage: React.FC = () => {
                             : `bg-gradient-to-br ${card.cardColor || 'from-stone-900 to-stone-700'}`
                         }`}
                       >
-                        {/* 自訂卡面背景圖 */}
+                        {/* 自訂卡面背景圖 (撐滿卡格，平時原圖呈現，hover 時才上黑色半透明遮罩) */}
                         {hasCustomImage && (
-                          <div
-                            className="absolute inset-0 bg-cover bg-center opacity-85 group-hover:opacity-95 transition-opacity"
-                            style={{ backgroundImage: `url(${card.imageUrl})` }}
-                          >
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/40" />
-                          </div>
+                          <>
+                            <img
+                              src={card.imageUrl}
+                              alt={card.cardName}
+                              className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none transition-transform duration-300 group-hover:scale-105"
+                            />
+                            <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                          </>
                         )}
 
                         {/* 卡面頂部：銀行 Logo 與結帳日 */}
@@ -836,9 +957,16 @@ export const CardsPage: React.FC = () => {
                             bankCode={card.bank?.code}
                             size="sm"
                           />
-                          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-[9px] text-stone-200 font-mono">
-                            <Calendar className="w-2.5 h-2.5 text-[#E6F040]" />
-                            <span>{card.billingCycleDay || 10} 日結帳</span>
+                          <div className="flex items-center gap-1.5">
+                            {card.isDiscontinued && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-stone-900/80 text-stone-300 border border-stone-600/70 text-[9px] font-bold">
+                                已停發
+                              </span>
+                            )}
+                            <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-[9px] text-stone-200 font-mono">
+                              <Calendar className="w-2.5 h-2.5 text-[#E6F040]" />
+                              <span>{card.billingCycleDay || 10} 日結帳</span>
+                            </div>
                           </div>
                         </div>
 
@@ -902,192 +1030,210 @@ export const CardsPage: React.FC = () => {
             ======================================================== */}
         {activeTab === 'CATALOG' && (
           <div className="space-y-6">
-            {/* 搜尋與銀行多橫列篩選區 */}
-            <div className="space-y-3 bg-white dark:bg-stone-850 p-4 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 shadow-xs">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div className="relative w-full sm:max-w-xs">
-                  <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
-                  <input
-                    type="text"
-                    placeholder="搜尋卡片名稱、發卡銀行..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 focus:outline-hidden focus:ring-2 focus:ring-[#E6F040]"
-                  />
-                </div>
+            {isLoading ? (
+              <CardSkeletonGrid count={8} showBankBar={true} />
+            ) : (
+              <>
+                {/* 搜尋與銀行多橫列篩選區 */}
+                <div className="space-y-3 bg-white dark:bg-stone-850 p-4 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 shadow-xs">
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="relative w-full sm:max-w-xs">
+                      <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
+                      <input
+                        type="text"
+                        placeholder="搜尋卡片名稱、發卡銀行..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 focus:outline-hidden focus:ring-2 focus:ring-[#E6F040]"
+                      />
+                    </div>
 
-                <div className="flex items-center gap-2 self-end sm:self-auto text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setShowAllBanks(!showAllBanks)}
-                    className="px-3 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 transition flex items-center gap-1.5 text-stone-600 dark:text-stone-300 font-medium"
-                  >
-                    <span>{showAllBanks ? '收合常用銀行' : `展開全部銀行 (${banks.length} 家)`}</span>
-                    {showAllBanks ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
+                    <div className="flex items-center gap-2 self-end sm:self-auto text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setShowAllBanks(!showAllBanks)}
+                        className="px-3 py-1.5 rounded-lg border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 transition flex items-center gap-1.5 text-stone-600 dark:text-stone-300 font-medium"
+                      >
+                        <span>{showAllBanks ? '收合常用銀行' : `展開全部銀行 (${banks.length} 家)`}</span>
+                        {showAllBanks ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
 
-              {/* 多橫列銀行篩選膠囊 (解決滾動太長問題) */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setBankFilter('ALL')}
-                  className={`px-3 py-1 text-xs rounded-full transition font-medium ${
-                    bankFilter === 'ALL'
-                      ? 'bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 font-semibold shadow-xs'
-                      : 'bg-stone-100 hover:bg-stone-200/70 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300'
-                  }`}
-                >
-                  全部 ({catalog.length})
-                </button>
-                {displayedBanks.map((bank) => {
-                  const count = catalog.filter(
-                    (c) => c.bankId === bank.id || c.bankName === bank.shortName,
-                  ).length;
-                  return (
+                  {/* 多橫列銀行篩選膠囊 (解決滾動太長問題) */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     <button
-                      key={bank.id}
                       type="button"
-                      onClick={() => setBankFilter(bank.id)}
-                      className={`px-2.5 py-1 text-xs rounded-full transition flex items-center gap-1.5 ${
-                        bankFilter === bank.id
+                      onClick={() => setBankFilter('ALL')}
+                      className={`px-3 py-1 text-xs rounded-full transition font-medium ${
+                        bankFilter === 'ALL'
                           ? 'bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 font-semibold shadow-xs'
                           : 'bg-stone-100 hover:bg-stone-200/70 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300'
                       }`}
                     >
-                      <BankLogo bank={bank} size="sm" />
-                      <span>{bank.shortName}</span>
-                      {count > 0 && <span className="opacity-60 text-[10px]">({count})</span>}
+                      全部 ({catalog.length})
                     </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 卡片庫清單 (精緻小巧每排 4 張) */}
-            {filteredCatalog.length === 0 ? (
-              <div className="py-16 text-center text-stone-500 dark:text-stone-400">
-                <p className="text-xs">沒有找到符合搜尋條件的卡片</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setBankFilter('ALL');
-                  }}
-                  className="mt-2 text-xs text-[#b8c218] dark:text-[#E6F040] underline font-medium"
-                >
-                  清除篩選條件
-                </button>
-              </div>
-            ) : (
-              <motion.div
-                variants={containerVariants}
-                initial="hidden"
-                animate="visible"
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
-              >
-                {filteredCatalog.map((card) => {
-                  const hasCustomImage = Boolean(card.imageUrl);
-                  const isOwned = holdings.some(
-                    (h) => h.catalogCardId === card.id || h.cardName === card.cardName,
-                  );
-                  const rulesCount = card.rules ? card.rules.length : 0;
-                  const baseRule = card.rules?.find((r) =>
-                    (r.campaignName || r.name || '').includes('一般'),
-                  );
-
-                  return (
-                    <motion.div
-                      key={card.id}
-                      variants={itemVariants}
-                      className="group bg-white dark:bg-stone-850 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 p-3.5 shadow-xs hover:shadow-md transition space-y-2.5 flex flex-col justify-between"
-                    >
-                      {/* 迷你擬物卡面預覽 (精美小卡) */}
-                      <div
-                        className={`w-full aspect-[1.586/1] rounded-xl p-3 relative flex flex-col justify-between overflow-hidden shadow-xs ${
-                          hasCustomImage
-                            ? 'bg-stone-900'
-                            : `bg-gradient-to-br ${card.cardColor || 'from-stone-900 to-stone-700'}`
-                        }`}
-                      >
-                        {hasCustomImage && (
-                          <div
-                            className="absolute inset-0 bg-cover bg-center opacity-85"
-                            style={{ backgroundImage: `url(${card.imageUrl})` }}
-                          >
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/40" />
-                          </div>
-                        )}
-                        <div className="relative z-10 flex items-center justify-between">
-                          <BankLogo bank={card.bank} bankName={card.bankName} size="sm" />
-                          {isOwned && (
-                            <span className="px-1.5 py-0.5 rounded-full bg-[#E6F040] text-stone-900 text-[9px] font-bold flex items-center gap-0.5 shadow-xs">
-                              <Check className="w-2.5 h-2.5 stroke-[3]" />
-                              已持有
-                            </span>
-                          )}
-                        </div>
-                        <div className="relative z-10">
-                          <h4 className="text-xs sm:text-sm font-bold text-white truncate drop-shadow-xs">
-                            {card.cardName}
-                          </h4>
-                          <span className="text-[10px] text-stone-300">
-                            {baseRule
-                              ? `${baseRule.campaignName} ${baseRule.rate}%`
-                              : `基礎回饋 ${card.baseCashbackRate}%`}
-                          </span>
-                        </div>
-                        <div className="relative z-10 flex items-center justify-between text-[9px] text-stone-300 font-mono">
-                          <span>{card.bankName}</span>
-                          <span>{rulesCount} 檔期活動</span>
-                        </div>
-                      </div>
-
-                      {/* 卡片動作列 (包含直接編修卡面與名稱) */}
-                      <div className="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800/80 text-[11px]">
-                        <div className="flex items-center gap-1.5">
-                          {/* 編輯卡面與名稱快捷按鈕 */}
-                          <button
-                            type="button"
-                            onClick={(e) => handleOpenEditCatalog(card, e)}
-                            className="p-1 rounded-md text-stone-500 hover:text-stone-900 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition"
-                            title="編輯卡片名稱與外觀"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-
-                          {/* 活動策展跳轉 */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDetailCardId(card.id);
-                              setActiveTab('DETAIL');
-                            }}
-                            className="font-medium text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white transition flex items-center gap-1"
-                          >
-                            <span>活動 ({rulesCount})</span>
-                          </button>
-                        </div>
-
-                        {/* 收納至卡夾按鈕 */}
+                    {displayedBanks.map((bank) => {
+                      const count = catalog.filter(
+                        (c) => c.bankId === bank.id || c.bankName === bank.shortName,
+                      ).length;
+                      return (
                         <button
+                          key={bank.id}
                           type="button"
-                          onClick={() => {
-                            setHoldingCatalogId(card.id);
-                            setHoldingCycleDay(10);
-                            setShowAddHoldingModal(true);
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 font-semibold text-[11px] hover:opacity-90 transition flex items-center gap-1 shadow-xs"
+                          onClick={() => setBankFilter(bank.id)}
+                          className={`px-2.5 py-1 text-xs rounded-full transition flex items-center gap-1.5 ${
+                            bankFilter === bank.id
+                              ? 'bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 font-semibold shadow-xs'
+                              : 'bg-stone-100 hover:bg-stone-200/70 dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300'
+                          }`}
                         >
-                          <Plus className="w-3 h-3" />
-                          <span>收納</span>
+                          <BankLogo bank={bank} size="sm" />
+                          <span>{bank.shortName}</span>
+                          {count > 0 && <span className="opacity-60 text-[10px]">({count})</span>}
                         </button>
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </motion.div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 卡片庫清單 (精緻小巧每排 4 張) */}
+                {filteredCatalog.length === 0 ? (
+                  <div className="py-16 text-center text-stone-500 dark:text-stone-400">
+                    <p className="text-xs">沒有找到符合搜尋條件的卡片</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setBankFilter('ALL');
+                      }}
+                      className="mt-2 text-xs text-[#b8c218] dark:text-[#E6F040] underline font-medium"
+                    >
+                      清除篩選條件
+                    </button>
+                  </div>
+                ) : (
+                  <motion.div
+                    variants={containerVariants}
+                    initial="hidden"
+                    animate="visible"
+                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+                  >
+                    {filteredCatalog.map((card) => {
+                      const hasCustomImage = Boolean(card.imageUrl);
+                      const isOwned = holdings.some(
+                        (h) => h.catalogCardId === card.id || h.cardName === card.cardName,
+                      );
+                      const rulesCount = card.rules ? card.rules.length : 0;
+                      const baseRule = card.rules?.find((r) =>
+                        (r.campaignName || r.name || '').includes('一般'),
+                      );
+
+                      return (
+                        <motion.div
+                          key={card.id}
+                          variants={itemVariants}
+                          className={`group bg-white dark:bg-stone-850 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 p-3.5 shadow-xs hover:shadow-md transition space-y-2.5 flex flex-col justify-between ${
+                            card.isDiscontinued ? 'opacity-85' : ''
+                          }`}
+                        >
+                          {/* 迷你擬物卡面預覽 (精美小卡) */}
+                          <div
+                            className={`w-full aspect-[1.586/1] rounded-xl p-3 relative flex flex-col justify-between overflow-hidden shadow-xs ${
+                              hasCustomImage
+                                ? 'bg-stone-900'
+                                : `bg-gradient-to-br ${card.cardColor || 'from-stone-900 to-stone-700'}`
+                            }`}
+                          >
+                            {/* 自訂卡面背景圖 (撐滿卡格，平時原圖呈現，hover 時才上黑色半透明遮罩) */}
+                            {hasCustomImage && (
+                              <>
+                                <img
+                                  src={card.imageUrl}
+                                  alt={card.cardName}
+                                  className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none transition-transform duration-300 group-hover:scale-105"
+                                />
+                                <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                              </>
+                            )}
+                            <div className="relative z-10 flex items-center justify-between">
+                              <BankLogo bank={card.bank} bankName={card.bankName} size="sm" />
+                              <div className="flex items-center gap-1">
+                                {card.isDiscontinued && (
+                                  <span className="px-1.5 py-0.5 rounded-full bg-stone-900/90 text-stone-300 border border-stone-600/70 text-[9px] font-bold shadow-xs">
+                                    已停發
+                                  </span>
+                                )}
+                                {isOwned && (
+                                  <span className="px-1.5 py-0.5 rounded-full bg-[#E6F040] text-stone-900 text-[9px] font-bold flex items-center gap-0.5 shadow-xs">
+                                    <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                    已持有
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="relative z-10">
+                              <h4 className="text-xs sm:text-sm font-bold text-white truncate drop-shadow-xs">
+                                {card.cardName}
+                              </h4>
+                              <span className="text-[10px] text-stone-300">
+                                {baseRule
+                                  ? `${baseRule.campaignName} ${baseRule.rate}%`
+                                  : `基礎回饋 ${card.baseCashbackRate}%`}
+                              </span>
+                            </div>
+                            <div className="relative z-10 flex items-center justify-between text-[9px] text-stone-300 font-mono">
+                              <span>{card.bankName}</span>
+                              <span>{rulesCount} 檔期活動</span>
+                            </div>
+                          </div>
+
+                          {/* 卡片動作列 (包含直接編修卡面與名稱) */}
+                          <div className="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800/80 text-[11px]">
+                            <div className="flex items-center gap-1.5">
+                              {/* 編輯卡面與名稱快捷按鈕 */}
+                              <button
+                                type="button"
+                                onClick={(e) => handleOpenEditCatalog(card, e)}
+                                className="p-1 rounded-md text-stone-500 hover:text-stone-900 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+                                title="編輯卡片名稱與外觀"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+
+                              {/* 活動策展跳轉 */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDetailCardId(card.id);
+                                  setActiveTab('DETAIL');
+                                }}
+                                className="font-medium text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white transition flex items-center gap-1"
+                              >
+                                <span>活動 ({rulesCount})</span>
+                              </button>
+                            </div>
+
+                            {/* 收納至卡夾按鈕 */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHoldingCatalogId(card.id);
+                                setHoldingCycleDay(10);
+                                setShowAddHoldingModal(true);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 font-semibold text-[11px] hover:opacity-90 transition flex items-center gap-1 shadow-xs"
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>{card.isDiscontinued ? '收納(停發)' : '收納'}</span>
+                            </button>
+                          </div>
+                        </motion.div>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -1106,16 +1252,24 @@ export const CardsPage: React.FC = () => {
                     : `bg-gradient-to-br ${activeCard.cardColor || 'from-stone-900 to-stone-700'}`
                 }`}
               >
+                {/* 自訂卡面背景圖 (撐滿卡格，平時原圖呈現，hover 時才上黑色半透明遮罩) */}
                 {activeCard.imageUrl && (
-                  <div
-                    className="absolute inset-0 bg-cover bg-center opacity-85"
-                    style={{ backgroundImage: `url(${activeCard.imageUrl})` }}
-                  >
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/40" />
-                  </div>
+                  <>
+                    <img
+                      src={activeCard.imageUrl}
+                      alt={activeCard.cardName}
+                      className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  </>
                 )}
                 <div className="relative z-10 flex items-center justify-between">
                   <BankLogo bank={activeCard.bank} bankName={activeCard.bankName} size="sm" />
+                  {activeCard.isDiscontinued && (
+                    <span className="px-2 py-0.5 rounded-full bg-stone-900/90 text-stone-300 border border-stone-600/70 text-[10px] font-bold shadow-xs">
+                      已停發/下市
+                    </span>
+                  )}
                 </div>
                 <div className="relative z-10">
                   <h3 className="text-base font-bold text-white tracking-wide truncate">
@@ -1129,21 +1283,43 @@ export const CardsPage: React.FC = () => {
               </div>
 
               <div className="flex-1 space-y-3 w-full">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-xl font-bold">{activeCard.cardName}</h2>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-xl font-bold">{activeCard.cardName}</h2>
+                      {activeCard.isDiscontinued && (
+                        <span className="px-2 py-0.5 rounded-md bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-[11px] font-semibold border border-stone-300 dark:border-stone-700">
+                          已下市
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                       發卡機構：{activeCard.bankName}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={(e) => handleOpenEditCatalog(activeCard, e)}
-                    className="px-3 py-1.5 text-xs rounded-xl border border-stone-200/80 dark:border-stone-700/80 hover:bg-stone-100 dark:hover:bg-stone-800 transition flex items-center gap-1.5 font-medium"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>編輯卡片屬性</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleToggleDiscontinued(activeCard.id, Boolean(activeCard.isDiscontinued))
+                      }
+                      className={`px-3 py-1.5 text-xs rounded-xl border transition flex items-center gap-1 font-medium ${
+                        activeCard.isDiscontinued
+                          ? 'border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 bg-emerald-50/50 hover:bg-emerald-100'
+                          : 'border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 bg-amber-50/50 hover:bg-amber-100'
+                      }`}
+                    >
+                      <span>{activeCard.isDiscontinued ? '🔄 恢復上市' : '📦 標記下市'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => handleOpenEditCatalog(activeCard, e)}
+                      className="px-3 py-1.5 text-xs rounded-xl border border-stone-200/80 dark:border-stone-700/80 hover:bg-stone-100 dark:hover:bg-stone-800 transition flex items-center gap-1.5 font-medium"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>編輯卡片屬性</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
@@ -1334,6 +1510,7 @@ export const CardsPage: React.FC = () => {
                       {catalog.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.bankName} - {c.cardName}
+                          {c.isDiscontinued ? ' (已停發/下市)' : ''}
                         </option>
                       ))}
                     </select>
@@ -1722,12 +1899,14 @@ export const CardsPage: React.FC = () => {
                         }`}
                       >
                         {catalogImageUrl && (
-                          <div
-                            className="absolute inset-0 bg-cover bg-center opacity-85"
-                            style={{ backgroundImage: `url(${catalogImageUrl})` }}
-                          >
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/40" />
-                          </div>
+                          <>
+                            <img
+                              src={catalogImageUrl}
+                              alt="預覽"
+                              className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
+                            />
+                            <div className="absolute inset-0 bg-black/55 opacity-0 hover:opacity-100 transition-opacity duration-300" />
+                          </>
                         )}
                         <div className="relative z-10 flex items-center justify-between">
                           <BankLogo bank={currentWizardBank} bankName={catalogBankName} size="sm" />
@@ -2344,16 +2523,50 @@ export const CardsPage: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-stone-200/80 dark:border-stone-800">
-                    <button
-                      type="button"
-                      onClick={handleDeleteCatalog}
-                      className="px-3 py-1.5 text-xs font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:underline flex items-center gap-1"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>自資料庫刪除此卡</span>
-                    </button>
-                    <div className="flex items-center gap-2.5">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-stone-200/80 dark:border-stone-800">
+                    {/* 左側：卡片生命週期管理 (下市停發 vs 永久刪除) */}
+                    <div className="flex items-center gap-2">
+                      {(() => {
+                        const currentEditingCard = [...catalog, ...holdings].find(
+                          (c) => c.id === detailCardId,
+                        );
+                        const isCardDiscontinued = Boolean(currentEditingCard?.isDiscontinued);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              detailCardId &&
+                              handleToggleDiscontinued(detailCardId, isCardDiscontinued)
+                            }
+                            className={`px-2.5 py-1.5 text-xs font-medium rounded-xl border transition flex items-center gap-1.5 ${
+                              isCardDiscontinued
+                                ? 'border-emerald-300 dark:border-emerald-700/80 text-emerald-700 dark:text-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/30 hover:bg-emerald-100'
+                                : 'border-amber-300 dark:border-amber-700/80 text-amber-700 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/30 hover:bg-amber-100'
+                            }`}
+                            title={
+                              isCardDiscontinued
+                                ? '恢復卡片上市流通'
+                                : '下市後已持卡用戶不受影響，新用戶無法再從卡片庫收錄'
+                            }
+                          >
+                            <span>{isCardDiscontinued ? '🔄 恢復上市' : '📦 標記下市 (停發)'}</span>
+                          </button>
+                        );
+                      })()}
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCatalog()}
+                        className="px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition flex items-center gap-1"
+                        title="自資料庫永久刪除此卡，並連帶清除所有使用者的對應持卡"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>永久刪除</span>
+                      </button>
+                    </div>
+
+                    {/* 右側：表單儲存與取消 */}
+                    <div className="flex items-center justify-end gap-2.5">
                       <button
                         type="button"
                         onClick={() => setShowEditCatalogModal(false)}
@@ -2366,7 +2579,7 @@ export const CardsPage: React.FC = () => {
                         disabled={isSubmitting}
                         className="px-4 py-2 text-xs font-semibold rounded-xl bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 hover:opacity-90 transition disabled:opacity-50 shadow-xs"
                       >
-                        {isSubmitting ? '更新中...' : '儲存產品設定'}
+                        {isSubmitting ? '儲存中...' : '儲存產品設定'}
                       </button>
                     </div>
                   </div>

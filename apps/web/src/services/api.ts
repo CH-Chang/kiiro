@@ -60,6 +60,7 @@ export interface Bank {
   shortName: string;
   color: string;
   icon?: string;
+  logoUrl?: string;
   isSystem: boolean;
 }
 
@@ -87,6 +88,9 @@ export interface Card {
   billingCycleDay: number;
   baseCashbackRate: number;
   cardColor?: string;
+  imageUrl?: string;
+  isCatalog?: boolean;
+  catalogCardId?: string;
   last4Digits?: string;
   cardLastFour?: string;
   maskedLastFour?: string;
@@ -511,6 +515,75 @@ export const api = {
     }
   },
 
+  // ===== 系統卡片資料庫 (Catalog) =====
+
+  async getCardCatalog(): Promise<Card[]> {
+    try {
+      const res = await fetch(`${BASE_URL}/payment-methods/catalog`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return (data || []).map((c: any, index: number) => ({
+        id: c.id,
+        bankId: c.bankId,
+        bankName: c.bankName,
+        cardName: c.cardName,
+        billingCycleDay: Number(c.billingStatementDay || c.billingCycleDay || 10),
+        baseCashbackRate: Number(c.defaultCashbackRate ?? c.baseCashbackRate ?? 1.0),
+        cardColor: c.cardColor || CARD_COLORS[index % CARD_COLORS.length],
+        imageUrl: c.imageUrl || '',
+        isCatalog: true,
+        bank: c.bank,
+        rules: (c.rules || []).map((r: any) => ({
+          id: r.id,
+          name: r.campaignName || r.name,
+          campaignName: r.campaignName || r.name,
+          bonusRate: Number(r.rate ?? r.bonusRate ?? 0),
+          rate: Number(r.rate ?? r.bonusRate ?? 0),
+          monthlyCap: r.maxCashback ?? r.monthlyCap,
+          maxCashback: r.maxCashback ?? r.monthlyCap,
+          channelId: r.channelId,
+          paymentToolId: r.paymentToolId,
+          startDate: r.startDate,
+          endDate: r.endDate,
+          channel: r.channel,
+          paymentTool: r.paymentTool,
+        })),
+      }));
+    } catch {
+      return [];
+    }
+  },
+
+  async createCatalogCard(data: Partial<Card>): Promise<Card> {
+    const res = await fetch(`${BASE_URL}/payment-methods/catalog`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bankId: data.bankId,
+        bankName: data.bankName,
+        cardName: data.cardName,
+        billingStatementDay: data.billingCycleDay || 10,
+        defaultCashbackRate: data.baseCashbackRate ?? 1.0,
+        cardColor: data.cardColor || CARD_COLORS[0],
+        imageUrl: data.imageUrl,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || '收錄卡片失敗');
+    }
+    return res.json();
+  },
+
+  async deleteCatalogCard(cardId: string): Promise<void> {
+    const res = await fetch(`${BASE_URL}/payment-methods/cards/${cardId}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) throw new Error('刪除卡片失敗');
+  },
+
+  // ===== 使用者個人持卡 (My Cards Holdings) =====
+
   async getCards(userId = 'default-user'): Promise<Card[]> {
     try {
       const res = await fetch(`${BASE_URL}/payment-methods/cards?userId=${userId}`);
@@ -524,6 +597,9 @@ export const api = {
         billingCycleDay: Number(c.billingStatementDay || c.billingCycleDay || 10),
         baseCashbackRate: Number(c.defaultCashbackRate ?? c.baseCashbackRate ?? 0.5),
         cardColor: c.cardColor || CARD_COLORS[index % CARD_COLORS.length],
+        imageUrl: c.imageUrl || '',
+        isCatalog: false,
+        catalogCardId: c.catalogCardId || null,
         last4Digits: c.cardLastFour || c.last4Digits || '',
         cardLastFour: c.cardLastFour || '',
         maskedLastFour: c.maskedLastFour || (c.cardLastFour ? `•••• ${c.cardLastFour}` : '•••• ••••'),
@@ -563,6 +639,9 @@ export const api = {
       billingCycleDay: Number(c.billingStatementDay || c.billingCycleDay || 10),
       baseCashbackRate: Number(c.defaultCashbackRate ?? c.baseCashbackRate ?? 0.5),
       cardColor: c.cardColor || CARD_COLORS[0],
+      imageUrl: c.imageUrl || '',
+      isCatalog: Boolean(c.isCatalog),
+      catalogCardId: c.catalogCardId || null,
       last4Digits: c.cardLastFour || '',
       cardLastFour: c.cardLastFour || '',
       maskedLastFour: c.maskedLastFour || (c.cardLastFour ? `•••• ${c.cardLastFour}` : '•••• ••••'),
@@ -593,12 +672,14 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         userId,
+        catalogCardId: data.catalogCardId,
         bankId: data.bankId,
         bankName: data.bankName,
         cardName: data.cardName,
         billingStatementDay: data.billingCycleDay || 10,
         defaultCashbackRate: data.baseCashbackRate ?? 0.5,
         cardColor: data.cardColor || CARD_COLORS[0],
+        imageUrl: data.imageUrl,
         cardLastFour: data.cardLastFour || data.last4Digits,
         expiryDate: data.expiryDate,
         note: data.note,
@@ -617,13 +698,15 @@ export const api = {
       billingCycleDay: Number(c.billingStatementDay || 10),
       baseCashbackRate: Number(c.defaultCashbackRate ?? 0.5),
       cardColor: c.cardColor || CARD_COLORS[0],
+      imageUrl: c.imageUrl || '',
+      catalogCardId: c.catalogCardId,
       last4Digits: c.cardLastFour || '',
       cardLastFour: c.cardLastFour || '',
       maskedLastFour: c.maskedLastFour || (c.cardLastFour ? `•••• ${c.cardLastFour}` : '•••• ••••'),
       expiryDate: c.expiryDate || '',
       note: c.note || '',
       bank: c.bank,
-      rules: [],
+      rules: c.rules || [],
     };
   },
 
@@ -638,6 +721,7 @@ export const api = {
         billingStatementDay: data.billingCycleDay,
         defaultCashbackRate: data.baseCashbackRate,
         cardColor: data.cardColor,
+        imageUrl: data.imageUrl,
         cardLastFour: data.cardLastFour || data.last4Digits,
         expiryDate: data.expiryDate,
         note: data.note,
@@ -656,6 +740,8 @@ export const api = {
       billingCycleDay: Number(c.billingStatementDay || 10),
       baseCashbackRate: Number(c.defaultCashbackRate ?? 0.5),
       cardColor: c.cardColor || CARD_COLORS[0],
+      imageUrl: c.imageUrl || '',
+      catalogCardId: c.catalogCardId,
       last4Digits: c.cardLastFour || '',
       cardLastFour: c.cardLastFour || '',
       maskedLastFour: c.maskedLastFour || (c.cardLastFour ? `•••• ${c.cardLastFour}` : '•••• ••••'),

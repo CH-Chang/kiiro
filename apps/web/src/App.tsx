@@ -11,7 +11,9 @@ import { SettingsPage } from './pages/SettingsPage.js';
 import { api } from './services/api.js';
 
 export const App: React.FC = () => {
-  const [isLoggedIn, setIsLoggedIn] = useState(true);
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
+    return localStorage.getItem('kiiro_logged_in') === 'true';
+  });
   const [darkMode, setDarkMode] = useState(false);
   const [currentTab, setCurrentTab] = useState<NavTab>('calendar');
   const [wallets, setWallets] = useState<WalletOption[]>([]);
@@ -38,8 +40,18 @@ export const App: React.FC = () => {
     }
   }, [isLoggedIn, currentWalletId]);
 
+  const handleLogin = () => {
+    localStorage.setItem('kiiro_logged_in', 'true');
+    setIsLoggedIn(true);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('kiiro_logged_in');
+    setIsLoggedIn(false);
+  };
+
   if (!isLoggedIn) {
-    return <LandingPage onLogin={() => setIsLoggedIn(true)} />;
+    return <LandingPage onLogin={handleLogin} />;
   }
 
   return (
@@ -74,7 +86,7 @@ export const App: React.FC = () => {
           <SettingsPage
             darkMode={darkMode}
             onToggleDarkMode={() => setDarkMode(!darkMode)}
-            onLogout={() => setIsLoggedIn(false)}
+            onLogout={handleLogout}
           />
         )}
       </main>

@@ -58,26 +58,45 @@ export const RecordPage: React.FC<RecordPageProps> = ({ currentWalletId, onSucce
   let rulePeriodText = '常態基礎回饋 · 無起訖限制';
 
   if (selectedTool?.requiresPaymentMethod && selectedCard && numAmount > 0) {
-    const matchedRule = selectedCard.rules?.find((r) => {
+    // 優先匹配限定指定通路或支付工具的加碼活動
+    const specificRule = selectedCard.rules?.find((r) => {
       if (r.channelId && r.channelId !== selectedChannelId) return false;
+      if (r.paymentToolId && r.paymentToolId !== selectedToolId) return false;
+      if (!r.channelId && !r.paymentToolId) return false;
       if (r.startDate && date < r.startDate) return false;
       if (r.endDate && date > r.endDate) return false;
       return true;
     });
 
+    // 匹配全通路常態基礎回饋活動規則
+    const baseRule = selectedCard.rules?.find((r) => {
+      if (r.channelId || r.paymentToolId) return false;
+      if (r.startDate && date < r.startDate) return false;
+      if (r.endDate && date > r.endDate) return false;
+      return true;
+    });
+
+    const activeBaseRate = baseRule ? Number(baseRule.rate ?? baseRule.bonusRate ?? 0) : Number(selectedCard.baseCashbackRate || 0);
+    const activeBonusRate = specificRule ? Number(specificRule.rate ?? specificRule.bonusRate ?? 0) : 0;
+
     const calc = calculateCashback({
       amount: numAmount,
-      baseRate: selectedCard.baseCashbackRate,
-      bonusRate: matchedRule ? matchedRule.bonusRate : 0,
-      bonusCap: matchedRule?.monthlyCap,
+      baseRate: activeBaseRate,
+      bonusRate: activeBonusRate,
+      bonusCap: specificRule?.monthlyCap || specificRule?.maxCashback,
       usedBonusCap: 0,
     });
     estimatedCashback = calc.cashbackAmount;
-    if (matchedRule) {
-      matchedRuleName = matchedRule.name || matchedRule.campaignName || '檔期活動回饋';
-      rulePeriodText = `活動期間：${matchedRule.startDate || '常態'} ~ ${matchedRule.endDate || '無期限'} (檔期進行中)`;
+
+    if (specificRule) {
+      matchedRuleName = `${specificRule.campaignName || specificRule.name} (+${activeBonusRate}%) + 常態基礎 ${activeBaseRate}%`;
+      rulePeriodText = `活動期間：${specificRule.startDate || '常態'} ~ ${specificRule.endDate || '無期限'} (檔期加碼生效中)`;
+    } else if (baseRule) {
+      matchedRuleName = `${baseRule.campaignName || baseRule.name} (基礎回饋 ${activeBaseRate}%)`;
+      rulePeriodText = `常態活動：${baseRule.startDate || '常態'} ~ ${baseRule.endDate || '無期限'}`;
     } else {
-      matchedRuleName = `${selectedCard.bankName} ${selectedCard.cardName} 基礎回饋 ${selectedCard.baseCashbackRate}%`;
+      matchedRuleName = `${selectedCard.bankName} ${selectedCard.cardName} 基礎回饋 ${activeBaseRate}%`;
+      rulePeriodText = '卡片一般基礎回饋';
     }
   }
 

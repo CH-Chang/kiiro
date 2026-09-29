@@ -101,6 +101,8 @@ const RootLayout: React.FC = () => {
 
   const handleLogout = () => {
     localStorage.removeItem('kiiro_logged_in');
+    localStorage.removeItem('kiiro_user_id');
+    localStorage.removeItem('kiiro_user_profile');
     setIsLoggedIn(false);
   };
 

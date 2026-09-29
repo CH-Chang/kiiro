@@ -22,17 +22,42 @@ export class WalletsController {
 
   @Post()
   async createWallet(
-    @Body() body: { userId: string; name: string; isShared?: boolean },
+    @Body()
+    body: {
+      userId: string;
+      name: string;
+      isShared?: boolean;
+      isBillingEnabled?: boolean;
+      billingDay?: number;
+    },
   ) {
-    return this.walletsService.createWallet(body.userId || 'default-user', body.name, body.isShared);
+    return this.walletsService.createWallet(
+      body.userId || 'default-user',
+      body.name,
+      body.isShared,
+      body.isBillingEnabled,
+      body.billingDay,
+    );
   }
 
   @Patch(':id')
   async updateWallet(
     @Param('id') id: string,
-    @Body() body: { name: string; isShared?: boolean },
+    @Body()
+    body: {
+      name?: string;
+      isShared?: boolean;
+      isBillingEnabled?: boolean;
+      billingDay?: number | null;
+    },
   ) {
-    return this.walletsService.updateWallet(id, body.name, body.isShared);
+    return this.walletsService.updateWallet(
+      id,
+      body.name,
+      body.isShared,
+      body.isBillingEnabled,
+      body.billingDay,
+    );
   }
 
   @Delete(':id')
@@ -81,6 +106,14 @@ export class WalletsController {
   @Get(':id/summary')
   async getSummary(@Param('id') id: string) {
     return this.walletsService.getWalletSummary(id);
+  }
+
+  @Get(':id/statement')
+  async getStatement(
+    @Param('id') id: string,
+    @Query('cycleKey') cycleKey?: string,
+  ) {
+    return this.walletsService.getWalletStatement(id, cycleKey);
   }
 }
 

@@ -7,6 +7,7 @@ export interface UserProfile {
   displayName: string;
   photoUrl?: string;
   isGoogleLinked: boolean;
+  defaultWalletId?: string;
   totalWallets: number;
   totalTransactions: number;
   joinedAt: string;
@@ -44,6 +45,49 @@ export interface Wallet {
   currentUserRole?: 'OWNER' | 'EDITOR' | 'VIEWER' | 'MEMBER';
   isOwner?: boolean;
   membersCount?: number;
+  isBillingEnabled?: boolean;
+  billingDay?: number | null;
+}
+
+export interface StatementItem {
+  id: string;
+  date: string;
+  item: string;
+  note?: string;
+  originalAmount: number;
+  cashbackAmount: number;
+  netAmount: number;
+  paymentSnapshot?: string;
+  channelSnapshot?: string;
+}
+
+export interface AvailableCycle {
+  key: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+  count: number;
+}
+
+export interface WalletStatementReport {
+  wallet: {
+    id: string;
+    name: string;
+    isBillingEnabled: boolean;
+    billingDay: number | null;
+  };
+  activeCycleKey: string;
+  activeCycleLabel: string;
+  startDate: string;
+  endDate: string;
+  availableCycles: AvailableCycle[];
+  summary: {
+    totalOriginalAmount: number;
+    totalCashbackAmount: number;
+    totalNetAmount: number;
+    count: number;
+  };
+  items: StatementItem[];
 }
 
 export interface PaymentTool {
@@ -185,19 +229,27 @@ export const api = {
         currentUserRole: w.currentUserRole || 'OWNER',
         isOwner: w.isOwner ?? true,
         membersCount: w.membersCount || 1,
+        isBillingEnabled: Boolean(w.isBillingEnabled),
+        billingDay: w.billingDay || null,
       }));
     } catch {
       return [
-        { id: 'w-personal', name: '日常個人帳本', isShared: false, inviteCode: 'MY2026', currentUserRole: 'OWNER', isOwner: true, membersCount: 1 },
+        { id: 'w-personal', name: '日常個人帳本', isShared: false, inviteCode: 'MY2026', currentUserRole: 'OWNER', isOwner: true, membersCount: 1, isBillingEnabled: false, billingDay: null },
       ];
     }
   },
 
-  async createWallet(userId: string, name: string, isShared = true): Promise<Wallet> {
+  async createWallet(
+    userId: string,
+    name: string,
+    isShared = true,
+    isBillingEnabled = false,
+    billingDay = 10,
+  ): Promise<Wallet> {
     const res = await fetch(`${BASE_URL}/wallets`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, name, isShared }),
+      body: JSON.stringify({ userId, name, isShared, isBillingEnabled, billingDay }),
     });
     if (!res.ok) {
       throw new Error('建立帳本失敗');
@@ -211,14 +263,22 @@ export const api = {
       currentUserRole: 'OWNER',
       isOwner: true,
       membersCount: 1,
+      isBillingEnabled: Boolean(w.isBillingEnabled),
+      billingDay: w.billingDay || null,
     };
   },
 
-  async updateWallet(walletId: string, name: string, isShared?: boolean): Promise<Wallet> {
+  async updateWallet(
+    walletId: string,
+    name: string,
+    isShared?: boolean,
+    isBillingEnabled?: boolean,
+    billingDay?: number | null,
+  ): Promise<Wallet> {
     const res = await fetch(`${BASE_URL}/wallets/${walletId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, isShared }),
+      body: JSON.stringify({ name, isShared, isBillingEnabled, billingDay }),
     });
     if (!res.ok) {
       throw new Error('更新帳本失敗');
@@ -229,7 +289,20 @@ export const api = {
       name: w.name,
       isShared: w.type === 'SHARED' || Boolean(w.isShared),
       inviteCode: w.inviteCode || '',
+      isBillingEnabled: Boolean(w.isBillingEnabled),
+      billingDay: w.billingDay || null,
     };
+  },
+
+  async getWalletStatement(walletId: string, cycleKey?: string): Promise<WalletStatementReport> {
+    const url = cycleKey
+      ? `${BASE_URL}/wallets/${walletId}/statement?cycleKey=${encodeURIComponent(cycleKey)}`
+      : `${BASE_URL}/wallets/${walletId}/statement`;
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error('取得帳本結帳報表失敗');
+    }
+    return await res.json();
   },
 
   async deleteWallet(walletId: string, userId = 'default-user'): Promise<void> {
@@ -908,8 +981,38 @@ export const api = {
     };
   },
 
+  async getGoogleAuthConfig(): Promise<{ clientId: string }> {
+    try {
+      const res = await fetch(`${BASE_URL}/users/auth/google/config`);
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch {}
+    return {
+      clientId:
+        (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID ||
+        '503795136913-qtboj48f54lhf02g177fsv76v69uuer6.apps.googleusercontent.com',
+    };
+  },
+
+  async loginWithGoogle(
+    credential: string,
+  ): Promise<{ success: boolean; user: UserProfile; token: string }> {
+    const res = await fetch(`${BASE_URL}/users/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || 'Google 登入失敗');
+    }
+    return await res.json();
+  },
+
   async getUserProfile(userId?: string): Promise<UserProfile> {
-    const query = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+    const effectiveUserId = userId || localStorage.getItem('kiiro_user_id') || 'default-user';
+    const query = `?userId=${encodeURIComponent(effectiveUserId)}`;
     const res = await fetch(`${BASE_URL}/users/me${query}`);
     if (!res.ok) {
       throw new Error('無法載入使用者個人資料');
@@ -918,10 +1021,11 @@ export const api = {
   },
 
   async updateUserProfile(displayName: string, userId?: string): Promise<UserProfile> {
+    const effectiveUserId = userId || localStorage.getItem('kiiro_user_id') || 'default-user';
     const res = await fetch(`${BASE_URL}/users/me`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ displayName, userId }),
+      body: JSON.stringify({ displayName, userId: effectiveUserId }),
     });
     if (!res.ok) {
       throw new Error('無法更新個人資料');

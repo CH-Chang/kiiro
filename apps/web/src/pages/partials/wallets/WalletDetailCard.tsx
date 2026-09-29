@@ -9,6 +9,8 @@ import {
   ArrowUpRight,
   Check,
   Copy,
+  Receipt,
+  Calendar,
 } from 'lucide-react';
 import { Wallet, WalletSummary } from '../../../services/api.js';
 
@@ -21,6 +23,7 @@ interface WalletDetailCardProps {
   onSelectWallet: (id: string) => void;
   onOpenEditModal: () => void;
   onOpenDeleteModal: () => void;
+  onOpenStatementModal: () => void;
   onNavigateToRecord?: (walletId: string) => void;
   onCopyInvite: (walletId: string) => void;
 }
@@ -47,6 +50,7 @@ export const WalletDetailCard: React.FC<WalletDetailCardProps> = ({
   onSelectWallet,
   onOpenEditModal,
   onOpenDeleteModal,
+  onOpenStatementModal,
   onNavigateToRecord,
   onCopyInvite,
 }) => {
@@ -76,6 +80,18 @@ export const WalletDetailCard: React.FC<WalletDetailCardProps> = ({
             style={{ originX: 0 }}
             className="mt-2.5 h-[3px] w-28 bg-[#E6F040] shadow-[0_0_12px_rgba(230,240,64,0.7)]"
           />
+        </div>
+
+        {/* 結帳週期與報表標籤 */}
+        <div className="mt-3">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-stone-100 dark:bg-stone-850 text-stone-600 dark:text-stone-300 border border-stone-200/80 dark:border-stone-800">
+            <Calendar className="w-3.5 h-3.5 text-[#9aa214] dark:text-[#E6F040]" />
+            <span>
+              {wallet.isBillingEnabled && wallet.billingDay
+                ? `結帳功能已開啟 · 每月 ${wallet.billingDay} 日結帳出帳`
+                : '一般流水帳 · 未啟用結帳出帳功能'}
+            </span>
+          </span>
         </div>
 
         {/* 當前使用中指示與名稱編輯 */}
@@ -186,6 +202,16 @@ export const WalletDetailCard: React.FC<WalletDetailCardProps> = ({
             />
           </motion.button>
         )}
+
+        <motion.button
+          whileHover={{ scale: 1.02, y: -1 }}
+          whileTap={{ scale: 0.97 }}
+          onClick={onOpenStatementModal}
+          className="inline-flex items-center justify-center gap-2 px-5 py-4 rounded-xl border border-stone-200 dark:border-stone-800 hover:border-[#E6F040] dark:hover:border-[#E6F040] hover:bg-stone-50 dark:hover:bg-stone-800/60 text-stone-800 dark:text-stone-200 text-xs font-medium transition-all shadow-xs"
+        >
+          <Receipt size={15} className="text-[#9aa214] dark:text-[#E6F040]" />
+          <span>結帳報表</span>
+        </motion.button>
 
         <motion.button
           whileHover={{ scale: 1.02, y: -1 }}

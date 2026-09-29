@@ -15,6 +15,7 @@ import {
   WalletHeaderNav,
   WalletDetailCard,
   WalletCollaboratorsPanel,
+  WalletStatementModal,
 } from './partials/wallets/index.js';
 
 export * from './partials/wallets/index.js';
@@ -68,6 +69,7 @@ export const WalletsPage: React.FC<WalletsPageProps> = ({
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
+  const [showStatementModal, setShowStatementModal] = useState(false);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
@@ -122,11 +124,11 @@ export const WalletsPage: React.FC<WalletsPageProps> = ({
   };
 
   // 建立新帳本
-  const handleCreateWallet = async (name: string, isShared: boolean) => {
+  const handleCreateWallet = async (name: string, isShared: boolean, isBillingEnabled: boolean, billingDay?: number) => {
     setActionLoading(true);
     setErrorMessage('');
     try {
-      const created = await api.createWallet('default-user', name, isShared);
+      const created = await api.createWallet('default-user', name, isShared, isBillingEnabled, billingDay);
       setShowWalletModal(false);
       await loadWallets(created.id);
     } catch (err: any) {
@@ -136,13 +138,13 @@ export const WalletsPage: React.FC<WalletsPageProps> = ({
     }
   };
 
-  // 編輯帳本名稱
-  const handleEditWallet = async (name: string) => {
+  // 編輯帳本名稱與結帳設定
+  const handleEditWallet = async (name: string, isShared: boolean, isBillingEnabled: boolean, billingDay?: number) => {
     if (!currentWallet) return;
     setActionLoading(true);
     setErrorMessage('');
     try {
-      await api.updateWallet(currentWallet.id, name);
+      await api.updateWallet(currentWallet.id, name, isShared, isBillingEnabled, billingDay);
       setShowWalletModal(false);
       await loadWallets(currentWallet.id);
     } catch (err: any) {
@@ -430,6 +432,7 @@ export const WalletsPage: React.FC<WalletsPageProps> = ({
                     setShowWalletModal(true);
                   }}
                   onOpenDeleteModal={() => setShowDeleteConfirm(true)}
+                  onOpenStatementModal={() => setShowStatementModal(true)}
                   onNavigateToRecord={onNavigateToRecord}
                   onCopyInvite={handleCopy}
                 />
@@ -455,13 +458,19 @@ export const WalletsPage: React.FC<WalletsPageProps> = ({
         targetWallet={currentWallet}
         isLoading={actionLoading}
         onClose={() => setShowWalletModal(false)}
-        onSubmit={async (name, isShared) => {
+        onSubmit={async (name, isShared, isBillingEnabled, billingDay) => {
           if (walletModalMode === 'CREATE') {
-            await handleCreateWallet(name, isShared);
+            await handleCreateWallet(name, isShared, isBillingEnabled, billingDay);
           } else {
-            await handleEditWallet(name);
+            await handleEditWallet(name, isShared, isBillingEnabled, billingDay);
           }
         }}
+      />
+
+      <WalletStatementModal
+        isOpen={showStatementModal}
+        wallet={currentWallet}
+        onClose={() => setShowStatementModal(false)}
       />
 
       <JoinWalletModal

@@ -1,9 +1,21 @@
-import { Controller, Get, Patch, Body, Query } from '@nestjs/common';
-import { UsersService, UserProfileDto } from './users.service.js';
+import { Controller, Get, Post, Patch, Body, Query } from '@nestjs/common';
+import { UsersService, UserProfileDto, GoogleLoginResultDto } from './users.service.js';
 
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
+
+  @Get('auth/google/config')
+  async getGoogleConfig(): Promise<{ clientId: string }> {
+    return this.usersService.getGoogleConfig();
+  }
+
+  @Post('auth/google')
+  async loginWithGoogle(
+    @Body() body: { credential: string },
+  ): Promise<GoogleLoginResultDto> {
+    return this.usersService.loginWithGoogle(body.credential);
+  }
 
   @Get('me')
   async getProfile(@Query('userId') userId?: string): Promise<UserProfileDto> {

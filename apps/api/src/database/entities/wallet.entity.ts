@@ -38,6 +38,12 @@ export class Wallet {
   @Column({ type: 'varchar', length: 32, unique: true, nullable: true })
   inviteCode: string;
 
+  @Column({ type: 'boolean', default: false })
+  isBillingEnabled: boolean;
+
+  @Column({ type: 'int', nullable: true, default: null })
+  billingDay: number | null;
+
   @OneToMany(() => WalletMember, (member) => member.wallet)
   members: WalletMember[];
 

@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, ForbiddenException, BadRequestException 
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Wallet, WalletMember, TransactionWallet, User } from '../../database/entities/index.js';
-import { WalletType, WalletRole } from '@kiiro/shared';
+import { WalletType, WalletRole, calculateBillingCycleKey } from '@kiiro/shared';
 
 @Injectable()
 export class WalletsService {
@@ -44,7 +44,13 @@ export class WalletsService {
     });
   }
 
-  async createWallet(userId: string, name: string, isShared: boolean = true): Promise<Wallet> {
+  async createWallet(
+    userId: string,
+    name: string,
+    isShared: boolean = true,
+    isBillingEnabled: boolean = false,
+    billingDay: number = 10,
+  ): Promise<Wallet> {
     let inviteCode = this.generateInviteCode();
     while (await this.walletRepo.findOne({ where: { inviteCode } })) {
       inviteCode = this.generateInviteCode();
@@ -55,6 +61,8 @@ export class WalletsService {
       type: isShared ? WalletType.SHARED : WalletType.PERSONAL,
       ownerId: userId,
       inviteCode,
+      isBillingEnabled: Boolean(isBillingEnabled),
+      billingDay: isBillingEnabled ? (Number(billingDay) || 10) : null,
     });
     const savedWallet = await this.walletRepo.save(wallet);
 
@@ -68,13 +76,29 @@ export class WalletsService {
     return savedWallet;
   }
 
-  async updateWallet(walletId: string, name: string, isShared?: boolean): Promise<Wallet> {
+  async updateWallet(
+    walletId: string,
+    name?: string,
+    isShared?: boolean,
+    isBillingEnabled?: boolean,
+    billingDay?: number | null,
+  ): Promise<Wallet> {
     const wallet = await this.walletRepo.findOne({ where: { id: walletId } });
     if (!wallet) throw new NotFoundException('找不到此帳本');
 
-    if (name) wallet.name = name.trim();
+    if (name !== undefined) wallet.name = name.trim();
     if (isShared !== undefined) {
       wallet.type = isShared ? WalletType.SHARED : WalletType.PERSONAL;
+    }
+    if (isBillingEnabled !== undefined) {
+      wallet.isBillingEnabled = Boolean(isBillingEnabled);
+      if (wallet.isBillingEnabled) {
+        wallet.billingDay = billingDay ? Number(billingDay) : (wallet.billingDay || 10);
+      } else {
+        wallet.billingDay = null;
+      }
+    } else if (billingDay !== undefined && wallet.isBillingEnabled) {
+      wallet.billingDay = Number(billingDay);
     }
     return this.walletRepo.save(wallet);
   }
@@ -238,6 +262,132 @@ export class WalletsService {
       totalCashback,
       transactionCount: allTw.length,
       recentTransactions,
+    };
+  }
+
+  async getWalletStatement(walletId: string, requestedCycleKey?: string): Promise<any> {
+    const wallet = await this.walletRepo.findOne({ where: { id: walletId } });
+    if (!wallet) throw new NotFoundException('找不到此帳本');
+
+    const twList = await this.twRepo.find({
+      where: { walletId },
+      relations: ['transaction', 'transaction.channel'],
+      order: { transaction: { transactionDate: 'DESC' } },
+    });
+
+    const isBillingEnabled = Boolean(wallet.isBillingEnabled && wallet.billingDay);
+    const billingDay = wallet.billingDay || 10;
+
+    const cycleMap = new Map<string, { key: string; label: string; startDate: string; endDate: string; count: number }>();
+
+    const formatCycleInfo = (key: string) => {
+      if (isBillingEnabled) {
+        const parts = key.split('-');
+        if (parts.length === 3) {
+          const y = Number(parts[0]);
+          const m = Number(parts[1]);
+          const d = Number(parts[2]);
+          const prevMonthDate = new Date(y, m - 2, d + 1);
+          const startYear = prevMonthDate.getFullYear();
+          const startMonth = (prevMonthDate.getMonth() + 1).toString().padStart(2, '0');
+          const startDay = prevMonthDate.getDate().toString().padStart(2, '0');
+          const startDate = `${startYear}-${startMonth}-${startDay}`;
+          const endDate = key;
+          const label = `${y}/${m.toString().padStart(2, '0')} 期 (${startMonth}/${startDay} ~ ${m.toString().padStart(2, '0')}/${d.toString().padStart(2, '0')})`;
+          return { key, label, startDate, endDate };
+        }
+      }
+      const [year, month] = key.split('-');
+      const y = Number(year);
+      const m = Number(month);
+      const lastDay = new Date(y, m, 0).getDate();
+      const startDate = `${year}-${month}-01`;
+      const endDate = `${year}-${month}-${lastDay.toString().padStart(2, '0')}`;
+      const label = `${year} 年 ${month} 月 (自然月)`;
+      return { key, label, startDate, endDate };
+    };
+
+    const recordsWithCycle = twList
+      .filter((tw) => !!tw.transaction)
+      .map((tw) => {
+        const tx = tw.transaction;
+        const txDate = typeof tx.transactionDate === 'string' ? tx.transactionDate.slice(0, 10) : new Date(tx.transactionDate).toISOString().slice(0, 10);
+        const cycleKey = isBillingEnabled
+          ? calculateBillingCycleKey(txDate, billingDay)
+          : txDate.slice(0, 7);
+
+        if (!cycleMap.has(cycleKey)) {
+          const info = formatCycleInfo(cycleKey);
+          cycleMap.set(cycleKey, { ...info, count: 0 });
+        }
+        cycleMap.get(cycleKey)!.count += 1;
+
+        return {
+          id: tx.id,
+          date: txDate,
+          cycleKey,
+          item: tx.note || tx.channelSnapshot || tx.channel?.name || '一般消費',
+          note: tx.note || '',
+          originalAmount: Number(tx.originalAmount || 0),
+          cashbackAmount: Number(tx.cashbackAmount || 0),
+          netAmount: Number(tx.netAmount || 0),
+          paymentSnapshot: tx.paymentSnapshot || '',
+          channelSnapshot: tx.channelSnapshot || tx.channel?.name || '一般消費',
+        };
+      });
+
+    const now = new Date();
+    const currentKey = isBillingEnabled
+      ? calculateBillingCycleKey(now, billingDay)
+      : `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`;
+
+    if (!cycleMap.has(currentKey)) {
+      cycleMap.set(currentKey, { ...formatCycleInfo(currentKey), count: 0 });
+    }
+
+    const availableCycles = Array.from(cycleMap.values()).sort((a, b) => b.key.localeCompare(a.key));
+
+    const activeCycleKey = requestedCycleKey && (requestedCycleKey === 'ALL' || cycleMap.has(requestedCycleKey))
+      ? requestedCycleKey
+      : (availableCycles[0]?.key || currentKey);
+
+    const activeCycleInfo = activeCycleKey === 'ALL'
+      ? { key: 'ALL', label: '所有歷史帳目明細', startDate: '', endDate: '' }
+      : (cycleMap.get(activeCycleKey) || formatCycleInfo(activeCycleKey));
+
+    const filteredItems = activeCycleKey === 'ALL'
+      ? recordsWithCycle
+      : recordsWithCycle.filter((r) => r.cycleKey === activeCycleKey);
+
+    let totalOriginalAmount = 0;
+    let totalCashbackAmount = 0;
+    let totalNetAmount = 0;
+
+    for (const item of filteredItems) {
+      totalOriginalAmount += item.originalAmount;
+      totalCashbackAmount += item.cashbackAmount;
+      totalNetAmount += item.netAmount;
+    }
+
+    return {
+      wallet: {
+        id: wallet.id,
+        name: wallet.name,
+        isBillingEnabled,
+        billingDay: isBillingEnabled ? billingDay : null,
+      },
+      activeCycleKey,
+      activeCycleLabel: activeCycleInfo.label,
+      startDate: activeCycleInfo.startDate,
+      endDate: activeCycleInfo.endDate,
+      availableCycles,
+      summary: {
+        totalOriginalAmount,
+        totalCashbackAmount,
+        totalNetAmount,
+        count: filteredItems.length,
+      },
+      items: filteredItems,
     };
   }
 }

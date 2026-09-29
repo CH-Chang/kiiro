@@ -2,6 +2,7 @@ import React from 'react';
 import { Sparkles, Check, Edit3, Plus } from 'lucide-react';
 import { Card } from '../../../services/api.js';
 import { BankLogo } from '../../../components/BankLogo.js';
+import { CardImage } from '../../../components/CardImage.js';
 
 interface CatalogCardGridProps {
   cards: Card[];
@@ -32,7 +33,7 @@ export const CatalogCardGrid: React.FC<CatalogCardGridProps> = ({
         return (
           <div
             key={card.id}
-            className={`group bg-white dark:bg-stone-850 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 p-3.5 shadow-xs hover:shadow-md transition space-y-2.5 flex flex-col justify-between ${
+            className={`group bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 p-3.5 shadow-xs hover:shadow-md transition space-y-2.5 flex flex-col justify-between ${
               card.isDiscontinued ? 'opacity-85' : ''
             }`}
           >
@@ -45,13 +46,13 @@ export const CatalogCardGrid: React.FC<CatalogCardGridProps> = ({
             >
               {hasCustomImage && (
                 <>
-                  <img
+                  <CardImage
                     src={card.imageUrl}
                     alt={card.cardName}
-                    className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none transition-transform duration-300 group-hover:scale-105"
-                    loading="lazy"
+                    spinnerSize="sm"
+                    hoverScale
                   />
-                  <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
                 </>
               )}
               <div className="relative z-10 flex items-center justify-between pointer-events-none">

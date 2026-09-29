@@ -19,7 +19,7 @@ export const CatalogSkeleton: React.FC<{ count?: number; showBankBar?: boolean }
     </div>
 
     {showBankBar && (
-      <div className="bg-white dark:bg-stone-850 p-4 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 space-y-3 shadow-xs">
+      <div className="bg-white dark:bg-stone-900 p-4 rounded-2xl border border-stone-200/80 dark:border-stone-800 space-y-3 shadow-xs">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="h-8 w-44 bg-stone-200/80 dark:bg-stone-800/80 rounded-xl animate-pulse" />
           <div className="h-8 w-28 bg-stone-200/80 dark:bg-stone-800/80 rounded-xl animate-pulse" />
@@ -39,7 +39,7 @@ export const CatalogSkeleton: React.FC<{ count?: number; showBankBar?: boolean }
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="bg-white dark:bg-stone-850 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 p-3.5 space-y-3 shadow-xs"
+          className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 p-3.5 space-y-3 shadow-xs"
         >
           <div className="w-full aspect-[1.586/1] rounded-xl bg-stone-200/70 dark:bg-stone-800/70 p-3.5 flex flex-col justify-between relative overflow-hidden animate-pulse">
             <div className="flex items-center justify-between">

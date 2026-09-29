@@ -25,6 +25,10 @@ export default {
           dark: '#D4E600',
           hover: '#F2FF4D',
         },
+        stone: {
+          750: '#34302d',
+          850: '#211e1c',
+        },
       },
       fontFamily: {
         sans: ['"Noto Sans TC"', 'sans-serif'],

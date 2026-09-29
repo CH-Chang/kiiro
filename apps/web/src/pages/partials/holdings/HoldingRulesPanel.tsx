@@ -22,7 +22,7 @@ export const HoldingRulesPanel: React.FC<HoldingRulesPanelProps> = ({
 
   return (
     <div className="space-y-4 w-full">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-stone-850 p-4 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-stone-900 p-4 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-xs">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <Sparkles className="w-4 h-4 text-[#E6F040]" />
@@ -51,7 +51,7 @@ export const HoldingRulesPanel: React.FC<HoldingRulesPanelProps> = ({
       </div>
 
       {rules.length === 0 ? (
-        <div className="py-16 text-center rounded-2xl border border-dashed border-stone-200 dark:border-stone-800 bg-white/40 dark:bg-stone-850/40 space-y-3">
+        <div className="py-16 text-center rounded-2xl border border-dashed border-stone-200 dark:border-stone-800 bg-white/40 dark:bg-stone-900/40 space-y-3">
           <Sparkles className="w-8 h-8 text-stone-300 dark:text-stone-600 mx-auto" />
           <p className="text-xs text-stone-500 dark:text-stone-400">
             此卡目前套用全通路常態基礎回饋 ({holding.baseCashbackRate}%)
@@ -77,7 +77,7 @@ export const HoldingRulesPanel: React.FC<HoldingRulesPanelProps> = ({
               <motion.div
                 key={rule.id}
                 whileHover={{ y: -2 }}
-                className="bg-white dark:bg-stone-850 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 p-4 shadow-xs flex items-center justify-between gap-4 transition"
+                className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 p-4 shadow-xs flex items-center justify-between gap-4 transition"
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2">

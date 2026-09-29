@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { api, Card, Bank } from '../../../services/api.js';
 import { BankLogo } from '../../../components/BankLogo.js';
+import { CardImage } from '../../../components/CardImage.js';
 
 // 卡面預設漸層主題
 export const CARD_GRADIENTS = [
@@ -168,7 +169,7 @@ export const CatalogWizardModal: React.FC<CatalogWizardModalProps> = ({
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
-          className="w-full max-w-xl bg-white dark:bg-stone-850 rounded-2xl p-6 sm:p-7 shadow-2xl border border-stone-200/80 dark:border-stone-800 max-h-[90vh] overflow-y-auto space-y-5"
+          className="w-full max-w-xl bg-white dark:bg-stone-900 rounded-2xl p-6 sm:p-7 shadow-2xl border border-stone-200/80 dark:border-stone-800 max-h-[90vh] overflow-y-auto space-y-5"
         >
           {/* 頂部 Header 與步驟指示 */}
           <div className="space-y-3 border-b border-stone-200/80 dark:border-stone-800 pb-4">
@@ -350,12 +351,13 @@ export const CatalogWizardModal: React.FC<CatalogWizardModalProps> = ({
                 >
                   {imageUrl && (
                     <>
-                      <img
+                      <CardImage
                         src={imageUrl}
                         alt="預覽"
-                        className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
+                        spinnerSize="md"
+                        hoverScale={false}
                       />
-                      <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                      <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
                     </>
                   )}
                   <div className="relative z-10 flex items-center justify-between">
@@ -433,8 +435,8 @@ export const CatalogWizardModal: React.FC<CatalogWizardModalProps> = ({
                         }}
                         className={`p-2.5 rounded-xl border text-left transition flex items-center gap-2 ${
                           color === g.class && !imageUrl
-                            ? 'border-[#E6F040] ring-2 ring-[#E6F040]/30'
-                            : 'border-stone-200 dark:border-stone-700'
+                            ? 'border-[#E6F040] ring-2 ring-[#E6F040]/30 bg-stone-100 dark:bg-stone-800'
+                            : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 hover:border-stone-300 dark:hover:border-stone-600'
                         }`}
                       >
                         <div className={`w-4 h-4 rounded-full bg-gradient-to-tr ${g.class}`} />

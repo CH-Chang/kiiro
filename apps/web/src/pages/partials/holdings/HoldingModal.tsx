@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { api, Card, Bank } from '../../../services/api.js';
 import { BankLogo } from '../../../components/BankLogo.js';
+import { CardImage } from '../../../components/CardImage.js';
 
 export interface HoldingModalProps {
   isOpen: boolean;
@@ -171,7 +172,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
-          className="w-full max-w-lg bg-white dark:bg-stone-850 rounded-2xl p-6 sm:p-7 shadow-2xl border border-stone-200/80 dark:border-stone-800 space-y-4 max-h-[92vh] flex flex-col"
+          className="w-full max-w-lg bg-white dark:bg-stone-900 rounded-2xl p-6 sm:p-7 shadow-2xl border border-stone-200/80 dark:border-stone-800 space-y-4 max-h-[92vh] flex flex-col"
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-stone-200/80 dark:border-stone-800 pb-3 shrink-0">
@@ -312,10 +313,11 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                           }`}
                         >
                           {hasCustomImage && (
-                            <img
+                            <CardImage
                               src={card.imageUrl}
                               alt={card.cardName}
-                              className="absolute inset-0 w-full h-full object-cover object-center"
+                              spinnerSize="xs"
+                              hoverScale={false}
                             />
                           )}
                           <div className="relative z-10 flex items-center justify-between">
@@ -381,10 +383,11 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
                       }`}
                     >
                       {selectedCard.imageUrl && (
-                        <img
+                        <CardImage
                           src={selectedCard.imageUrl}
                           alt={selectedCard.cardName}
-                          className="w-full h-full object-cover"
+                          spinnerSize="xs"
+                          hoverScale={false}
                         />
                       )}
                     </div>

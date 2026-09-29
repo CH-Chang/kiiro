@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Card } from '../../../services/api.js';
 import { BankLogo } from '../../../components/BankLogo.js';
+import { CardImage } from '../../../components/CardImage.js';
 
 interface HoldingCarouselProps {
   holdings: Card[];
@@ -164,12 +165,13 @@ export const HoldingCarousel: React.FC<HoldingCarouselProps> = ({
             >
               {card.imageUrl ? (
                 <>
-                  <img
+                  <CardImage
                     src={card.imageUrl}
                     alt={card.cardName}
-                    className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
+                    spinnerSize="md"
+                    hoverScale={false}
                   />
-                  <div className="absolute inset-0 bg-black/55 opacity-0 hover:opacity-100 transition-opacity duration-300" />
+                  <div className="absolute inset-0 bg-black/55 opacity-0 hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
                 </>
               ) : (
                 <div
@@ -195,7 +197,7 @@ export const HoldingCarousel: React.FC<HoldingCarouselProps> = ({
       </div>
 
       {activeHolding && (
-        <div className="w-full bg-white dark:bg-stone-850 p-4 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 shadow-xs space-y-3 mt-1">
+        <div className="w-full bg-white dark:bg-stone-900 p-4 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-xs space-y-3 mt-1">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <BankLogo bank={activeHolding.bank} bankName={activeHolding.bankName} size="md" />

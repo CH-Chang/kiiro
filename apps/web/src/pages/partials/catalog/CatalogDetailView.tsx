@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Card, CashbackRule, Channel, PaymentTool } from '../../../services/api.js';
 import { BankLogo } from '../../../components/BankLogo.js';
+import { CardImage } from '../../../components/CardImage.js';
 
 interface CatalogDetailViewProps {
   card: Card;
@@ -34,7 +35,7 @@ export const CatalogDetailView: React.FC<CatalogDetailViewProps> = ({
 }) => {
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-stone-850 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 p-5 sm:p-6 shadow-xs flex flex-col md:flex-row items-center gap-6">
+      <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 p-5 sm:p-6 shadow-xs flex flex-col md:flex-row items-center gap-6">
         <div
           className={`w-full md:w-64 aspect-[1.586/1] rounded-xl p-4 relative flex flex-col justify-between overflow-hidden shadow-md shrink-0 ${
             card.imageUrl
@@ -44,12 +45,13 @@ export const CatalogDetailView: React.FC<CatalogDetailViewProps> = ({
         >
           {card.imageUrl && (
             <>
-              <img
+              <CardImage
                 src={card.imageUrl}
                 alt={card.cardName}
-                className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none transition-transform duration-300 group-hover:scale-105"
+                spinnerSize="md"
+                hoverScale
               />
-              <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+              <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
             </>
           )}
           <div className="relative z-10 flex items-center justify-between">
@@ -174,7 +176,7 @@ export const CatalogDetailView: React.FC<CatalogDetailViewProps> = ({
               return (
                 <div
                   key={rule.id}
-                  className="p-4 rounded-2xl bg-white dark:bg-stone-850 border border-stone-200/80 dark:border-stone-800/80 shadow-xs flex flex-col justify-between gap-3 hover:border-stone-300 dark:hover:border-stone-700 transition"
+                  className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 shadow-xs flex flex-col justify-between gap-3 hover:border-stone-300 dark:hover:border-stone-700 transition"
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">

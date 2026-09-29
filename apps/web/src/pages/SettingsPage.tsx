@@ -15,6 +15,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { APP_VERSION } from '../version.js';
 import { api, UserProfile } from '../services/api.js';
+import { EditProfileModal, LogoutConfirmModal } from './partials/settings/index.js';
 
 interface SettingsPageProps {
   darkMode: boolean;
@@ -498,109 +499,30 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         )}
       </div>
 
-      {/* 修改稱謂彈窗 */}
-      <AnimatePresence>
-        {showEditModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowEditModal(false)}
-              className="absolute inset-0 bg-stone-900/40 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.92, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: 12 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-              className="relative w-full max-w-sm p-6 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-2xl z-10"
-            >
-              <h3 className="text-lg font-normal mb-1 text-stone-900 dark:text-stone-50">
-                修改個人稱謂
-              </h3>
-              <p className="text-xs text-stone-400 mb-5">
-                此名稱將顯示於帳本協作成員清單中。
-              </p>
-              <form onSubmit={handleUpdateName} className="space-y-4">
-                <input
-                  type="text"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  placeholder="輸入顯示名稱"
-                  autoFocus
-                  required
-                  className="w-full px-4 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm focus:outline-none focus:border-[#E6F040]"
-                />
-                <div className="flex items-center justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowEditModal(false)}
-                    className="px-4 py-2 text-xs text-stone-500"
-                  >
-                    取消
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isUpdating || !editName.trim()}
-                    className="px-5 py-2 rounded-full bg-stone-900 text-stone-50 dark:bg-stone-100 dark:text-stone-900 text-xs font-medium flex items-center gap-1.5"
-                  >
-                    {isUpdating && <Loader2 size={12} className="animate-spin" />}
-                    <span>儲存</span>
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <EditProfileModal
+        isOpen={showEditModal}
+        initialName={profile?.displayName || ''}
+        isUpdating={isUpdating}
+        onClose={() => setShowEditModal(false)}
+        onSubmit={async (newName) => {
+          setIsUpdating(true);
+          try {
+            const updated = await api.updateUserProfile(newName);
+            setProfile(updated);
+            setShowEditModal(false);
+          } catch (err) {
+            console.error(err);
+          } finally {
+            setIsUpdating(false);
+          }
+        }}
+      />
 
-      {/* 登出確認彈窗 */}
-      <AnimatePresence>
-        {showLogoutConfirm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowLogoutConfirm(false)}
-              className="absolute inset-0 bg-stone-900/40 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.92, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: 12 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-              className="relative w-full max-w-sm p-6 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-2xl z-10 text-center"
-            >
-              <h3 className="text-lg font-normal mb-2 text-stone-900 dark:text-stone-50">
-                確定要登出 KIIRO 帳戶？
-              </h3>
-              <p className="text-xs text-stone-400 mb-6">
-                登出後本機的快速存取憑證將被移除，您可隨時透過 Google 帳號再次登入。
-              </p>
-              <div className="flex items-center justify-center gap-3">
-                <motion.button
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.96 }}
-                  onClick={() => setShowLogoutConfirm(false)}
-                  className="px-4 py-2 text-xs text-stone-500"
-                >
-                  取消
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.96 }}
-                  onClick={onLogout}
-                  className="px-5 py-2 rounded-full bg-rose-600 text-white text-xs font-medium hover:bg-rose-700"
-                >
-                  確認登出
-                </motion.button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <LogoutConfirmModal
+        isOpen={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        onLogout={onLogout}
+      />
     </div>
   );
 };

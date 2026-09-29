@@ -45,7 +45,7 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
   const displayedBanks = showAllBanks ? banks : banks.slice(0, 15);
 
   return (
-    <div className="space-y-3 bg-white dark:bg-stone-850 p-4 rounded-2xl border border-stone-200/80 dark:border-stone-800/80 shadow-xs">
+    <div className="space-y-3 bg-white dark:bg-stone-900 p-4 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-xs">
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:max-w-xs">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
@@ -111,7 +111,7 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
             className={`px-3 py-1 rounded-lg font-medium transition ${
               catalogActivityFilter === 'ALL'
                 ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-white shadow-xs font-semibold'
-                : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
             }`}
           >
             全部卡片 ({catalogStats.total})
@@ -122,7 +122,7 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
             className={`px-3 py-1 rounded-lg font-medium transition flex items-center gap-1 ${
               catalogActivityFilter === 'HAS_RULES'
                 ? 'bg-[#E6F040] text-stone-900 shadow-xs font-bold'
-                : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
             }`}
           >
             <Sparkles className="w-3 h-3" />
@@ -134,7 +134,7 @@ export const CatalogFilterBar: React.FC<CatalogFilterBarProps> = ({
             className={`px-3 py-1 rounded-lg font-medium transition ${
               catalogActivityFilter === 'NO_RULES'
                 ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-white shadow-xs font-semibold'
-                : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
             }`}
           >
             未設定活動 ({catalogStats.noRules})

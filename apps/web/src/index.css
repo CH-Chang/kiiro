@@ -48,3 +48,40 @@
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.2);
 }
 
+/* Google Material Design Circular Progress with easing & acceleration */
+@keyframes material-spinner-rotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes material-spinner-dash {
+  0% {
+    stroke-dasharray: 1, 200;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 95, 200;
+    stroke-dashoffset: -30px;
+  }
+  100% {
+    stroke-dasharray: 95, 200;
+    stroke-dashoffset: -125px;
+  }
+}
+
+.material-spinner {
+  animation: material-spinner-rotate 1.4s linear infinite;
+  transform-origin: center center;
+}
+
+.material-spinner-circle {
+  stroke-dasharray: 1, 200;
+  stroke-dashoffset: 0;
+  animation: material-spinner-dash 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  stroke-linecap: round;
+}
+

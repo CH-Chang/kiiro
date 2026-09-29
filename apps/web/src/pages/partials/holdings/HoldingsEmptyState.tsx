@@ -11,7 +11,7 @@ export const HoldingsEmptyState: React.FC<HoldingsEmptyStateProps> = ({
   onNavigateToCatalog,
 }) => {
   return (
-    <div className="py-16 px-4 text-center rounded-2xl border border-dashed border-stone-200 dark:border-stone-800 bg-white/40 dark:bg-stone-850/40 flex flex-col items-center justify-center max-w-lg mx-auto">
+    <div className="py-16 px-4 text-center rounded-2xl border border-dashed border-stone-200 dark:border-stone-800 bg-white/40 dark:bg-stone-900/40 flex flex-col items-center justify-center max-w-lg mx-auto">
       <div className="w-14 h-14 rounded-2xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-400 mb-4 shadow-inner">
         <CreditCard className="w-7 h-7" />
       </div>

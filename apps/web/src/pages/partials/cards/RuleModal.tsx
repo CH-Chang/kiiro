@@ -109,7 +109,7 @@ export const RuleModal: React.FC<RuleModalProps> = ({
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
-          className="w-full max-w-md bg-white dark:bg-stone-850 rounded-2xl p-6 sm:p-7 shadow-2xl border border-stone-200/80 dark:border-stone-800 space-y-4 max-h-[90vh] overflow-y-auto"
+          className="w-full max-w-md bg-white dark:bg-stone-900 rounded-2xl p-6 sm:p-7 shadow-2xl border border-stone-200/80 dark:border-stone-800 space-y-4 max-h-[90vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between border-b border-stone-200/80 dark:border-stone-800 pb-3">
             <h3 className="text-base font-bold flex items-center gap-2 text-stone-900 dark:text-stone-100">

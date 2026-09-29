@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Calendar,
   CreditCard,
+  Database,
   Layers,
   BookOpen,
   Settings,
@@ -18,7 +19,7 @@ import {
 import { WalletOption } from './Header.js';
 import { APP_VERSION } from '../version.js';
 
-export type NavTab = 'calendar' | 'cards' | 'record' | 'channels' | 'wallets' | 'settings';
+export type NavTab = 'calendar' | 'cards' | 'catalog' | 'record' | 'channels' | 'wallets' | 'settings';
 
 interface DynamicIslandNavbarProps {
   currentTab: NavTab;
@@ -69,7 +70,8 @@ export const DynamicIslandNavbar: React.FC<DynamicIslandNavbarProps> = ({
 
   const navItems: { key: NavTab; label: string; icon: any }[] = [
     { key: 'calendar', label: '日曆記帳', icon: Calendar },
-    { key: 'cards', label: '信用卡夾', icon: CreditCard },
+    { key: 'cards', label: '我的卡夾', icon: CreditCard },
+    { key: 'catalog', label: '卡片資料庫', icon: Database },
     { key: 'channels', label: '通路與活動', icon: Layers },
     { key: 'wallets', label: '帳本管理', icon: BookOpen },
     { key: 'settings', label: '個人設定', icon: Settings },

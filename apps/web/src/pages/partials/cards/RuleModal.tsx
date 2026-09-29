@@ -112,7 +112,7 @@ export const RuleModal: React.FC<RuleModalProps> = ({
           className="w-full max-w-md bg-white dark:bg-stone-850 rounded-2xl p-6 sm:p-7 shadow-2xl border border-stone-200/80 dark:border-stone-800 space-y-4 max-h-[90vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between border-b border-stone-200/80 dark:border-stone-800 pb-3">
-            <h3 className="text-base font-bold flex items-center gap-2">
+            <h3 className="text-base font-bold flex items-center gap-2 text-stone-900 dark:text-stone-100">
               <Sparkles className="w-4 h-4 text-[#E6F040]" />
               <span>{mode === 'CREATE' ? '新增活動規則' : '編輯活動規則'}</span>
             </h3>
@@ -141,7 +141,7 @@ export const RuleModal: React.FC<RuleModalProps> = ({
                 placeholder="例如：全通路常態一般消費、指定串流影音加碼"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                 required
               />
             </div>
@@ -158,7 +158,7 @@ export const RuleModal: React.FC<RuleModalProps> = ({
                   min={0}
                   value={rate}
                   onChange={(e) => setRate(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                   required
                 />
               </div>
@@ -170,7 +170,7 @@ export const RuleModal: React.FC<RuleModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setHasCap(!hasCap)}
-                    className="text-[11px] text-stone-500 hover:underline"
+                    className="text-[11px] text-stone-500 dark:text-stone-400 hover:underline"
                   >
                     {hasCap ? '設為無上限' : '設有上限'}
                   </button>
@@ -182,10 +182,10 @@ export const RuleModal: React.FC<RuleModalProps> = ({
                     value={cap}
                     onChange={(e) => setCap(Number(e.target.value))}
                     placeholder="例如 500"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                   />
                 ) : (
-                  <div className="w-full px-3.5 py-2.5 rounded-xl border border-dashed border-stone-300 dark:border-stone-700 text-stone-400 text-center font-mono text-xs">
+                  <div className="w-full px-3.5 py-2.5 rounded-xl border border-dashed border-stone-300 dark:border-stone-700 text-stone-400 dark:text-stone-500 text-center font-mono text-xs">
                     無上限
                   </div>
                 )}
@@ -201,11 +201,11 @@ export const RuleModal: React.FC<RuleModalProps> = ({
                 <select
                   value={channelId}
                   onChange={(e) => setChannelId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                 >
-                  <option value="">全通路 (不限)</option>
+                  <option value="" className="dark:bg-stone-800 dark:text-stone-100">全通路 (不限)</option>
                   {channels.map((ch) => (
-                    <option key={ch.id} value={ch.id}>
+                    <option key={ch.id} value={ch.id} className="dark:bg-stone-800 dark:text-stone-100">
                       {ch.name}
                     </option>
                   ))}
@@ -219,11 +219,11 @@ export const RuleModal: React.FC<RuleModalProps> = ({
                 <select
                   value={toolId}
                   onChange={(e) => setToolId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                 >
-                  <option value="">全部支付方式 (實體/行動)</option>
+                  <option value="" className="dark:bg-stone-800 dark:text-stone-100">全部支付方式 (實體/行動)</option>
                   {tools.map((t) => (
-                    <option key={t.id} value={t.id}>
+                    <option key={t.id} value={t.id} className="dark:bg-stone-800 dark:text-stone-100">
                       {t.name}
                     </option>
                   ))}
@@ -241,7 +241,7 @@ export const RuleModal: React.FC<RuleModalProps> = ({
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all [color-scheme:light] dark:[color-scheme:dark]"
                   required
                 />
               </div>
@@ -253,7 +253,7 @@ export const RuleModal: React.FC<RuleModalProps> = ({
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 font-mono text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all [color-scheme:light] dark:[color-scheme:dark]"
                   required
                 />
               </div>

@@ -13,7 +13,8 @@ import { DynamicIslandNavbar, NavTab } from './components/DynamicIslandNavbar.js
 import { WalletOption } from './components/Header.js';
 import { LandingPage } from './pages/LandingPage.js';
 import { CalendarPage } from './pages/CalendarPage.js';
-import { CardsPage } from './pages/CardsPage.js';
+import { HoldingsPage } from './pages/HoldingsPage.js';
+import { CardCatalogPage } from './pages/CardCatalogPage.js';
 import { RecordPage } from './pages/RecordPage.js';
 import { ChannelsPage } from './pages/ChannelsPage.js';
 import { WalletsPage } from './pages/WalletsPage.js';
@@ -46,7 +47,15 @@ const RootLayout: React.FC = () => {
   // 根據當前路由路徑映射至 NavTab
   const currentTab: NavTab = (() => {
     const path = location.pathname.replace(/^\//, '');
-    if (path === 'calendar' || path === 'cards' || path === 'record' || path === 'channels' || path === 'wallets' || path === 'settings') {
+    if (
+      path === 'calendar' ||
+      path === 'cards' ||
+      path === 'catalog' ||
+      path === 'record' ||
+      path === 'channels' ||
+      path === 'wallets' ||
+      path === 'settings'
+    ) {
       return path as NavTab;
     }
     return 'calendar';
@@ -118,13 +127,14 @@ const RootLayout: React.FC = () => {
         onSelectWallet={handleSelectWallet}
       />
 
-      {/* 主視圖內容 (帳本頁、設定頁、通路頁與卡片頁專屬滿版左上開闊佈局，其餘頁面維持標準置中) */}
+      {/* 主視圖內容 (帳本頁、設定頁、通路頁、卡夾與卡片資料庫專屬滿版左上開闊佈局，其餘頁面維持標準置中) */}
       <main
         className={`w-full flex-1 ${
           currentTab === 'wallets' ||
           currentTab === 'settings' ||
           currentTab === 'channels' ||
-          currentTab === 'cards'
+          currentTab === 'cards' ||
+          currentTab === 'catalog'
             ? 'p-0'
             : 'max-w-6xl mx-auto px-4 sm:px-6 pt-16 md:pt-8 pb-16'
         }`}
@@ -152,7 +162,9 @@ const CalendarRouteComponent = () => {
   );
 };
 
-const CardsRouteComponent = () => <CardsPage />;
+const CardsRouteComponent = () => <HoldingsPage />;
+
+const CardCatalogRouteComponent = () => <CardCatalogPage />;
 
 const ChannelsRouteComponent = () => <ChannelsPage />;
 
@@ -235,6 +247,12 @@ const cardsRoute = createRoute({
   component: CardsRouteComponent,
 });
 
+const catalogRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/catalog',
+  component: CardCatalogRouteComponent,
+});
+
 const channelsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/channels',
@@ -264,6 +282,7 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   calendarRoute,
   cardsRoute,
+  catalogRoute,
   channelsRoute,
   walletsRoute,
   recordRoute,

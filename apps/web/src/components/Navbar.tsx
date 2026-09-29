@@ -2,7 +2,7 @@ import React from 'react';
 import { Calendar, CreditCard, Plus, Layers, BookOpen, Settings } from 'lucide-react';
 import { motion } from 'framer-motion';
 
-export type NavTab = 'calendar' | 'cards' | 'record' | 'channels' | 'wallets' | 'settings';
+export type NavTab = 'calendar' | 'cards' | 'catalog' | 'record' | 'channels' | 'wallets' | 'settings';
 
 interface NavbarProps {
   currentTab: NavTab;

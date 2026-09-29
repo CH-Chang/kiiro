@@ -174,7 +174,7 @@ export const CatalogWizardModal: React.FC<CatalogWizardModalProps> = ({
           <div className="space-y-3 border-b border-stone-200/80 dark:border-stone-800 pb-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base sm:text-lg font-bold flex items-center gap-2">
+                <h3 className="text-base sm:text-lg font-bold flex items-center gap-2 text-stone-900 dark:text-stone-100">
                   {mode === 'CREATE' ? (
                     <>
                       <Plus className="w-5 h-5 text-[#E6F040]" />
@@ -286,12 +286,12 @@ export const CatalogWizardModal: React.FC<CatalogWizardModalProps> = ({
                   placeholder="搜尋銀行名稱或機構代碼 (如：國泰、812、013)..."
                   value={bankSearch}
                   onChange={(e) => setBankSearch(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 text-xs rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                  className="w-full pl-9 pr-4 py-2.5 text-xs rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                   autoFocus
                 />
               </div>
 
-              <div className="text-[11px] text-stone-500 flex justify-between items-center px-0.5">
+              <div className="text-[11px] text-stone-500 dark:text-stone-400 flex justify-between items-center px-0.5">
                 <span>共找到 {filteredBanks.length} 家機構</span>
                 <span>點選銀行自動進入下一步</span>
               </div>
@@ -391,7 +391,7 @@ export const CatalogWizardModal: React.FC<CatalogWizardModalProps> = ({
                       className={`px-2.5 py-1 rounded-lg transition ${
                         imageType === 'NONE'
                           ? 'bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 font-medium'
-                          : 'text-stone-500 hover:text-stone-700'
+                          : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
                       }`}
                     >
                       色票漸層
@@ -402,7 +402,7 @@ export const CatalogWizardModal: React.FC<CatalogWizardModalProps> = ({
                       className={`px-2.5 py-1 rounded-lg transition ${
                         imageType === 'UPLOAD'
                           ? 'bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 font-medium'
-                          : 'text-stone-500 hover:text-stone-700'
+                          : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
                       }`}
                     >
                       檔案上傳
@@ -413,7 +413,7 @@ export const CatalogWizardModal: React.FC<CatalogWizardModalProps> = ({
                       className={`px-2.5 py-1 rounded-lg transition ${
                         imageType === 'URL'
                           ? 'bg-stone-900 text-white dark:bg-[#E6F040] dark:text-stone-900 font-medium'
-                          : 'text-stone-500 hover:text-stone-700'
+                          : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
                       }`}
                     >
                       圖片網址
@@ -438,7 +438,7 @@ export const CatalogWizardModal: React.FC<CatalogWizardModalProps> = ({
                         }`}
                       >
                         <div className={`w-4 h-4 rounded-full bg-gradient-to-tr ${g.class}`} />
-                        <span className="text-[11px] truncate font-medium">{g.label}</span>
+                        <span className="text-[11px] truncate font-medium text-stone-700 dark:text-stone-200">{g.label}</span>
                       </button>
                     ))}
                   </div>
@@ -483,7 +483,7 @@ export const CatalogWizardModal: React.FC<CatalogWizardModalProps> = ({
                         placeholder="貼上卡面圖片網址 (https://...)"
                         value={imageUrl}
                         onChange={(e) => setImageUrl(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                        className="w-full pl-9 pr-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                       />
                     </div>
                   </div>
@@ -520,7 +520,7 @@ export const CatalogWizardModal: React.FC<CatalogWizardModalProps> = ({
                 <div className="flex items-center gap-2.5">
                   <BankLogo bank={currentBank} size="sm" />
                   <div>
-                    <span className="text-xs font-bold block">{bankName}</span>
+                    <span className="text-xs font-bold block text-stone-900 dark:text-stone-100">{bankName}</span>
                     <span className="text-[10px] text-stone-400">機構代碼 {currentBank?.code}</span>
                   </div>
                 </div>
@@ -543,7 +543,7 @@ export const CatalogWizardModal: React.FC<CatalogWizardModalProps> = ({
                   placeholder="例如：CUBE 卡、Unicard、@GoGo 悠遊御璽卡"
                   value={cardName}
                   onChange={(e) => setCardName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700/80 bg-stone-50/70 dark:bg-stone-800/50 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-xs hover:border-[#E6F040]/80 dark:hover:border-[#E6F040]/70 outline-none focus:outline-none focus:border-[#E6F040] focus:ring-2 focus:ring-[#E6F040]/30 transition-all"
                   autoFocus
                   required
                 />

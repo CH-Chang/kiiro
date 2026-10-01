@@ -96,6 +96,10 @@ const RootLayout: React.FC = () => {
 
   const handleLogin = () => {
     localStorage.setItem('kiiro_logged_in', 'true');
+    const savedWalletId = localStorage.getItem('kiiro_current_wallet_id') || '';
+    if (savedWalletId) {
+      setCurrentWalletId(savedWalletId);
+    }
     setIsLoggedIn(true);
   };
 
@@ -103,6 +107,8 @@ const RootLayout: React.FC = () => {
     localStorage.removeItem('kiiro_logged_in');
     localStorage.removeItem('kiiro_user_id');
     localStorage.removeItem('kiiro_user_profile');
+    localStorage.removeItem('kiiro_current_wallet_id');
+    setCurrentWalletId('');
     setIsLoggedIn(false);
   };
 

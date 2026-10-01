@@ -215,10 +215,15 @@ const CARD_COLORS = [
   'from-emerald-900 to-teal-950',
 ];
 
+export const getCurrentUserId = (): string => {
+  return localStorage.getItem('kiiro_user_id') || 'default-user';
+};
+
 export const api = {
-  async getWallets(userId = 'default-user'): Promise<Wallet[]> {
+  async getWallets(userId?: string): Promise<Wallet[]> {
+    const effectiveUserId = userId || getCurrentUserId();
     try {
-      const res = await fetch(`${BASE_URL}/wallets?userId=${userId}`);
+      const res = await fetch(`${BASE_URL}/wallets?userId=${effectiveUserId}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       return (data || []).map((w: any) => ({
@@ -240,16 +245,17 @@ export const api = {
   },
 
   async createWallet(
-    userId: string,
+    userId: string = getCurrentUserId(),
     name: string,
     isShared = true,
     isBillingEnabled = false,
     billingDay = 10,
   ): Promise<Wallet> {
+    const effectiveUserId = userId || getCurrentUserId();
     const res = await fetch(`${BASE_URL}/wallets`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, name, isShared, isBillingEnabled, billingDay }),
+      body: JSON.stringify({ userId: effectiveUserId, name, isShared, isBillingEnabled, billingDay }),
     });
     if (!res.ok) {
       throw new Error('建立帳本失敗');
@@ -305,8 +311,9 @@ export const api = {
     return await res.json();
   },
 
-  async deleteWallet(walletId: string, userId = 'default-user'): Promise<void> {
-    const res = await fetch(`${BASE_URL}/wallets/${walletId}?userId=${userId}`, {
+  async deleteWallet(walletId: string, userId?: string): Promise<void> {
+    const effectiveUserId = userId || getCurrentUserId();
+    const res = await fetch(`${BASE_URL}/wallets/${walletId}?userId=${effectiveUserId}`, {
       method: 'DELETE',
     });
     if (!res.ok) {
@@ -315,11 +322,13 @@ export const api = {
     }
   },
 
-  async joinWallet(userId: string, inviteCode: string): Promise<Wallet> {
+  async joinWallet(arg1: string, arg2?: string): Promise<Wallet> {
+    const effectiveUserId = arg2 !== undefined ? arg1 : getCurrentUserId();
+    const inviteCode = arg2 !== undefined ? arg2 : arg1;
     const res = await fetch(`${BASE_URL}/wallets/join`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, inviteCode }),
+      body: JSON.stringify({ userId: effectiveUserId, inviteCode }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -659,9 +668,10 @@ export const api = {
 
   // ===== 使用者個人持卡 (My Cards Holdings) =====
 
-  async getCards(userId = 'default-user'): Promise<Card[]> {
+  async getCards(userId?: string): Promise<Card[]> {
+    const effectiveUserId = userId || getCurrentUserId();
     try {
-      const res = await fetch(`${BASE_URL}/payment-methods/cards?userId=${userId}`);
+      const res = await fetch(`${BASE_URL}/payment-methods/cards?userId=${effectiveUserId}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       return (data || []).map((c: any, index: number) => ({
@@ -743,12 +753,13 @@ export const api = {
     };
   },
 
-  async createCard(userId: string, data: Partial<Card>): Promise<Card> {
+  async createCard(userId: string = getCurrentUserId(), data: Partial<Card>): Promise<Card> {
+    const effectiveUserId = userId || getCurrentUserId();
     const res = await fetch(`${BASE_URL}/payment-methods/cards`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        userId,
+        userId: effectiveUserId,
         catalogCardId: data.catalogCardId,
         bankId: data.bankId,
         bankName: data.bankName,
@@ -957,10 +968,14 @@ export const api = {
   },
 
   async createTransaction(payload: any): Promise<TransactionRecord> {
+    const finalPayload = {
+      ...payload,
+      userId: payload.userId || getCurrentUserId(),
+    };
     const res = await fetch(`${BASE_URL}/transactions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(finalPayload),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ message: '記帳失敗' }));

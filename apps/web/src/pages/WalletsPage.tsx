@@ -5,7 +5,7 @@ import {
   X,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { api, Wallet, WalletMemberInfo, WalletSummary } from '../services/api.js';
+import { api, Wallet, WalletMemberInfo, WalletSummary, getCurrentUserId } from '../services/api.js';
 import { APP_VERSION } from '../version.js';
 import {
   WalletModal,
@@ -128,7 +128,7 @@ export const WalletsPage: React.FC<WalletsPageProps> = ({
     setActionLoading(true);
     setErrorMessage('');
     try {
-      const created = await api.createWallet('default-user', name, isShared, isBillingEnabled, billingDay);
+      const created = await api.createWallet(getCurrentUserId(), name, isShared, isBillingEnabled, billingDay);
       setShowWalletModal(false);
       await loadWallets(created.id);
     } catch (err: any) {
@@ -160,7 +160,7 @@ export const WalletsPage: React.FC<WalletsPageProps> = ({
     setActionLoading(true);
     setErrorMessage('');
     try {
-      await api.deleteWallet(currentWallet.id, 'default-user');
+      await api.deleteWallet(currentWallet.id, getCurrentUserId());
       setShowDeleteConfirm(false);
       await loadWallets();
     } catch (err: any) {
@@ -175,7 +175,7 @@ export const WalletsPage: React.FC<WalletsPageProps> = ({
     setActionLoading(true);
     setErrorMessage('');
     try {
-      const joined = await api.joinWallet('default-user', inviteCode);
+      const joined = await api.joinWallet(getCurrentUserId(), inviteCode);
       setShowJoinModal(false);
       await loadWallets(joined.id);
     } catch (err: any) {

@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { api, Card, Bank } from '../../../services/api.js';
+import { api, Card, Bank, getCurrentUserId } from '../../../services/api.js';
 import { BankLogo } from '../../../components/BankLogo.js';
 import { CardImage } from '../../../components/CardImage.js';
 
@@ -136,7 +136,7 @@ export const HoldingModal: React.FC<HoldingModalProps> = ({
         if (!selectedCard) {
           throw new Error('請先選擇欲收納的信用卡產品');
         }
-        await api.createCard('default-user', {
+        await api.createCard(getCurrentUserId(), {
           catalogCardId: selectedCard.id,
           bankId: selectedCard.bankId,
           bankName: selectedCard.bankName,

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Sparkles, Check, CheckSquare, Square, Calendar as CalendarIcon, ChevronDown, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CustomDropdown, DropdownOption } from '../components/CustomDropdown.js';
-import { api, PaymentTool, Card, Channel, Wallet } from '../services/api.js';
+import { api, PaymentTool, Card, Channel, Wallet, getCurrentUserId } from '../services/api.js';
 import { calculateCashback } from '@kiiro/shared';
 
 interface RecordPageProps {
@@ -127,7 +127,7 @@ export const RecordPage: React.FC<RecordPageProps> = ({ currentWalletId, onSucce
     setErrorMessage('');
     try {
       await api.createTransaction({
-        userId: 'default-user',
+        userId: getCurrentUserId(),
         paymentToolId: selectedToolId,
         paymentMethodId: selectedTool?.requiresPaymentMethod ? selectedCardId : undefined,
         channelId: selectedChannelId,

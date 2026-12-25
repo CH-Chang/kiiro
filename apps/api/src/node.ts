@@ -86,7 +86,14 @@ server.route(
     findNearbyPlaces: GOOGLE_PLACES_KEY ? createPlacesFinder(GOOGLE_PLACES_KEY) : undefined,
   }),
 );
-server.use(serveStatic({ root: WEB_ROOT }));
+server.use(
+  serveStatic({
+    root: WEB_ROOT,
+    onFound: (path, c) => {
+      if (path.endsWith('.md')) c.header('Content-Type', 'text/markdown; charset=utf-8');
+    },
+  }),
+);
 server.get('*', serveStatic({ root: WEB_ROOT, path: 'index.html' }));
 
 serve({ fetch: server.fetch, port: Number(PORT) }, ({ port }) => console.log(`KIIRO listening on ${port}`));

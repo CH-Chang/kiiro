@@ -36,7 +36,7 @@ export function useEntries(ledgerId: string | undefined, period?: { from: IsoDat
   const { gateway } = useSignedIn();
   return useQuery({
     queryKey: ['entries', ledgerId, period],
-    queryFn: () => gateway.transactions.listLedger(ledgerId!, period),
+    queryFn: () => gateway.transactions.listLedger(ledgerId!, period ?? {}),
     enabled: Boolean(ledgerId),
     placeholderData: (previous, query) => (query?.queryKey[1] === ledgerId ? previous : undefined),
   });

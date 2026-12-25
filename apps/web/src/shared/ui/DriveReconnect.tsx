@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button } from '../../shared/ui/Button.js';
-import { ErrorNote } from '../../shared/ui/Feedback.js';
+import { Button } from './Button.js';
+import { ErrorNote } from './Feedback.js';
 import { clearReconnect, useDriveAccess } from '../../stores/drive-access.js';
 import { useSignedIn } from '../../stores/session.js';
 

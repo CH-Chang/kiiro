@@ -96,6 +96,10 @@ export function CardWheel({ cards, selectedId, lastFour, onSelect }: CardWheelPr
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     const state = drag.current;
     if (!state) return;
+    if (!event.buttons) {
+      drag.current = null;
+      return;
+    }
     const width = event.currentTarget.clientWidth;
     if (!state.moved) {
       if (Math.abs(event.clientX - state.x) < dragThreshold) return;

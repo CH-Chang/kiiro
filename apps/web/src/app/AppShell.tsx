@@ -1,11 +1,11 @@
 import { Link, Outlet, useLocation } from '@tanstack/react-router';
 import { lazy, Suspense, type CSSProperties } from 'react';
-import { DriveReconnect } from '../features/auth/DriveReconnect.js';
 import { QuickEntry } from '../features/record/QuickEntry.js';
 import { SuggestionPrompt } from '../features/suggestions/SuggestionPrompt.js';
 import { isNative } from '../platform/native-plugins.js';
 import { useCurrentLedger, useLedgers } from '../shared/queries.js';
 import { DriftingPaper } from '../shared/ui/DriftingPaper.js';
+import { DriveReconnect } from '../shared/ui/DriveReconnect.js';
 import { Select } from '../shared/ui/Select.js';
 import { usePreferences } from '../stores/preferences.js';
 

@@ -1,6 +1,7 @@
 import { X } from './icons.js';
 import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react';
 import { Button, IconButton } from './Button.js';
+import { DriveReconnect } from './DriveReconnect.js';
 import { ErrorNote } from './Feedback.js';
 
 interface DialogProps {
@@ -26,6 +27,7 @@ export function Dialog({ title, onClose, children, wide }: DialogProps) {
       aria-labelledby={titleId}
       data-print={wide || undefined}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose();
       }}
@@ -60,6 +62,7 @@ export function FormDialog({ submitLabel, busy, error, onSubmit, danger, childre
   };
   return (
     <Dialog {...dialog}>
+      <DriveReconnect />
       <form onSubmit={submit} className="space-y-5">
         {children}
         <ErrorNote error={error} />

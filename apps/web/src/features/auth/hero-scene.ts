@@ -133,7 +133,7 @@ export function mountHeroScene(container: HTMLElement) {
   const stage = new Group().add(card, line);
   scene.add(stage);
 
-  const still = prefersReducedMotion();
+  const still = prefersReducedMotion() || document.documentElement.classList.contains('still');
   const target = { x: 0, y: 0 };
   const indexCount = ribbon.index!.count;
   let spin = 0;

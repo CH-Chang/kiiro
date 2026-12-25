@@ -125,6 +125,7 @@ test('previews a capped reward and saves the same amount', async ({ page }) => {
   await page.getByText('LINE Pay', { exact: true }).click();
   await expect(page.getByText('$970')).toBeVisible();
   await page.getByRole('button', { name: '儲存' }).click();
+  await expect(page.getByRole('heading', { name: /年.*月/ })).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: '測試卡' }).last()).toContainText('省 30');
 
   await nav(page, '卡片');

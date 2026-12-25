@@ -155,16 +155,16 @@ public class PaymentNotificationsPlugin extends Plugin {
 
     private JSObject takePayment(Intent intent) {
         if (intent == null || !intent.hasExtra(PaymentListenerService.EXTRA_AMOUNT)) return null;
+        int notification = intent.getIntExtra(PaymentListenerService.EXTRA_NOTIFICATION, 0);
+        if (notification == preferences.getInt(PaymentListenerService.LAST_OPENED, 0)) return null;
+        preferences.edit().putInt(PaymentListenerService.LAST_OPENED, notification).apply();
         JSObject payment = new JSObject()
             .put("amount", intent.getDoubleExtra(PaymentListenerService.EXTRA_AMOUNT, 0))
             .put("item", intent.getStringExtra(PaymentListenerService.EXTRA_ITEM))
             .put("text", intent.getStringExtra(PaymentListenerService.EXTRA_TEXT))
             .put("paymentToolId", intent.getStringExtra(PaymentListenerService.EXTRA_TOOL))
             .put("postedAt", intent.getLongExtra(PaymentListenerService.EXTRA_POSTED_AT, 0));
-        getContext()
-            .getSystemService(NotificationManager.class)
-            .cancel(intent.getIntExtra(PaymentListenerService.EXTRA_NOTIFICATION, 0));
-        intent.removeExtra(PaymentListenerService.EXTRA_AMOUNT);
+        getContext().getSystemService(NotificationManager.class).cancel(notification);
         return payment;
     }
 }

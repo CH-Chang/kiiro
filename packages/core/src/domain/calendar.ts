@@ -47,8 +47,9 @@ export function periodRange(key: string, statementDay: number | null) {
 export const periodKey = (date: IsoDate, statementDay: number | null) =>
   statementDay === null ? monthKey(date) : statementKey(date, statementDay);
 
-export const todayInTaipei = (now = new Date()): IsoDate =>
-  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(now);
+const taipeiDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' });
+
+export const todayInTaipei = (now = new Date()): IsoDate => taipeiDate.format(now);
 
 export const daysBetween = (from: IsoDate, to: IsoDate) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);

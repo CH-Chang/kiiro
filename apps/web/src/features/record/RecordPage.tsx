@@ -39,6 +39,7 @@ export function RecordPage() {
   });
   const remembered = usePreferences();
 
+  const ready = Boolean(cards.data && ledgers.data);
   const initial = useMemo((): TransactionInput | undefined => {
     if (id) return existing.data;
     if (!cards.data || !ledgers.data) return undefined;
@@ -57,7 +58,7 @@ export function RecordPage() {
       paymentToolId: search.paymentToolId ?? (card ? remembered.paymentToolId : 'cash'),
       ledgerIds: ledger ? [ledger.id] : [],
     };
-  }, [search, existing.data, cards.data, ledgers.data]);
+  }, [search, existing.data, ready]);
 
   return (
     <Page title={id ? '編輯支出' : '記一筆'}>
@@ -156,9 +157,8 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
     if (!editing && saved.reward > 0) void celebrate(saved.reward);
     if (!editing && value.channelId && value.date === todayInTaipei()) void rememberVisit(value.channelId);
     rememberPayment(form.paymentToolId, form.cardId);
-    backToCalendar();
   });
-  const removing = useAction((api) => api.transactions.delete(form.id), backToCalendar);
+  const removing = useAction((api) => api.transactions.delete(form.id));
 
   const visibleChannels = channels.filter(
     (channel) => channel.id === form.channelId || channel.name.toLowerCase().includes(search.trim().toLowerCase()),
@@ -167,7 +167,7 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    saving.mutate(input);
+    saving.mutate(input, { onSuccess: backToCalendar });
   };
 
   return (
@@ -303,7 +303,7 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
           busy={removing.isPending}
           error={removing.error}
           onClose={() => setDeleting(false)}
-          onSubmit={() => removing.mutate()}
+          onSubmit={() => removing.mutate(undefined, { onSuccess: backToCalendar })}
         >
           <p>會從所有帳本移除,並重新計算之後的卡片回饋。此操作無法復原。</p>
         </FormDialog>

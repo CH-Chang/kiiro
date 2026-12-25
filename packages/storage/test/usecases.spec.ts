@@ -91,6 +91,29 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
       expect(await rewards()).toEqual({ sep: 0, a: 0, c: 0 });
     });
 
+    it('keeps recorded rewards when another purchase is saved on a card without caps', async () => {
+      const card = await app.cards.create(alice, cardInput());
+      await app.transactions.save(alice, purchase({ id: 'old', cardId: card.id, paymentToolId: 'physical-card' }));
+      await app.cards.update(alice, card.id, cardInput({ rules: [cashRule({ rate: 3 })] }));
+      await app.transactions.save(alice, purchase({ id: 'new', cardId: card.id, paymentToolId: 'physical-card' }));
+      const entries = await app.transactions.listLedger(alice, personalLedgerId(alice));
+      expect(Object.fromEntries(entries.map(({ id, reward }) => [id, reward]))).toEqual({ old: 10, new: 30 });
+    });
+
+    it('edits a purchase whose channel and payment tool were deleted', async () => {
+      const [{ id: categoryId }] = await app.channels.listCategories(alice);
+      const channel = await app.channels.save(alice, { name: '舊店', categoryId });
+      const tool = await app.paymentTools.save(alice, { name: '禮券', needsCard: false });
+      const input = purchase({ channelId: channel.id, paymentToolId: tool.id });
+      await app.transactions.save(alice, input);
+      await app.channels.delete(alice, channel.id);
+      await app.paymentTools.delete(alice, tool.id);
+      expect(await app.transactions.save(alice, { ...input, note: '補記' })).toMatchObject({
+        channelName: '舊店', categoryId, paymentName: '禮券', note: '補記',
+      });
+      await expect(app.transactions.save(alice, { ...input, id: 'other' })).rejects.toMatchObject({ code: 'not-found' });
+    });
+
     it('recalculates saved purchases after a rule changes', async () => {
       const card = await app.cards.create(alice, cardInput({ rules: [cashRule({ rate: 1 })] }));
       for (const [id, date] of [['old', '2026-09-05'], ['new', '2026-10-05']]) {
@@ -203,6 +226,8 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
     }
     expect(await app.transactions.suggest(alice)).toMatchObject([{ channelId: channel.id, amount: 45, days: 3 }]);
     expect(await app.transactions.suggest(bob)).toEqual([]);
+    await app.channels.delete(alice, channel.id);
+    expect(await app.transactions.suggest(alice)).toEqual([]);
   });
 
   describe('shared ledgers', () => {

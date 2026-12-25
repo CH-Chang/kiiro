@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, ChevronDown } from './icons.js';
 import { Popover } from './Popover.js';
 
 export interface SelectOption<Value extends string = string> {
   value: Value;
   label: string;
+  icon?: ReactNode;
 }
 
 export interface SelectProps<Value extends string> {
@@ -109,7 +110,10 @@ export function Select<Value extends string>({
         className={`control flex items-center justify-between gap-2 text-left ${className}`}
         {...trigger}
       >
-        <span className={`truncate ${selected < 0 ? 'text-muted' : ''}`}>{options[selected]?.label ?? placeholder}</span>
+        <span className={`flex min-w-0 items-center gap-2 ${selected < 0 ? 'text-muted' : ''}`}>
+          {options[selected]?.icon}
+          <span className="truncate">{options[selected]?.label ?? placeholder}</span>
+        </span>
         <ChevronDown size={15} aria-hidden className={`shrink-0 text-muted transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
       </button>
       <Popover
@@ -134,7 +138,10 @@ export function Select<Value extends string>({
               onClick={() => choose(index)}
               className="flex min-h-9 cursor-pointer items-center justify-between gap-4 rounded-md px-2.5 text-sm transition-colors data-[active]:bg-sunken aria-selected:font-medium pointer-coarse:min-h-11"
             >
-              <span className="truncate">{option.label}</span>
+              <span className="flex min-w-0 items-center gap-2">
+                {option.icon}
+                <span className="truncate">{option.label}</span>
+              </span>
               {index === selected && <Check size={14} aria-hidden className="shrink-0" />}
             </div>
           ))}

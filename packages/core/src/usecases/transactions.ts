@@ -84,6 +84,8 @@ const toPurchase = (transaction: Transaction): Purchase => ({
   categoryId: transaction.categoryId ?? undefined,
 });
 
+const isCumulative = (card: Card) => card.caps.length > 0 || card.rules.some((rule) => rule.spendTarget);
+
 const replayStart = (card: Card, date: IsoDate) =>
   card.rules.reduce((start, { spendTarget }) => {
     if (!spendTarget) return start;
@@ -117,21 +119,36 @@ function replay(card: Card, transactions: Transaction[], changedOn: IsoDate) {
 }
 
 export function createTransactionUsecases({ store, now }: Dependencies) {
+  const findTool = async (userId: string, id: string, current: Transaction | null) => {
+    const preset = paymentTools.find((item) => item.id === id);
+    if (preset) return preset;
+    const tool = await store.paymentTools.get(id);
+    if (tool || current?.paymentToolId !== id) return requireOwned(tool, userId, '付款方式');
+    return { id, name: current.paymentName.split(' · ')[0], needsCard: current.cardId !== null };
+  };
+
+  const findChannel = async (userId: string, id: string | null, current: Transaction | null) => {
+    if (!id) return { channelId: null, categoryId: null, channelName: '未分類' };
+    const channel = await store.channels.get(id);
+    if (!channel && current?.channelId === id) {
+      const { channelId, categoryId, channelName } = current;
+      return { channelId, categoryId, channelName };
+    }
+    const { categoryId, name } = requireOwned(channel, userId, '通路');
+    return { channelId: id, categoryId, channelName: name };
+  };
+
   const build = async (
     userId: string,
     input: Omit<TransactionInput, 'ledgerIds'>,
     current: Transaction | null,
   ): Promise<{ transaction: Transaction; card: Card | null }> => {
-    const tool =
-      paymentTools.find((item) => item.id === input.paymentToolId) ??
-      requireOwned(await store.paymentTools.get(input.paymentToolId), userId, '付款方式');
+    const tool = await findTool(userId, input.paymentToolId, current);
     if (tool.needsCard && !input.cardId) throw new DomainError('invalid', `${tool.name}需要選擇信用卡`);
 
     const card = tool.needsCard ? requireOwned(await store.cards.get(input.cardId!), userId, '卡片') : null;
     if (card?.archived && current?.cardId !== card.id) throw new DomainError('invalid', '此卡片已移除');
-    const channel = input.channelId
-      ? requireOwned(await store.channels.get(input.channelId), userId, '通路')
-      : null;
+    const channel = await findChannel(userId, input.channelId, current);
 
     const amount = requireAmount(input.amount);
     const overseas = Boolean(card && input.overseas);
@@ -142,9 +159,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
         userId,
         cardId: card?.id ?? null,
         paymentToolId: tool.id,
-        channelId: channel?.id ?? null,
-        categoryId: channel?.categoryId ?? null,
-        channelName: channel?.name ?? '未分類',
+        ...channel,
         paymentName: card ? `${tool.name} · ${card.bankName} ${card.name}` : tool.name,
         amount,
         overseas,
@@ -161,8 +176,14 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     (await store.transactions.find({ where: { cardId } })).filter((item) => item.id !== excludedId);
 
   const recalculate = async (card: Card, excludedId: string, from: IsoDate, added?: Transaction) => {
+    if (!isCumulative(card)) {
+      return added ? [save('transactions', { ...added, rewards: calculateRewards(card, toPurchase(added), new Map()) })] : [];
+    }
     const others = await othersOnCard(card.id, excludedId);
-    return replay(card, added ? [...others, added] : others, from).map((item) => save('transactions', item));
+    const recorded = new Map(others.map((item) => [item.id, JSON.stringify(item.rewards)]));
+    return replay(card, added ? [...others, added] : others, from)
+      .filter((item) => recorded.get(item.id) !== JSON.stringify(item.rewards))
+      .map((item) => save('transactions', item));
   };
 
   const releaseCard = async (transaction: Transaction): Promise<Change[]> => {
@@ -254,7 +275,16 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     async suggest(userId: string): Promise<PurchaseSuggestion[]> {
       const at = now();
       const from = addDays(todayInTaipei(at), -habitWindow);
-      return suggestPurchases(await store.transactions.find({ where: { userId }, range: { field: 'date', from } }), at);
+      const [history, channels, tools, cards] = await Promise.all([
+        store.transactions.find({ where: { userId }, range: { field: 'date', from } }),
+        store.channels.find({ where: { userId } }),
+        store.paymentTools.find({ where: { userId } }),
+        store.cards.find({ where: { userId, archived: false } }),
+      ]);
+      const usable = new Set([...channels, ...tools, ...cards, ...paymentTools].map((item) => item.id));
+      const isUsable = ({ channelId, paymentToolId, cardId }: Transaction) =>
+        [channelId, paymentToolId, cardId].every((id) => id === null || usable.has(id));
+      return suggestPurchases(history.filter(isUsable), at);
     },
 
     async capUsage(userId: string, cardId: string, date: IsoDate): Promise<Record<string, number>> {

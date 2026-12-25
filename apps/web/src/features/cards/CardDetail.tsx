@@ -33,7 +33,7 @@ export function CardDetail({ card, secret }: { card: Card; secret?: CardSecrets 
   const { data: tools = [] } = usePaymentTools();
   const names = { channels, categories, tools };
   const today = todayInTaipei();
-  const { data: usage } = useQuery({
+  const { data: usage, error: usageError } = useQuery({
     queryKey: ['cap-usage', card.id, today],
     queryFn: () => gateway.transactions.capUsage(card.id, today),
     enabled: card.caps.length > 0,
@@ -49,7 +49,7 @@ export function CardDetail({ card, secret }: { card: Card; secret?: CardSecrets 
     await api.cards.update(card.id, applyRule(toInput(card), updated, rule.id, card.caps.find((cap) => cap.id === rule.capId)));
     await api.transactions.recalculate(card.id, from);
   });
-  const removing = useAction((api) => api.cards.delete(card.id), () => navigate({ to: '/cards' }));
+  const removing = useAction((api) => api.cards.delete(card.id));
 
   const plans = [...new Set(card.rules.flatMap((rule) => rule.planId ?? []))];
   const activePlan = card.planSwitches
@@ -112,7 +112,7 @@ export function CardDetail({ card, secret }: { card: Card; secret?: CardSecrets 
           </div>
         }
       >
-        <ErrorNote error={confirming.error} />
+        <ErrorNote error={confirming.error ?? usageError} />
         {card.rules.length ? (
           <ul className="divide-y divide-line">
             {card.rules.map((rule) => {
@@ -148,7 +148,7 @@ export function CardDetail({ card, secret }: { card: Card; secret?: CardSecrets 
                         <div className="flex justify-between gap-3">
                           <span className="text-muted">{describeCap(cap, rule.unit)}</span>
                           <span className="shrink-0 font-figure font-bold">
-                            {formatAmount(used)} / {formatAmount(cap.limit)}
+                            {usage ? formatAmount(used) : '–'} / {formatAmount(cap.limit)}
                           </span>
                         </div>
                         <progress
@@ -202,7 +202,7 @@ export function CardDetail({ card, secret }: { card: Card; secret?: CardSecrets 
           busy={removing.isPending}
           error={removing.error}
           onClose={close}
-          onSubmit={() => removing.mutate()}
+          onSubmit={() => removing.mutate(undefined, { onSuccess: () => navigate({ to: '/cards' }) })}
         >
           <p>之後記帳不會再出現這張卡。已記錄的支出與回饋會保留。</p>
         </FormDialog>

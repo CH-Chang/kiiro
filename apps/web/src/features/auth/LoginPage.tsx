@@ -2,18 +2,22 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { HardDrive } from '../../shared/ui/icons.js';
 import { useEffect, useRef } from 'react';
 import { serverGateway, startServerSession } from '../../app/server-gateway.js';
+import { queryClient } from '../../app/query-client.js';
 import { changeConnection } from '../../app/sign-out.js';
 import { isStandalone } from '../../platform/runtime.js';
 import { Button } from '../../shared/ui/Button.js';
 import { DriftingPaper } from '../../shared/ui/DriftingPaper.js';
 import { ErrorNote } from '../../shared/ui/Feedback.js';
 import { useConnection } from '../../stores/connection.js';
-import { useSession } from '../../stores/session.js';
+import { useSession, type SessionState } from '../../stores/session.js';
 import { HeroCard } from './HeroCard.js';
 import { loadSignInMethods } from './sign-in-methods.js';
 
 export function LoginPage() {
-  const open = useSession((state) => state.open);
+  const open: SessionState['open'] = (...session) => {
+    queryClient.clear();
+    useSession.getState().open(...session);
+  };
   const { mode, serverUrl } = useConnection();
   const buttonRef = useRef<HTMLDivElement>(null);
   const signIn = useQuery({ queryKey: ['sign-in', mode, serverUrl], queryFn: loadSignInMethods, staleTime: Infinity });

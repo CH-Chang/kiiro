@@ -7,7 +7,7 @@ type Session =
   | { status: 'loading' | 'signed-out' }
   | { status: 'signed-in'; user: User; gateway: Gateway; source: DataSource };
 
-interface SessionState {
+export interface SessionState {
   session: Session;
   open: (user: User, gateway: Gateway, source: DataSource) => void;
   close: () => void;

@@ -30,7 +30,9 @@ if (!GOOGLE_CLIENT_ID || !SESSION_SECRET) throw new Error('GOOGLE_CLIENT_ID and 
 async function createDriver() {
   if (DATABASE_URL) {
     const { default: pg } = await import('pg');
-    return createPostgresDriver(new pg.Pool({ connectionString: DATABASE_URL }));
+    const pool = new pg.Pool({ connectionString: DATABASE_URL });
+    pool.on('error', console.error);
+    return createPostgresDriver(pool);
   }
   const { DatabaseSync } = await import('node:sqlite');
   mkdirSync(dirname(SQLITE_PATH), { recursive: true });

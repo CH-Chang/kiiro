@@ -13,17 +13,18 @@ import java.text.NumberFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import org.json.JSONException;
 
 public class PaymentListenerService extends NotificationListenerService {
 
     static final String PREFERENCES = "payment-notifications";
     static final String RULES = "rules";
+    static final String LAST_OPENED = "last-opened";
     static final String EXTRA_AMOUNT = "app.kiiro.ledger.AMOUNT";
     static final String EXTRA_ITEM = "app.kiiro.ledger.ITEM";
     static final String EXTRA_TEXT = "app.kiiro.ledger.TEXT";
@@ -33,9 +34,10 @@ public class PaymentListenerService extends NotificationListenerService {
 
     private static final String CHANNEL = "payment-prompts";
     private static final int REMEMBERED = 20;
+    private static final long REPEAT_WINDOW = 10 * 60_000L;
     private static final Deque<Sample> SAMPLES = new ArrayDeque<>();
 
-    private final Set<Integer> handled = new LinkedHashSet<>();
+    private final Map<Integer, Long> handled = new LinkedHashMap<>();
 
     static final class Sample {
 
@@ -65,8 +67,7 @@ public class PaymentListenerService extends NotificationListenerService {
         if (rules.isEmpty()) return;
 
         String text = textOf(notification.extras);
-        if (text.isEmpty() || !handled.add(Objects.hash(posted.getKey(), text))) return;
-        if (handled.size() > REMEMBERED) handled.remove(handled.iterator().next());
+        if (text.isEmpty() || isRepeat(Objects.hash(posted.getKey(), text), posted.getPostTime())) return;
         remember(new Sample(posted.getPackageName(), text));
 
         for (PaymentRule rule : rules) {
@@ -75,6 +76,13 @@ public class PaymentListenerService extends NotificationListenerService {
             ask(rule, match, text, posted.getPostTime());
             return;
         }
+    }
+
+    private boolean isRepeat(int key, long postedAt) {
+        Long previous = handled.remove(key);
+        handled.put(key, postedAt);
+        if (handled.size() > REMEMBERED) handled.remove(handled.keySet().iterator().next());
+        return previous != null && postedAt - previous < REPEAT_WINDOW;
     }
 
     private List<PaymentRule> savedRules() {

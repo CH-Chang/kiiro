@@ -6,6 +6,7 @@ import { Button } from '../../shared/ui/Button.js';
 import { Dialog } from '../../shared/ui/Dialog.js';
 import { QueryView } from '../../shared/ui/Feedback.js';
 import { SelectField, TextField } from '../../shared/ui/Field.js';
+import { BankLogo } from './BankLogo.js';
 import { CardFace } from './CardFace.js';
 import { CardFormDialog } from './CardFormDialog.js';
 
@@ -106,7 +107,10 @@ function CatalogPicker({ catalog, onPick, onCustom }: CatalogPickerProps) {
         <SelectField
           label="銀行"
           value={bankCode}
-          options={[{ value: '', label: '全部銀行' }, ...catalog.banks.map(({ code, name }) => ({ value: code, label: name }))]}
+          options={[
+            { value: '', label: '全部銀行' },
+            ...catalog.banks.map(({ code, name }) => ({ value: code, label: name, icon: <BankLogo code={code} /> })),
+          ]}
           onChange={(code) => {
             setBankCode(code);
             setLimit(pageSize);
@@ -127,7 +131,10 @@ function CatalogPicker({ catalog, onPick, onCustom }: CatalogPickerProps) {
               <button type="button" onClick={() => onPick(card, bankName)} className="w-full rounded-xl text-left hover:opacity-85">
                 <CardFace bankName={bankName} name={card.name} imageUrl={card.imageUrl} />
                 <span className="mt-2 line-clamp-2 text-sm font-medium">{card.name}</span>
-                <span className="text-sm text-muted">{bankName}</span>
+                <span className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+                  <BankLogo code={card.bankCode} className="size-4" />
+                  <span className="truncate">{bankName}</span>
+                </span>
               </button>
             </li>
           );

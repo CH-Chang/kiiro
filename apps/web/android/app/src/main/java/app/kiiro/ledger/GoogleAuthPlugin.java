@@ -38,6 +38,7 @@ public class GoogleAuthPlugin extends Plugin {
 
     private static final Scope DRIVE_FILE = new Scope("https://www.googleapis.com/auth/drive.file");
     private static final String SIGN_IN_FAILED = "Google 登入未完成";
+    private static final String DRIVE_UNAVAILABLE = "無法連接 Google Drive,請稍後再試";
     private static final String DRIVE_FAILED = "需要授權 Google Drive 才能繼續";
 
     private CredentialManager credentials;
@@ -129,11 +130,15 @@ public class GoogleAuthPlugin extends Plugin {
                     resolve(call, result);
                     return;
                 }
+                if (!Boolean.TRUE.equals(call.getBoolean("interactive", true))) {
+                    call.reject(DRIVE_FAILED, "consent-required");
+                    return;
+                }
                 if (pendingAuthorization != null) pendingAuthorization.reject(DRIVE_FAILED);
                 pendingAuthorization = call;
                 consent.launch(new IntentSenderRequest.Builder(intent.getIntentSender()).build());
             })
-            .addOnFailureListener((error) -> call.reject(DRIVE_FAILED, error));
+            .addOnFailureListener((error) -> call.reject(DRIVE_UNAVAILABLE, error));
     }
 
     @PluginMethod

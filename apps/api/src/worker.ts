@@ -1,14 +1,16 @@
-import type { NonceGuard, Store } from '@kiiro/core';
+import type { AgentGrants, NonceGuard, Store } from '@kiiro/core';
 import { createGoogleRequest, createSheetsStore, prepareSpreadsheet } from '@kiiro/storage/google-sheets';
-import { createD1Driver, createSqlNonceGuard, createSqlStore, type D1Client } from '@kiiro/storage/sql';
+import { createD1Driver, createSqlAgentGrants, createSqlNonceGuard, createSqlStore, type D1Client } from '@kiiro/storage/sql';
 import { createApp, parseOrigins } from './app.js';
 import { createGoogleVerifier } from './auth.js';
+import { createDriveAuthorizer } from './drive-tokens.js';
 import { createPlacesFinder } from './nearby-places.js';
 import { createServiceAccountToken } from './service-account.js';
 
 interface Env {
   DB: D1Client;
   GOOGLE_CLIENT_ID: string;
+  GOOGLE_CLIENT_SECRET?: string;
   WEB_ORIGINS?: string;
   SESSION_SECRET: string;
   GOOGLE_SERVICE_ACCOUNT?: string;
@@ -35,21 +37,27 @@ function createStoreFactory(env: Env): StoreFactory {
 
 let openStore: StoreFactory | undefined;
 let claimNonce: NonceGuard | undefined;
+let agentGrants: AgentGrants | undefined;
 let verifyIdentity: ReturnType<typeof createGoogleVerifier> | undefined;
 
 export default {
   async fetch(request: Request, env: Env) {
     openStore ??= createStoreFactory(env);
     claimNonce ??= createSqlNonceGuard(createD1Driver(env.DB));
+    agentGrants ??= createSqlAgentGrants(createD1Driver(env.DB));
     verifyIdentity ??= createGoogleVerifier([env.GOOGLE_CLIENT_ID]);
     const app = createApp({
       store: await openStore(),
       claimNonce,
+      agentGrants,
       verifyIdentity,
       sessionSecret: env.SESSION_SECRET ?? '',
       googleClientId: env.GOOGLE_CLIENT_ID,
       secureCookies: true,
       webOrigins: parseOrigins(env.WEB_ORIGINS),
+      driveAuthorizer: env.GOOGLE_CLIENT_SECRET
+        ? createDriveAuthorizer(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.SESSION_SECRET)
+        : undefined,
       findNearbyPlaces: env.GOOGLE_PLACES_KEY ? createPlacesFinder(env.GOOGLE_PLACES_KEY) : undefined,
     });
     return app.fetch(request);

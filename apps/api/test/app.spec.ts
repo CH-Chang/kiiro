@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { signRequest, importSigningKey } from '@kiiro/core/signing';
 import { createMemoryStore } from '@kiiro/storage/memory';
+import { createMemoryAgentGrants } from '@kiiro/storage/memory/agent-grants';
 import { createMemoryNonceGuard } from '@kiiro/storage/memory/nonce-guard';
 import { createD1Driver, createSqlNonceGuard, createSqlStore, migrate, migrations, type D1Client } from '@kiiro/storage/sql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -35,6 +36,7 @@ const createTestApp = (store = createMemoryStore(), claimNonce = createMemoryNon
   const app = createApp({
     store,
     claimNonce,
+    agentGrants: createMemoryAgentGrants(),
     verifyIdentity: async (credential) => {
       if (credential === 'bad') throw new Error('invalid');
       return { subject: credential, email: `${credential}@example.com`, emailVerified: true, name: credential, photoUrl: null };
@@ -87,6 +89,28 @@ describe('session', () => {
     const alice = await signIn('alice');
     expect((await post('ledgers/list', [], { ...alice, cookie: `${alice.cookie.slice(0, -4)}AAAA` })).status).toBe(401);
     expect((await post('ledgers/list', [], alice)).status).toBe(200);
+  });
+});
+
+describe('session renewal', () => {
+  it('keeps the signing key so that other tabs stay signed in', async () => {
+    const { post, signIn } = createTestApp();
+    const alice = await signIn('alice');
+    const renewed = await post('session/renew', [], alice);
+    const cookie = renewed.headers.get('set-cookie')!.split(';')[0];
+    expect(await renewed.json()).toEqual({ signingKey: alice.signingKey });
+    expect((await post('ledgers/list', [], { ...alice, cookie })).status).toBe(200);
+
+    const session: Session = await (await post('session', { credential: 'bob', bearer: true })).json();
+    const next: Session = await (await post('session/renew', [], session)).json();
+    expect(next.signingKey).toBe(session.signingKey);
+    expect((await post('ledgers/list', [], next)).status).toBe(200);
+  });
+
+  it('needs a signature', async () => {
+    const { send, signIn } = createTestApp();
+    const { cookie } = await signIn('alice');
+    expect((await send('session/renew', '[]', { 'Content-Type': 'application/json', cookie })).status).toBe(401);
   });
 });
 
@@ -191,7 +215,9 @@ describe('Cloudflare D1', () => {
   });
 
   it('keeps the migration file in sync with the schema', async () => {
-    const file = await readFile(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8');
-    expect(file.replaceAll('\r\n', '\n')).toBe(`${migrations.join(';\n')};\n`);
+    for (const [name, statements] of Object.entries(migrations)) {
+      const file = await readFile(new URL(`../migrations/${name}.sql`, import.meta.url), 'utf8');
+      expect(file.replaceAll('\r\n', '\n')).toBe(`${statements.join(';\n')};\n`);
+    }
   });
 });

@@ -17,6 +17,10 @@ cd apps/web && npx cap sync android && npx cap open android
 
 在 App 的「設定 → 付款通知」開啟通知存取權,再啟用要監聽的規則。收到付款通知時會詢問是否記錄,確認後才儲存。每條規則有條件、排除、金額、項目四個正則;括號圈起的部分就是抓到的內容。網頁版的同一處可以貼上通知內容測試。比對只在裝置上進行;未啟用規則的 App 不會處理。
 
+## App 鎖
+
+在「設定 → App 鎖」啟用後,開啟 App 或離開超過 1 分鐘需要以指紋、臉部辨識或手機的螢幕鎖定解鎖,並禁止截圖。
+
 ## Google 登入
 
 Google Cloud 需另外建立 Android 類型的 OAuth 用戶端,填入 `app.kiiro.ledger` 與簽章的 SHA-1。伺服器的 `GOOGLE_CLIENT_ID` 仍使用網頁類型的用戶端 ID。

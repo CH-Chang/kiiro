@@ -9,6 +9,7 @@ import { Button } from '../../shared/ui/Button.js';
 import { DriftingPaper } from '../../shared/ui/DriftingPaper.js';
 import { ErrorNote } from '../../shared/ui/Feedback.js';
 import { useConnection } from '../../stores/connection.js';
+import { clearReconnect } from '../../stores/drive-access.js';
 import { useSession, type SessionState } from '../../stores/session.js';
 import { HeroCard } from './HeroCard.js';
 import { loadSignInMethods } from './sign-in-methods.js';
@@ -16,6 +17,8 @@ import { loadSignInMethods } from './sign-in-methods.js';
 export function LoginPage() {
   const open: SessionState['open'] = (...session) => {
     queryClient.clear();
+    clearReconnect();
+    useConnection.getState().setDriveOpened(session[2] === 'drive');
     useSession.getState().open(...session);
   };
   const { mode, serverUrl } = useConnection();

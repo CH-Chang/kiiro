@@ -6,6 +6,7 @@ services:
     restart: unless-stopped
     environment:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       SESSION_SECRET: ${SESSION_SECRET:?}
       WEB_ORIGINS: ${WEB_ORIGINS:-}
       DATABASE_URL: ${DATABASE_URL:-}

@@ -114,4 +114,4 @@ export const createSqlStore = (driver: SqlDriver): Store => ({
   },
 });
 
-export const migrate = (driver: SqlDriver) => driver.batch(migrations.map((sql) => ({ sql, params: [] })));
+export const migrate = (driver: SqlDriver) => driver.batch(Object.values(migrations).flat().map((sql) => ({ sql, params: [] })));

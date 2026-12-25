@@ -1,0 +1,73 @@
+.progress {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  transform-origin: 0 50%;
+  background: repeating-linear-gradient(110deg, rgb(255 255 255 / 0.45) 0 10px, transparent 10px 26px) rgb(var(--marker));
+  animation: progress-ribs 900ms linear infinite;
+}
+
+.progress[data-phase='running'] {
+  transform: scaleX(0.92);
+  transition: transform 9s cubic-bezier(0.05, 0.75, 0.1, 1);
+}
+
+.progress[data-phase='done'] {
+  opacity: 0;
+  transform: scaleX(1);
+  transition:
+    transform 180ms cubic-bezier(0.5, 0, 1, 0.6),
+    opacity 220ms 180ms;
+}
+
+@starting-style {
+  .progress[data-phase='running'] {
+    transform: scaleX(0);
+  }
+}
+
+.network-progress {
+  position: fixed;
+  z-index: 60;
+  top: env(safe-area-inset-top);
+  height: 3px;
+}
+
+.button-progress {
+  bottom: 0;
+  height: 4px;
+}
+
+.marker-stroke {
+  animation: marker-stroke 1.5s cubic-bezier(0.3, 0.7, 0.1, 1) infinite;
+}
+
+.appear-late {
+  animation: appear 300ms 200ms backwards;
+}
+
+@keyframes progress-ribs {
+  to {
+    background-position: -27.7px 0;
+  }
+}
+
+@keyframes marker-stroke {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  50%,
+  65% {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

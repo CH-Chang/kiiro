@@ -1,0 +1,30 @@
+import type { AgentGrant, AgentGrants } from '@kiiro/core';
+import type { SqlDriver, SqlValue } from './driver.js';
+
+const columns = '"id", "userId", "name", "createdAt"';
+
+export function createSqlAgentGrants(driver: SqlDriver): AgentGrants {
+  const all = async (parts: TemplateStringsArray, ...params: SqlValue[]) => {
+    const sql = parts.reduce((text, part, index) => `${text}${driver.dialect.placeholder(index)}${part}`);
+    return (await driver.all({ sql: sql.replace('*', columns), params })) as unknown as AgentGrant[];
+  };
+  return {
+    async approve({ id, userId, name, createdAt }, code) {
+      await all`INSERT INTO "agentGrants" ("id", "userId", "name", "createdAt", "code") VALUES (${id}, ${userId}, ${name}, ${createdAt}, ${code}) ON CONFLICT DO NOTHING RETURNING *`;
+    },
+    async claim(code, approvedAfter) {
+      const [grant] =
+        await all`UPDATE "agentGrants" SET "code" = NULL WHERE "code" = ${code} AND "createdAt" > ${approvedAfter} RETURNING *`;
+      return grant ?? null;
+    },
+    isActive: async (id) => (await all`SELECT * FROM "agentGrants" WHERE "id" = ${id}`).length === 1,
+    list: (userId) =>
+      all`SELECT * FROM "agentGrants" WHERE "userId" = ${userId} AND "code" IS NULL ORDER BY "createdAt" DESC`,
+    async revoke(userId, id) {
+      await all`DELETE FROM "agentGrants" WHERE "userId" = ${userId} AND "id" = ${id} RETURNING *`;
+    },
+    async purge(createdBefore) {
+      await all`DELETE FROM "agentGrants" WHERE "createdAt" < ${createdBefore} RETURNING *`;
+    },
+  };
+}

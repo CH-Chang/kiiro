@@ -1,3 +1,4 @@
+export * from './agent-grants.js';
 export * from './d1-driver.js';
 export * from './driver.js';
 export * from './postgres-driver.js';

@@ -1,0 +1,106 @@
+import type { AgentGrants, Card, Gateway } from '@kiiro/core';
+import { Hono, type Context } from 'hono';
+import { z } from 'zod';
+import { createSessions, sessionLifetime, type Session } from './auth.js';
+
+type Authenticated = { session: Session; input: unknown };
+
+interface AgentOptions {
+  grants: AgentGrants;
+  sessionSecret: string;
+  createCode: () => string;
+  authenticate: (c: Context, sessions?: ReturnType<typeof createSessions>) => Promise<Authenticated | Response>;
+  listCards: (userId: string) => Promise<Card[]>;
+  callProcedure: (c: Context, userId: string, input: unknown, hiddenFields?: Set<string>) => Promise<Response>;
+}
+
+const requestLifetime = 600;
+
+const allowed: { [G in keyof Gateway]?: (keyof Gateway[G])[] } = {
+  ledgers: ['list'],
+  cards: ['list', 'create', 'update'],
+  channels: ['list', 'save', 'listCategories'],
+  paymentTools: ['list'],
+  transactions: ['compareCards', 'save', 'suggest', 'capUsage', 'get', 'listLedger'],
+};
+
+const hiddenFields = new Set(['inviteCode', 'imageUrl']);
+
+const claimSchema = z.object({ deviceCode: z.string().max(2048) });
+const approvalSchema = z.object({ code: z.string().regex(/^[A-Z2-9]{8}$/), name: z.string().trim().min(1).max(50) });
+const revocationSchema = z.object({ id: z.string().max(100) });
+
+const changesSchema = z.tuple([z.string(), z.record(z.string(), z.unknown())]);
+
+const isAllowed = (group: string, method: string) =>
+  Object.hasOwn(allowed, group) && (allowed[group as keyof Gateway] as string[]).includes(method);
+
+export function createAgentRoutes({ grants, sessionSecret, createCode, authenticate, listCards, callProcedure }: AgentOptions) {
+  const requests = createSessions(sessionSecret, 'kiiro-agent-request', requestLifetime);
+  const sessions = createSessions(sessionSecret, 'kiiro-agent');
+  const app = new Hono();
+
+  async function mergeCard(userId: string, input: unknown) {
+    const update = changesSchema.safeParse(input);
+    if (!update.success) return input;
+    const [cardId, changes] = update.data;
+    const card = (await listCards(userId)).find(({ id }) => id === cardId);
+    return [cardId, { ...card, ...changes }];
+  }
+
+  app.post('/agents/request', async (c) => {
+    const userCode = createCode();
+    const { token } = await requests.issue(userCode);
+    return c.json({ deviceCode: token, userCode, expiresIn: requestLifetime });
+  });
+
+  app.post('/agents/token', async (c) => {
+    const body = claimSchema.safeParse(await c.req.json().catch(() => null));
+    const request = body.success ? await requests.read(body.data.deviceCode) : null;
+    if (!request) return c.json({ message: '連線代碼已過期,請重新連線' }, 400);
+    const grant = await grants.claim(request.subject, Date.now() - requestLifetime * 1000);
+    return grant ? c.json(await sessions.issue(grant.userId, grant.id)) : c.json({ pending: true }, 202);
+  });
+
+  app.post('/agents/approve', async (c) => {
+    const request = await authenticate(c);
+    if (request instanceof Response) return request;
+    const approval = approvalSchema.safeParse(request.input);
+    if (!approval.success) return c.json({ message: '連線代碼或名稱不正確' }, 400);
+    const { code, name } = approval.data;
+    const now = Date.now();
+    await grants.purge(now - sessionLifetime * 1000);
+    await grants.approve({ id: crypto.randomUUID(), userId: request.session.subject, name, createdAt: now }, code);
+    return c.json(null);
+  });
+
+  app.post('/agents/list', async (c) => {
+    const request = await authenticate(c);
+    if (request instanceof Response) return request;
+    const active = await grants.list(request.session.subject);
+    return c.json(active.map(({ id, name, createdAt }) => ({ id, name, createdAt })));
+  });
+
+  app.post('/agents/revoke', async (c) => {
+    const request = await authenticate(c);
+    if (request instanceof Response) return request;
+    const target = revocationSchema.safeParse(request.input);
+    if (!target.success) return c.json({ message: '輸入資料格式不正確' }, 400);
+    await grants.revoke(request.session.subject, target.data.id);
+    return c.json(null);
+  });
+
+  app.post('/agent/:group/:method', async (c) => {
+    const request = await authenticate(c, sessions);
+    if (request instanceof Response) return request;
+    if (!(await grants.isActive(request.session.id))) return c.json({ message: '使用者已中斷連線' }, 401);
+    const { group, method } = c.req.param();
+    if (!isAllowed(group, method)) return c.json({ message: 'AI 助理不能使用此功能' }, 403);
+    const { subject } = request.session;
+    const updatesCard = group === 'cards' && method === 'update';
+    const input = updatesCard ? await mergeCard(subject, request.input) : request.input;
+    return callProcedure(c, subject, input, hiddenFields);
+  });
+
+  return app;
+}

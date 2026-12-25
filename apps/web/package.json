@@ -13,9 +13,12 @@
     "test:e2e": "pnpm build:standalone && playwright test"
   },
   "dependencies": {
+    "@aparajita/capacitor-biometric-auth": "9.1.2",
     "@capacitor/android": "^7.6.11",
     "@capacitor/core": "^7.6.11",
     "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/keyboard": "7.0.6",
+    "@capacitor/privacy-screen": "1.1.4",
     "@capacitor/share": "^7.0.4",
     "@kiiro/core": "workspace:*",
     "@kiiro/storage": "workspace:*",

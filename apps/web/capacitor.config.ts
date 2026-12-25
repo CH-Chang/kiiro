@@ -5,6 +5,7 @@ const config: CapacitorConfig = {
   appName: 'KIIRO',
   webDir: 'dist',
   android: { adjustMarginsForEdgeToEdge: 'auto' },
+  plugins: { Keyboard: { resizeOnFullScreen: true } },
 };
 
 export default config;

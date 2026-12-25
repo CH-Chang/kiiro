@@ -5,6 +5,7 @@ export * from './domain/expiry.js';
 export * from './domain/habits.js';
 export * from './domain/presets.js';
 export * from './domain/rewards.js';
+export * from './ports/agent-grants.js';
 export * from './ports/nonce-guard.js';
 export * from './ports/store.js';
 export * from './usecases/index.js';

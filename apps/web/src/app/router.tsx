@@ -70,6 +70,16 @@ const settingsRoute = createRoute({
   component: lazyRouteComponent(() => import('../features/settings/SettingsPage.js'), 'SettingsPage'),
 });
 
+const connectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/connect',
+  validateSearch: (search: Record<string, unknown>): { code?: string; name?: string } => ({
+    code: /^[A-Z2-9]{8}$/.test(String(search.code)) ? String(search.code) : undefined,
+    name: text(search.name)?.slice(0, 50),
+  }),
+  component: lazyRouteComponent(() => import('../features/agents/ConnectAgentPage.js'), 'ConnectAgentPage'),
+});
+
 export const router = createRouter({
   basepath: import.meta.env.BASE_URL,
   routeTree: rootRoute.addChildren([
@@ -80,6 +90,7 @@ export const router = createRouter({
     ledgersRoute,
     channelsRoute,
     settingsRoute,
+    connectRoute,
   ]),
   defaultPreload: 'intent',
   defaultViewTransition: {

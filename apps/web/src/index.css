@@ -1,5 +1,6 @@
 @import './styles/motion.css';
 @import './styles/idle.css';
+@import './styles/progress.css';
 @import './styles/scrollbar.css';
 
 @tailwind base;

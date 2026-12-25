@@ -2,56 +2,67 @@ import { importSigningKey } from '@kiiro/core/signing';
 import { createDatabase, settle } from './indexed-db.js';
 import { isNative, SecureStorage } from './native-plugins.js';
 
-interface IssuedCredentials {
+export interface IssuedCredentials {
   server: string;
   signingKey: string;
   token?: string;
 }
 
-interface SessionCredentials {
+interface Credentials {
   server: string;
   signingKey: CryptoKey;
   token?: string;
+  issuedAt: number;
 }
 
-const name = 'session-credentials';
-const table = createDatabase('kiiro-session', ['keys']);
-let cached: Promise<SessionCredentials | null> | undefined;
+type StoredCredentials = IssuedCredentials & Pick<Credentials, 'issuedAt'>;
 
-const unlock = async ({ server, signingKey, token }: IssuedCredentials): Promise<SessionCredentials> => ({
-  server,
-  signingKey: await importSigningKey(signingKey),
-  token,
+const table = createDatabase('kiiro-session', ['keys']);
+
+const unlock = async (stored: StoredCredentials): Promise<Credentials> => ({
+  ...stored,
+  signingKey: await importSigningKey(stored.signingKey),
 });
 
-async function readNative() {
-  const { value } = await SecureStorage.get({ key: name });
-  return value ? unlock(JSON.parse(value)) : null;
+function createCredentialStore(name: string) {
+  let cached: Promise<Credentials | null> | undefined;
+
+  const readNative = async () => {
+    const { value } = await SecureStorage.get({ key: name });
+    return value ? unlock(JSON.parse(value)) : null;
+  };
+
+  const readWeb = async () => (await settle<Credentials | undefined>((await table('keys')).get(name))) ?? null;
+
+  return {
+    async read(server: string): Promise<Credentials | null> {
+      const credentials = await (isNative ? (cached ??= readNative()) : readWeb());
+      return credentials?.server === server ? credentials : null;
+    },
+
+    async save({ server, signingKey, token }: IssuedCredentials) {
+      const stored = { server, signingKey, token, issuedAt: Date.now() };
+      if (isNative) {
+        await SecureStorage.set({ key: name, value: JSON.stringify(stored) });
+        cached = unlock(stored);
+        return;
+      }
+      const credentials = await unlock(stored);
+      await settle((await table('keys', 'readwrite')).put(credentials, name));
+    },
+
+    async clear() {
+      if (isNative) {
+        await SecureStorage.remove({ key: name });
+        cached = undefined;
+        return;
+      }
+      await settle((await table('keys', 'readwrite')).delete(name));
+    },
+  };
 }
 
-const readWeb = async () =>
-  (await settle<SessionCredentials | undefined>((await table('keys')).get(name))) ?? null;
+export type CredentialStore = ReturnType<typeof createCredentialStore>;
 
-export async function readSessionCredentials(server: string): Promise<SessionCredentials | null> {
-  const credentials = await (isNative ? (cached ??= readNative()) : readWeb());
-  return credentials?.server === server ? credentials : null;
-}
-
-export async function saveSessionCredentials(issued: IssuedCredentials) {
-  if (isNative) {
-    await SecureStorage.set({ key: name, value: JSON.stringify(issued) });
-    cached = unlock(issued);
-    return;
-  }
-  const credentials = await unlock(issued);
-  await settle((await table('keys', 'readwrite')).put(credentials, name));
-}
-
-export async function clearSessionCredentials() {
-  if (isNative) {
-    await SecureStorage.remove({ key: name });
-    cached = undefined;
-    return;
-  }
-  await settle((await table('keys', 'readwrite')).delete(name));
-}
+export const sessionCredentials = createCredentialStore('session-credentials');
+export const driveCredentials = createCredentialStore('drive-credentials');

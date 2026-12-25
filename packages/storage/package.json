@@ -9,6 +9,10 @@
       "types": "./dist/memory/memory-store.d.ts",
       "default": "./dist/memory/memory-store.js"
     },
+    "./memory/agent-grants": {
+      "types": "./dist/memory/agent-grants.d.ts",
+      "default": "./dist/memory/agent-grants.js"
+    },
     "./memory/nonce-guard": {
       "types": "./dist/memory/nonce-guard.d.ts",
       "default": "./dist/memory/nonce-guard.js"

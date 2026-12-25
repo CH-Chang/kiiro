@@ -44,4 +44,8 @@ POST
 <請求內容的 SHA-256>
 ```
 
+登入有效 30 天,使用期間自動延長。Google Drive 的 refresh token 以 `SESSION_SECRET` 加密後交由裝置保存,伺服器不留存。
+
+AI 助理以裝置授權流程連線:AI 取得代碼並打開瀏覽器,使用者在 `/connect` 核對後同意,AI 輪詢取得自己的憑證。AI 只能呼叫 `apps/api/src/agents.ts` 列出的功能,使用者可隨時在設定中斷。使用方式見 `apps/web/public/ai/guide.md`。
+
 每次登入都有獨立的簽章金鑰。瀏覽器以不可匯出的 `CryptoKey` 保存,Android 以 Keystore 加密保存。網站必須使用 HTTPS;`localhost` 除外。

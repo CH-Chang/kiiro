@@ -1,5 +1,5 @@
 import { GoogleAuth, isNative } from '../platform/native-plugins.js';
-import { clearSessionCredentials } from '../platform/session-credentials.js';
+import { driveCredentials, sessionCredentials } from '../platform/session-credentials.js';
 import { useConnection } from '../stores/connection.js';
 import { clearReconnect } from '../stores/drive-access.js';
 import { usePreferences } from '../stores/preferences.js';
@@ -12,6 +12,8 @@ export async function signOut() {
   if (session.status === 'signed-in' && session.source === 'server') await endServerSession();
   if (isNative) await GoogleAuth.signOut();
   else window.google?.accounts.id.disableAutoSelect();
+  await driveCredentials.clear();
+  useConnection.getState().setDriveOpened(false);
   usePreferences.getState().reset();
   clearReconnect();
   close();
@@ -20,6 +22,8 @@ export async function signOut() {
 
 export async function changeConnection() {
   if (useSession.getState().session.status === 'signed-in') await signOut();
-  await clearSessionCredentials();
+  await Promise.all([sessionCredentials.clear(), driveCredentials.clear()]);
+  useConnection.getState().setDriveOpened(false);
   useConnection.getState().disconnect();
+  useSession.getState().close();
 }

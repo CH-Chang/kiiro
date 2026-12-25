@@ -3,11 +3,20 @@ import { dirname } from 'node:path';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { createGoogleRequest, createSheetsStore, prepareSpreadsheet } from '@kiiro/storage/google-sheets';
+import { createMemoryAgentGrants } from '@kiiro/storage/memory/agent-grants';
 import { createMemoryNonceGuard } from '@kiiro/storage/memory/nonce-guard';
-import { createPostgresDriver, createSqliteDriver, createSqlNonceGuard, createSqlStore, migrate } from '@kiiro/storage/sql';
+import {
+  createPostgresDriver,
+  createSqlAgentGrants,
+  createSqliteDriver,
+  createSqlNonceGuard,
+  createSqlStore,
+  migrate,
+} from '@kiiro/storage/sql';
 import { Hono } from 'hono';
 import { createApp, parseOrigins } from './app.js';
 import { createGoogleVerifier } from './auth.js';
+import { createDriveAuthorizer } from './drive-tokens.js';
 import { createPlacesFinder } from './nearby-places.js';
 import { createServiceAccountToken } from './service-account.js';
 
@@ -15,6 +24,7 @@ const {
   DATABASE_URL,
   SQLITE_PATH = 'data/kiiro.db',
   GOOGLE_CLIENT_ID,
+  GOOGLE_CLIENT_SECRET,
   WEB_ORIGINS,
   SESSION_SECRET,
   GOOGLE_SERVICE_ACCOUNT,
@@ -45,11 +55,19 @@ async function createPersistence() {
   if (GOOGLE_SERVICE_ACCOUNT && SPREADSHEET_ID) {
     const request = createGoogleRequest(createServiceAccountToken(GOOGLE_SERVICE_ACCOUNT));
     await prepareSpreadsheet(request, SPREADSHEET_ID);
-    return { store: createSheetsStore(request, SPREADSHEET_ID), claimNonce: createMemoryNonceGuard() };
+    return {
+      store: createSheetsStore(request, SPREADSHEET_ID),
+      claimNonce: createMemoryNonceGuard(),
+      agentGrants: createMemoryAgentGrants(),
+    };
   }
   const driver = await createDriver();
   await migrate(driver);
-  return { store: createSqlStore(driver), claimNonce: createSqlNonceGuard(driver) };
+  return {
+    store: createSqlStore(driver),
+    claimNonce: createSqlNonceGuard(driver),
+    agentGrants: createSqlAgentGrants(driver),
+  };
 }
 
 const server = new Hono();
@@ -62,6 +80,9 @@ server.route(
     googleClientId: GOOGLE_CLIENT_ID,
     secureCookies: NODE_ENV === 'production',
     webOrigins: parseOrigins(WEB_ORIGINS),
+    driveAuthorizer: GOOGLE_CLIENT_SECRET
+      ? createDriveAuthorizer(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_SECRET)
+      : undefined,
     findNearbyPlaces: GOOGLE_PLACES_KEY ? createPlacesFinder(GOOGLE_PLACES_KEY) : undefined,
   }),
 );

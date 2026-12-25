@@ -9,7 +9,7 @@ interface SecureStoragePlugin {
 
 interface GoogleAuthPlugin {
   signIn(options: { clientId: string }): Promise<{ credential: string }>;
-  authorizeDrive(options: { rejectedToken?: string }): Promise<{ accessToken: string }>;
+  authorizeDrive(options: { interactive: boolean; rejectedToken?: string }): Promise<{ accessToken: string }>;
   signOut(): Promise<void>;
 }
 

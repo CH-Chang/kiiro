@@ -12,6 +12,8 @@ import { CheckField, TextField } from '../../shared/ui/Field.js';
 import { Page, Panel } from '../../shared/ui/Page.js';
 import { useSession, useSignedIn } from '../../stores/session.js';
 import { useTheme, type ThemeChoice } from '../../stores/theme.js';
+import { AgentsPanel } from '../agents/AgentsPanel.js';
+import { AppLockPanel } from '../app-lock/AppLockPanel.js';
 import { secretStore } from '../cards/use-card-secrets.js';
 import { ConnectionPanel } from '../connection/ConnectionPanel.js';
 import { NearbyPanel } from '../nearby/NearbyPanel.js';
@@ -76,6 +78,8 @@ export function SettingsPage() {
         <Suspense>
           <PaymentNotificationsPanel />
         </Suspense>
+        <AgentsPanel />
+        <AppLockPanel />
         <ConnectionPanel />
         <Panel title="資料與安全">
           <div className="space-y-4 text-sm">

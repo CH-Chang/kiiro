@@ -4,13 +4,14 @@ import { createRemoteJWKSet, jwtVerify, SignJWT } from 'jose';
 
 export interface Session {
   id: string;
-  userId: string;
+  subject: string;
   signingKey: CryptoKey;
 }
 
 export type VerifyIdentity = (credential: string) => Promise<GoogleIdentity>;
 
-export const sessionLifetime = 60 * 60 * 24 * 7;
+export const sessionLifetime = 60 * 60 * 24 * 30;
+export const driveSessionLifetime = 60 * 60 * 24 * 180;
 
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
 
@@ -30,25 +31,24 @@ export const createGoogleVerifier =
     };
   };
 
-export function createSessions(secret: string) {
+export function createSessions(secret: string, audience = 'kiiro', lifetime = sessionLifetime) {
   if (secret.length < 32) throw new Error('SESSION_SECRET must be at least 32 characters');
   const key = new TextEncoder().encode(secret);
-  const claims = { issuer: 'kiiro', audience: 'kiiro' };
+  const claims = { issuer: 'kiiro', audience };
 
   const root = importSigningKey(secret);
   const deriveSigningKey = async (sessionId: string) => signText(await root, `signing:${sessionId}`);
 
   return {
-    async issue(userId: string) {
-      const id = crypto.randomUUID();
+    async issue(subject: string, id: string = crypto.randomUUID()) {
       const token = await new SignJWT()
         .setProtectedHeader({ alg: 'HS256' })
         .setJti(id)
-        .setSubject(userId)
+        .setSubject(subject)
         .setIssuer(claims.issuer)
         .setAudience(claims.audience)
         .setIssuedAt()
-        .setExpirationTime(`${sessionLifetime}s`)
+        .setExpirationTime(`${lifetime}s`)
         .sign(key);
       return { token, signingKey: await deriveSigningKey(id) };
     },
@@ -57,9 +57,9 @@ export function createSessions(secret: string) {
       if (!token) return null;
       try {
         const { payload } = await jwtVerify(token, key, { ...claims, algorithms: ['HS256'] });
-        const { jti: id, sub: userId } = payload;
-        if (!id || !userId) return null;
-        return { id, userId, signingKey: await importSigningKey(await deriveSigningKey(id)) };
+        const { jti: id, sub: subject } = payload;
+        if (!id || !subject) return null;
+        return { id, subject, signingKey: await importSigningKey(await deriveSigningKey(id)) };
       } catch {
         return null;
       }

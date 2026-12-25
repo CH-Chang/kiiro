@@ -6,7 +6,7 @@ interface TokenResponse {
   expires_in?: number;
 }
 
-interface GoogleAccounts {
+export interface GoogleAccounts {
   id: {
     initialize(options: { client_id: string; callback: (response: { credential: string }) => void }): void;
     renderButton(element: HTMLElement, options: Record<string, unknown>): void;
@@ -20,6 +20,13 @@ interface GoogleAccounts {
       callback: (response: TokenResponse) => void;
       error_callback: (error: { type: string }) => void;
     }): { requestAccessToken(options?: { prompt?: string }): void };
+    initCodeClient(options: {
+      client_id: string;
+      scope: string;
+      login_hint?: string;
+      callback: (response: { code?: string }) => void;
+      error_callback: (error: { type: string }) => void;
+    }): { requestCode(): void };
     hasGrantedAllScopes(response: TokenResponse, scope: string): boolean;
   };
 }
@@ -52,6 +59,22 @@ export interface DriveAccess {
   getToken: GetAccessToken;
 }
 
+const explainFailure = ({ type }: { type: string }) =>
+  new Error(type === 'popup_failed_to_open' ? '瀏覽器擋住了授權視窗,請允許彈出視窗' : '尚未完成 Google Drive 授權');
+
+export const requestCode = (google: GoogleAccounts, clientId: string, email?: string) =>
+  new Promise<string>((resolve, reject) => {
+    google.oauth2
+      .initCodeClient({
+        client_id: clientId,
+        scope: driveScope,
+        login_hint: email,
+        callback: ({ code }) => (code ? resolve(code) : reject(new Error('需要授權 Google Drive 才能繼續'))),
+        error_callback: (error) => reject(explainFailure(error)),
+      })
+      .requestCode();
+  });
+
 export function createWebDriveAccess(google: GoogleAccounts, clientId: string): DriveAccess {
   let token = '';
   let expiresAt = 0;
@@ -71,10 +94,7 @@ export function createWebDriveAccess(google: GoogleAccounts, clientId: string): 
             expiresAt = Date.now() + (Number(response.expires_in) - 60) * 1000;
             resolve();
           },
-          error_callback: ({ type }) =>
-            reject(
-              new Error(type === 'popup_failed_to_open' ? '瀏覽器擋住了授權視窗,請允許彈出視窗' : '尚未完成 Google Drive 授權'),
-            ),
+          error_callback: (error) => reject(explainFailure(error)),
         })
         .requestAccessToken({ prompt: '' });
     });

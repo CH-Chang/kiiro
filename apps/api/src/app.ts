@@ -1,4 +1,13 @@
-import { createLocalGateway, createUsecases, DomainError, type DomainErrorCode, type Gateway, type NonceGuard, type Store } from '@kiiro/core';
+import {
+  createLocalGateway,
+  createUsecases,
+  DomainError,
+  type AgentGrants,
+  type DomainErrorCode,
+  type Gateway,
+  type NonceGuard,
+  type Store,
+} from '@kiiro/core';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -7,7 +16,9 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { secureHeaders } from 'hono/secure-headers';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
-import { createSessions, sessionLifetime, type VerifyIdentity } from './auth.js';
+import { createAgentRoutes } from './agents.js';
+import { createSessions, driveSessionLifetime, sessionLifetime, type Session, type VerifyIdentity } from './auth.js';
+import type { DriveAuthorizer } from './drive-tokens.js';
 import { coordinatesSchema, type FindNearbyPlaces } from './nearby-places.js';
 import { findProcedure } from './procedures.js';
 import { checkSignature, type SignatureResult } from './request-signature.js';
@@ -15,12 +26,14 @@ import { checkSignature, type SignatureResult } from './request-signature.js';
 export interface AppOptions {
   store: Store;
   claimNonce: NonceGuard;
+  agentGrants: AgentGrants;
   verifyIdentity: VerifyIdentity;
   sessionSecret: string;
   googleClientId: string;
   secureCookies: boolean;
   webOrigins?: string[];
   findNearbyPlaces?: FindNearbyPlaces;
+  driveAuthorizer?: DriveAuthorizer;
 }
 
 const statuses: Record<DomainErrorCode, ContentfulStatusCode> = {
@@ -37,6 +50,7 @@ const rejections: Record<Exclude<SignatureResult, 'valid'>, { status: 401 | 403 
 };
 
 const credentialSchema = z.object({ credential: z.string().max(8192), bearer: z.boolean().optional() });
+const codeSchema = z.object({ code: z.string().max(2048) });
 const nativeOrigin = 'https://localhost';
 
 const bearerToken = (header: string | undefined) => (header?.startsWith('Bearer ') ? header.slice(7) : undefined);
@@ -53,38 +67,69 @@ const parseJson = (body: Uint8Array): unknown => {
 
 const inviteAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-const createInviteCode = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => inviteAlphabet[byte % 32]).join('');
+const createCode = (length: number) =>
+  Array.from(crypto.getRandomValues(new Uint8Array(length)), (byte) => inviteAlphabet[byte % 32]).join('');
 
 export function createApp({
   store,
   claimNonce,
+  agentGrants,
   verifyIdentity,
   sessionSecret,
   googleClientId,
   secureCookies,
   findNearbyPlaces,
+  driveAuthorizer,
   webOrigins = [],
 }: AppOptions) {
   const usecases = createUsecases({
     store,
     createId: () => crypto.randomUUID(),
-    createInviteCode,
+    createInviteCode: () => createCode(12),
     now: () => new Date(),
   });
   const sessions = createSessions(sessionSecret);
+  const driveSessions = createSessions(sessionSecret, 'kiiro-drive', driveSessionLifetime);
   const cookieName = secureCookies ? '__Host-session' : 'session';
   const cookie = { path: '/', httpOnly: true, sameSite: 'Lax', secure: secureCookies } as const;
 
-  async function authenticate(c: Context): Promise<{ userId: string; input: unknown } | Response> {
-    const session = await sessions.read(bearerToken(c.req.header('Authorization')) ?? getCookie(c, cookieName));
+  async function authenticate(
+    c: Context,
+    issuer = sessions,
+  ): Promise<{ session: Session; input: unknown } | Response> {
+    const token = bearerToken(c.req.header('Authorization')) ?? (issuer === sessions ? getCookie(c, cookieName) : undefined);
+    const session = await issuer.read(token);
     if (!session) return c.json({ message: '請先登入' }, 401);
 
     const body = new Uint8Array(await c.req.arrayBuffer());
     const signature = await checkSignature(c.req.raw, body, session, claimNonce);
-    if (signature === 'valid') return { userId: session.userId, input: parseJson(body) };
+    if (signature === 'valid') return { session, input: parseJson(body) };
     const { status, message } = rejections[signature];
     return c.json({ message, ...(signature === 'stale' && { serverTime: Date.now() }) }, status);
+  }
+
+  async function callProcedure(c: Context, userId: string, input: unknown, hiddenFields?: Set<string>) {
+    const { group, method } = c.req.param() as { group: string; method: string };
+    const schema = findProcedure(group, method);
+    if (!schema) return c.json({ message: '找不到此功能' }, 404);
+    const args = schema.safeParse(input);
+    if (!args.success) return c.json({ message: '輸入資料格式不正確' }, 400);
+
+    const methods = createLocalGateway(usecases, userId)[group as keyof Gateway] as unknown as Record<
+      string,
+      (...values: unknown[]) => Promise<unknown>
+    >;
+    const result = (await methods[method](...args.data)) ?? null;
+    if (!hiddenFields) return c.json(result);
+    const visible = JSON.stringify(result, (key, value) => (hiddenFields.has(key) ? undefined : value));
+    return c.body(visible, 200, { 'Content-Type': 'application/json' });
+  }
+
+  async function startSession(c: Context, userId: string, bearer = false, sessionId?: string) {
+    const { token, signingKey } = await sessions.issue(userId, sessionId);
+    if (bearer) return { signingKey, token };
+    setCookie(c, cookieName, token, { ...cookie, maxAge: sessionLifetime });
+    return { signingKey };
   }
 
   const app = new Hono().basePath('/api');
@@ -114,7 +159,7 @@ export function createApp({
   });
 
   app.get('/health', (c) => c.json({ ok: true }));
-  app.get('/config', (c) => c.json({ googleClientId, nearbyPlaces: Boolean(findNearbyPlaces) }));
+  app.get('/config', (c) => c.json({ googleClientId, nearbyPlaces: Boolean(findNearbyPlaces), driveSessions: Boolean(driveAuthorizer) }));
 
   app.post('/session', async (c) => {
     const body = credentialSchema.safeParse(await c.req.json().catch(() => null));
@@ -122,15 +167,37 @@ export function createApp({
     const identity = await verifyIdentity(body.data.credential).catch(() => null);
     if (!identity) return c.json({ message: 'Google 登入驗證失敗' }, 401);
     const user = await usecases.users.signIn(identity);
-    const { token, signingKey } = await sessions.issue(user.id);
-    if (body.data.bearer) return c.json({ user, signingKey, token });
-    setCookie(c, cookieName, token, { ...cookie, maxAge: sessionLifetime });
-    return c.json({ user, signingKey });
+    return c.json({ user, ...(await startSession(c, user.id, body.data.bearer)) });
+  });
+
+  app.post('/session/renew', async (c) => {
+    const bearer = bearerToken(c.req.header('Authorization'));
+    const request = await authenticate(c);
+    if (request instanceof Response) return request;
+    return c.json(await startSession(c, request.session.subject, Boolean(bearer), request.session.id));
   });
 
   app.delete('/session', (c) => {
     deleteCookie(c, cookieName, cookie);
     return c.body(null, 204);
+  });
+
+  app.post('/drive/connect', async (c) => {
+    if (!driveAuthorizer) return c.json({ message: '找不到此功能' }, 404);
+    const body = codeSchema.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ message: '缺少授權碼' }, 400);
+    const tokens = await driveAuthorizer.connect(body.data.code, c.req.header('Origin') ?? new URL(c.req.url).origin);
+    if (!tokens) return c.json({ message: 'Google Drive 授權失敗,請重試' }, 401);
+    const { sealedRefreshToken, ...access } = tokens;
+    return c.json({ ...access, session: sealedRefreshToken ? await driveSessions.issue(sealedRefreshToken) : null });
+  });
+
+  app.post('/drive/token', async (c) => {
+    if (!driveAuthorizer) return c.json({ message: '找不到此功能' }, 404);
+    const request = await authenticate(c, driveSessions);
+    if (request instanceof Response) return request;
+    const tokens = await driveAuthorizer.refresh(request.session.subject);
+    return tokens ? c.json(tokens) : c.json({ message: '需要重新連接 Google Drive' }, 401);
   });
 
   app.post('/places/nearby', async (c) => {
@@ -143,21 +210,14 @@ export function createApp({
     return names ? c.json({ names }) : c.json({ message: '目前無法查詢附近商店' }, 502);
   });
 
+  app.route(
+    '/',
+    createAgentRoutes({ grants: agentGrants, sessionSecret, createCode: () => createCode(8), authenticate, callProcedure, listCards: usecases.cards.list }),
+  );
+
   app.post('/:group/:method', async (c) => {
     const request = await authenticate(c);
-    if (request instanceof Response) return request;
-
-    const { group, method } = c.req.param();
-    const schema = findProcedure(group, method);
-    if (!schema) return c.json({ message: '找不到此功能' }, 404);
-    const args = schema.safeParse(request.input);
-    if (!args.success) return c.json({ message: '輸入資料格式不正確' }, 400);
-
-    const methods = createLocalGateway(usecases, request.userId)[group as keyof Gateway] as unknown as Record<
-      string,
-      (...values: unknown[]) => Promise<unknown>
-    >;
-    return c.json((await methods[method](...args.data)) ?? null);
+    return request instanceof Response ? request : callProcedure(c, request.session.subject, request.input);
   });
 
   return app;

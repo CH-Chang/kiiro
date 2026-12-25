@@ -7,7 +7,7 @@
 3. 建立網頁應用程式用戶端,「已授權的 JavaScript 來源」填入每個網站的網址,不含路徑。本機開發需同時加入 `http://localhost` 與 `http://localhost:5173`。
 4. 要發佈 Android App 時,依 [Android](android.md) 建立另一個用戶端。
 
-只需要用戶端 ID,不需要 Client Secret。
+網頁類型的 Client Secret 為選用。設定後,Google Drive 模式會換取 refresh token,不必每小時重新授權。
 
 ## Cloudflare Worker + D1
 
@@ -16,6 +16,7 @@ cd apps/api
 npx wrangler d1 create kiiro
 npx wrangler d1 migrations apply kiiro --remote
 npx wrangler secret put SESSION_SECRET
+npx wrangler secret put GOOGLE_CLIENT_SECRET
 pnpm deploy:worker
 ```
 

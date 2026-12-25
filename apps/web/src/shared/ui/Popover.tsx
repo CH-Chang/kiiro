@@ -38,11 +38,14 @@ export function Popover({ panelRef, triggerRef, open, onOpenChange, height, clas
     const closeWithTrigger = (event: Event) => {
       if ((event.target as Node).contains(triggerRef.current)) close();
     };
+    const { innerWidth: openedWidth } = window;
+    const reposition = () =>
+      innerWidth === openedWidth ? place(panelRef.current!, triggerRef.current!, height) : close();
     const listeners = new AbortController();
     addEventListener('scroll', closeWithTrigger, { capture: true, passive: true, signal: listeners.signal });
-    addEventListener('resize', close, { signal: listeners.signal });
+    addEventListener('resize', reposition, { signal: listeners.signal });
     return () => listeners.abort();
-  }, [open, panelRef, triggerRef]);
+  }, [open, panelRef, triggerRef, height]);
 
   return (
     <div

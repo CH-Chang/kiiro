@@ -25,7 +25,7 @@ const indexes: { table: EntityName; fields: string[]; unique?: boolean }[] = [
   { table: 'postings', fields: ['transactionId'] },
 ];
 
-export const migrations: readonly string[] = [
+const initial = [
   ...Object.entries(schema).map(([table, columns]) => {
     const definitions = Object.entries(columns).map(
       ([name, type]) => `"${name}" ${sqlTypes[type]}${name === 'id' ? ' PRIMARY KEY NOT NULL' : ''}`,
@@ -38,3 +38,11 @@ export const migrations: readonly string[] = [
     return `CREATE ${unique ? 'UNIQUE ' : ''}INDEX IF NOT EXISTS "${table}_${fields.join('_')}" ON "${table}" (${columns})`;
   }),
 ];
+
+export const migrations: Record<string, readonly string[]> = {
+  '0001_init': initial,
+  '0002_agents': [
+    'CREATE TABLE IF NOT EXISTS "agentGrants" ("id" TEXT PRIMARY KEY NOT NULL, "userId" TEXT NOT NULL, "name" TEXT NOT NULL, "createdAt" DOUBLE PRECISION NOT NULL, "code" TEXT UNIQUE)',
+    'CREATE INDEX IF NOT EXISTS "agentGrants_userId" ON "agentGrants" ("userId")',
+  ],
+};

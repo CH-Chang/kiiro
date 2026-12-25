@@ -45,11 +45,12 @@ describe('server address', () => {
 it('returns session credentials only to the server that issued them', async () => {
   const issued = { server: 'https://a.example', signingKey: 'key', token: 'token' };
   const first = await import('../src/platform/session-credentials.js');
-  await first.saveSessionCredentials(issued);
+  await first.sessionCredentials.save(issued);
   vi.resetModules();
-  const { clearSessionCredentials, readSessionCredentials } = await import('../src/platform/session-credentials.js');
-  expect(await readSessionCredentials('https://b.example')).toBeNull();
-  expect(await readSessionCredentials('https://a.example')).toMatchObject({ token: 'token' });
-  await clearSessionCredentials();
-  expect(await readSessionCredentials('https://a.example')).toBeNull();
+  const { driveCredentials, sessionCredentials } = await import('../src/platform/session-credentials.js');
+  expect(await sessionCredentials.read('https://b.example')).toBeNull();
+  expect(await driveCredentials.read('https://a.example')).toBeNull();
+  expect(await sessionCredentials.read('https://a.example')).toMatchObject({ token: 'token' });
+  await sessionCredentials.clear();
+  expect(await sessionCredentials.read('https://a.example')).toBeNull();
 });

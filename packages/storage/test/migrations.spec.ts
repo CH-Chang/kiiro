@@ -10,5 +10,5 @@ it('treats every card of an older database as owned', async () => {
   await driver.batch([{ sql: `INSERT INTO "cards" ("id", "userId", "archived") VALUES ('old', 'alice', 0)`, params: [] }]);
   await migrate(driver);
   await migrate(driver);
-  expect(await createSqlStore(driver).cards.get('old')).toMatchObject({ owned: true });
+  expect(await createSqlStore(driver).cards.get('old')).toMatchObject({ owned: true, postingDays: 0 });
 });

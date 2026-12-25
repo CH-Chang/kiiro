@@ -31,3 +31,12 @@ html {
     scrollbar-color: rgb(var(--ink) / 0.3) transparent;
   }
 }
+
+.wheel {
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 34% 66%, transparent);
+}
+
+.wheel::-webkit-scrollbar {
+  display: none;
+}

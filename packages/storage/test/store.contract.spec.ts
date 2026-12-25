@@ -13,6 +13,7 @@ const card: Card = {
   note: '',
   archived: false,
   owned: true,
+  postingDays: 2,
   overseasFeeRate: 1.5,
   statementDay: 10,
   rounding: 'floor',
@@ -38,6 +39,7 @@ const transaction = (id: string, date: string, cardId: string | null = 'card'): 
   fee: 0,
   rewards: [],
   createdAt: `${date}T00:00:00Z`,
+  postedOn: null,
 });
 
 describe.each(storeFactories)('%s store', (_, create) => {

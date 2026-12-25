@@ -1,5 +1,5 @@
 import type { Card } from '../domain/entities.js';
-import { optionalImage, optionalText, requireFeeRate, requireStatementDay, requireText, validateRewards } from '../domain/validation.js';
+import { optionalImage, optionalText, requireFeeRate, requirePostingDays, requireStatementDay, requireText, validateRewards } from '../domain/validation.js';
 import { remove, save } from '../ports/store.js';
 import { requireOwned, type Dependencies } from './context.js';
 
@@ -22,6 +22,7 @@ const validate = (input: CardInput): CardInput => {
     rules: input.rules,
     caps: input.caps,
     owned: input.owned,
+    postingDays: requirePostingDays(input.postingDays),
   };
 };
 

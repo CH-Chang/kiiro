@@ -41,7 +41,7 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 [{ "id": "新的 UUID", "paymentToolId": "付款方式 id", "channelId": "通路 id 或 null", "amount": 1280, "overseas": false, "date": "2026-01-31" }]
 ```
 
-「帳目」再加上 `"cardId"`(不使用信用卡時為 `null`)、`"note"`(沒有備註時為空字串)與 `"ledgerIds"`(至少一個帳本 id)。金額為新台幣,日期以台北時間為準。
+「帳目」再加上 `"cardId"`(不使用信用卡時為 `null`)、`"note"`(沒有備註時為空字串)與 `"ledgerIds"`(至少一個帳本 id)。使用者知道實際入帳日時可加上 `"postedOn"`,不可早於 `date`;每期帳單的上限與門檻依入帳日計算。金額為新台幣,日期以台北時間為準。
 
 ## 設定卡片回饋
 
@@ -122,7 +122,7 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 
 使用者把「我有的卡」和「回饋規則」分開管理:`owned` 為 `true` 是手上有的卡,為 `false` 則不能拿來記帳。`compareCards` 只計算手上有的卡;要評估其他卡,請依 `cards list` 的規則自行計算。新卡先填 `false` 並設定規則;使用者說手上有那張卡時,設好規則後再改成 `true`。
 
-新增卡片時,還要提供 `owned`、`catalogId`、`bankCode`、`bankName`、`name`、`imageUrl`(填 `null`)、`note`、`overseasFeeRate`(百分比)、`statementDay`(結帳日)、`rounding`(`floor` 或 `round`)、`planPolicy`(`daily` 或 `month-end`)與 `planSwitches`(`[]`)。銀行代碼與 `catalogId` 可從 `<網址>/catalog/catalog.json` 查到,查不到時 `catalogId` 填 `null`。結帳日要問使用者。
+新增卡片時,還要提供 `owned`、`catalogId`、`bankCode`、`bankName`、`name`、`imageUrl`(填 `null`)、`note`、`overseasFeeRate`(百分比)、`statementDay`(結帳日)、`postingDays`(刷卡後通常幾天入帳,不確定填 `0`)、`rounding`(`floor` 或 `round`)、`planPolicy`(`daily` 或 `month-end`)與 `planSwitches`(`[]`)。銀行代碼與 `catalogId` 可從 `<網址>/catalog/catalog.json` 查到,查不到時 `catalogId` 填 `null`。結帳日要問使用者。
 
 修改規則不會立即改變已記錄的回饋,但有上限或累積門檻的卡片在下次記帳時會重算受影響的消費;使用者可在「卡片 → 回饋規則」執行「重新計算」。
 

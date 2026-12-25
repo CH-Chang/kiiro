@@ -21,6 +21,7 @@ const blankCard: CardInput = {
   imageUrl: null,
   note: '',
   statementDay: 10,
+  postingDays: 0,
   rounding: 'round',
   planPolicy: 'daily',
   planSwitches: [],

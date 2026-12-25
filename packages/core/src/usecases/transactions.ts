@@ -5,6 +5,7 @@ import { habitWindow, suggestPurchases, type PurchaseSuggestion } from '../domai
 import { paymentTools } from '../domain/presets.js';
 import {
   calculateRewards,
+  postingDate,
   capUsageOn,
   targetProgressOn,
   trackCaps,
@@ -25,6 +26,7 @@ export interface TransactionInput {
   amount: number;
   overseas: boolean;
   date: IsoDate;
+  postedOn?: IsoDate | null;
   note: string;
   ledgerIds: string[];
 }
@@ -84,6 +86,7 @@ const overseasFee = (card: Card, amount: number) => Math.round((amount * card.ov
 const toPurchase = (transaction: Transaction): Purchase => ({
   amount: transaction.amount,
   date: transaction.date,
+  postedOn: transaction.postedOn,
   overseas: transaction.overseas,
   paymentToolId: transaction.paymentToolId,
   channelId: transaction.channelId ?? undefined,
@@ -110,11 +113,21 @@ const usageOf = (card: Card, transactions: Transaction[], before: (item: Transac
   return usage;
 };
 
-function replay(card: Card, transactions: Transaction[], changedOn: IsoDate) {
+const affectedBy = (card: Card, changedOn: IsoDate) => {
   const from = replayStart(card, changedOn);
-  const usage = usageOf(card, transactions, (item) => item.date < from);
+  const followsStatement =
+    card.caps.some((cap) => cap.period === 'statement') ||
+    card.rules.some(({ spendTarget, requirement }) => [spendTarget?.period, requirement?.period].includes('statement'));
+  if (!followsStatement) return (item: Transaction) => item.date >= from;
+  const statementStart = periodRange(periodKey(changedOn, card.statementDay), card.statementDay).from;
+  return (item: Transaction) => item.date >= from || postingDate(card, item) >= statementStart;
+};
+
+function replay(card: Card, transactions: Transaction[], changedOn: IsoDate) {
+  const isAffected = affectedBy(card, changedOn);
+  const usage = usageOf(card, transactions, (item) => !isAffected(item));
   return transactions
-    .filter((item) => item.date >= from)
+    .filter(isAffected)
     .sort(chronological)
     .map((transaction) => {
       const purchase = toPurchase(transaction);
@@ -163,6 +176,11 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
 
     const amount = requireAmount(input.amount);
     const overseas = Boolean(card && input.overseas);
+    const date = requireDate(input.date);
+    const kept = current?.postedOn && current.postedOn >= date ? current.postedOn : null;
+    const posted = input.postedOn === undefined ? kept : input.postedOn;
+    const postedOn = card && posted ? requireDate(posted, '入帳日') : null;
+    if (postedOn && postedOn < date) throw new DomainError('invalid', '入帳日不可早於消費日');
     return {
       card,
       transaction: {
@@ -175,7 +193,8 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
         amount,
         overseas,
         fee: overseas ? overseasFee(card!, amount) : 0,
-        date: requireDate(input.date),
+        date,
+        postedOn,
         note: optionalText(input.note, '備註', 200),
         rewards: [],
         createdAt: current?.createdAt ?? now().toISOString(),
@@ -346,9 +365,9 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     async get(userId: string, transactionId: string): Promise<TransactionInput> {
       const transaction = requireOwned(await store.transactions.get(transactionId), userId, '交易');
       const postings = await store.postings.find({ where: { transactionId } });
-      const { id, cardId, paymentToolId, channelId, amount, overseas, date, note } = transaction;
+      const { id, cardId, paymentToolId, channelId, amount, overseas, date, postedOn, note } = transaction;
       const ledgerIds = postings.map((posting) => posting.ledgerId);
-      return { id, cardId, paymentToolId, channelId, amount, overseas, date, note, ledgerIds };
+      return { id, cardId, paymentToolId, channelId, amount, overseas, date, postedOn, note, ledgerIds };
     },
 
     async listLedger(

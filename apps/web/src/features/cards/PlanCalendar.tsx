@@ -1,5 +1,5 @@
 import { addDays, weekdayOf, type IsoDate, type PlanSwitch } from '@kiiro/core';
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { formatDay } from '../../shared/format.js';
 import { monthRange, weekdays } from '../../shared/months.js';
 import { paintPlan, planOn, startPlan } from './plan-switches.js';
@@ -40,6 +40,7 @@ export function PlanCalendar({ plans, switches, month, today, onChange }: PlanCa
     setRange({ start: day, end: day });
   };
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
+    if (!event.buttons) return setRange(null);
     const day = range && dayAt(event);
     if (!day || day === range.end) return;
     dragged.current = true;
@@ -50,9 +51,8 @@ export function PlanCalendar({ plans, switches, month, today, onChange }: PlanCa
     if (from && to && from !== to) onChange(paintPlan(switches, brush, from, to), from);
     setRange(null);
   };
-  const onDayClick = (day: IsoDate) => {
-    if (dragged.current) dragged.current = false;
-    else onChange(startPlan(switches, brush, day), day);
+  const onDayClick = (event: MouseEvent, day: IsoDate) => {
+    if (!event.detail || !dragged.current) onChange(startPlan(switches, brush, day), day);
   };
 
   return (
@@ -95,7 +95,7 @@ export function PlanCalendar({ plans, switches, month, today, onChange }: PlanCa
                 data-day={day}
                 aria-label={`${formatDay(day)} ${plan ?? '還沒選方案'}`}
                 aria-current={day === today ? 'date' : undefined}
-                onClick={() => onDayClick(day)}
+                onClick={(event) => onDayClick(event, day)}
                 style={index ? undefined : { gridColumnStart: weekdayOf(day) + 1 }}
                 className={`h-11 font-figure text-base transition-colors aria-[current]:font-bold aria-[current]:underline aria-[current]:underline-offset-4 ${plan ? fills[plans.indexOf(plan) % fills.length] : 'text-muted'} ${starts ? 'rounded-l-lg' : ''} ${ends ? 'rounded-r-lg' : ''}`}
               >

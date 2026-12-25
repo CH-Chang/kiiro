@@ -1,9 +1,9 @@
-import { todayInTaipei, type Card, type Channel, type LedgerView, type PaymentTool, type TransactionInput } from '@kiiro/core';
+import { postingDate, statementKey, todayInTaipei, type Card, type Channel, type LedgerView, type PaymentTool, type TransactionInput } from '@kiiro/core';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { Trash2 } from '../../shared/ui/icons.js';
 import { useDeferredValue, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { formatAmount } from '../../shared/format.js';
+import { formatAmount, formatDay } from '../../shared/format.js';
 import { useAction, useCards, useChannels, useCurrentLedger, useLedgers, usePaymentTools } from '../../shared/queries.js';
 import { Button } from '../../shared/ui/Button.js';
 import { celebrate } from '../../shared/ui/celebrate.js';
@@ -17,6 +17,7 @@ import { Page, Panel } from '../../shared/ui/Page.js';
 import { usePreferences } from '../../stores/preferences.js';
 import { useSignedIn } from '../../stores/session.js';
 import { rememberVisit } from '../nearby/remember-visit.js';
+import { AmountWheel } from './AmountWheel.js';
 import { CardRanking } from './CardRanking.js';
 
 const route = getRouteApi('/record');
@@ -133,11 +134,13 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
   const [search, setSearch] = useState('');
   const [deleting, setDeleting] = useState(false);
   const amountId = useId();
+  const postedId = useId();
   const dateId = useId();
   const noteId = useId();
   const update = (changes: Partial<TransactionInput>) => setForm((value) => ({ ...value, ...changes }));
   const backToCalendar = () => navigate({ to: '/calendar' });
 
+  const card = cards.find((item) => item.id === form.cardId);
   const tool = tools.find((item) => item.id === form.paymentToolId);
   const needsCard = tool ? tool.needsCard : form.cardId !== null;
   const input = { ...form, amount: Number(amount), cardId: needsCard ? form.cardId : null };
@@ -191,9 +194,10 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
                 className="w-full min-w-0 bg-transparent font-figure text-4xl font-bold outline-hidden"
               />
             </span>
+            <AmountWheel amount={amount} onChange={setAmount} />
           </Row>
           <Row label="日期" htmlFor={dateId}>
-            <DateInput id={dateId} value={form.date} onChange={(date) => update({ date })} />
+            <DateInput id={dateId} value={form.date} onChange={(date) => update({ date, postedOn: form.postedOn && form.postedOn >= date ? form.postedOn : null })} />
           </Row>
           <Row label="備註" htmlFor={noteId}>
             <input
@@ -241,6 +245,20 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
               <CheckField label="海外消費" checked={form.overseas} onChange={(event) => update({ overseas: event.target.checked })} />
             )}
           </Row>
+          {needsCard && card?.postingDays !== undefined && (
+            <Row label="入帳日" htmlFor={postedId}>
+              <DateInput
+                id={postedId}
+                clearable
+                min={form.date}
+                value={form.postedOn ?? ''}
+                onChange={(postedOn) => update({ postedOn: postedOn || null })}
+              />
+              <p className="mt-2 text-xs text-muted">
+                {!form.postedOn && `預估 ${formatDay(postingDate(card, form))} 入帳,`}算在 {formatDay(statementKey(postingDate(card, form), card.statementDay))} 結帳的帳單。
+              </p>
+            </Row>
+          )}
           <Row label="帳本">
             <Choice
               legend="記到哪些帳本"

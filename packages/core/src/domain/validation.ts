@@ -39,6 +39,11 @@ export function requireStatementDay(value: unknown): number {
   return value as number;
 }
 
+export function requirePostingDays(value: unknown): number {
+  if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 60) throw invalid('入帳天數必須介於 0 到 60');
+  return value as number;
+}
+
 export function requireEmail(value: unknown): string {
   const email = requireText(value, 'Email', 255).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw invalid('Email 格式不正確');

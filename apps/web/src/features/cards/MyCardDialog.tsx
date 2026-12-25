@@ -1,4 +1,4 @@
-import type { Card } from '@kiiro/core';
+import { addDays, periodRange, statementKey, todayInTaipei, type Card } from '@kiiro/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useAction } from '../../shared/queries.js';
@@ -28,11 +28,19 @@ export function MyCardDialog(props: MyCardDialogProps) {
 function MyCardForm({ card, secrets, onClose, onSaved }: MyCardDialogProps & { secrets?: CardSecrets }) {
   const client = useQueryClient();
   const [statementDay, setStatementDay] = useState(String(card.statementDay));
+  const [postingDays, setPostingDays] = useState(String(card.postingDays ?? 0));
   const [note, setNote] = useState(card.note);
   const [secret, setSecret] = useState(secrets ?? { lastFour: '', expiry: '' });
 
   const saving = useAction(async (api) => {
-    await api.cards.update(card.id, { ...toInput(card), statementDay: Number(statementDay), note, owned: true });
+    const timing = { statementDay: Number(statementDay), postingDays: Number(postingDays) };
+    const saved = await api.cards.update(card.id, { ...toInput(card), ...timing, note, owned: true });
+    if ((saved.postingDays ?? 0) !== timing.postingDays) throw new Error('伺服器版本過舊,入帳天數沒有儲存。請更新伺服器。');
+    const postingDaysBefore = card.postingDays ?? 0;
+    if (timing.statementDay !== card.statementDay || timing.postingDays !== postingDaysBefore) {
+      const { from } = periodRange(statementKey(todayInTaipei(), timing.statementDay), timing.statementDay);
+      await api.transactions.recalculate(card.id, addDays(from, -Math.max(timing.postingDays, postingDaysBefore)));
+    }
     await secretStore.write(card.id, secret);
     await client.invalidateQueries({ queryKey: ['card-secrets'], refetchType: 'all' });
   }, onSaved);
@@ -59,8 +67,18 @@ function MyCardForm({ card, secrets, onClose, onSaved }: MyCardDialogProps & { s
           value={statementDay}
           onChange={(e) => setStatementDay(e.target.value)}
         />
+        <TextField
+          label="刷卡後通常幾天入帳"
+          type="number"
+          min={0}
+          max={60}
+          required
+          value={postingDays}
+          onChange={(e) => setPostingDays(e.target.value)}
+        />
         <TextField label="備註" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
+      <p className="text-xs text-muted">帳單依入帳日計算。記帳時可以填實際入帳日,沒填就用這個天數預估。</p>
       <fieldset className="space-y-3 rounded-xl bg-sunken p-4">
         <legend className="sr-only">只存在這台裝置的資料</legend>
         <div className="grid grid-cols-2 gap-4">

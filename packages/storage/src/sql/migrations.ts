@@ -46,4 +46,8 @@ export const migrations: Record<string, readonly string[]> = {
     'CREATE INDEX IF NOT EXISTS "agentGrants_userId" ON "agentGrants" ("userId")',
   ],
   '0003_owned_cards': ['ALTER TABLE "cards" ADD COLUMN "owned" INTEGER NOT NULL DEFAULT 1'],
+  '0004_posting_dates': [
+    'ALTER TABLE "cards" ADD COLUMN "postingDays" DOUBLE PRECISION NOT NULL DEFAULT 0',
+    'ALTER TABLE "transactions" ADD COLUMN "postedOn" TEXT',
+  ],
 };

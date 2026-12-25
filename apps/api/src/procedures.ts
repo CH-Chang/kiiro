@@ -31,6 +31,7 @@ const match = z.object({
 
 const card = z.object({
   owned: z.boolean().default(true),
+  postingDays: z.number().default(0),
   catalogId: id.nullable(),
   bankCode: text,
   bankName: text,
@@ -83,6 +84,7 @@ const purchase = z.object({
   amount: z.number(),
   overseas: z.boolean(),
   date,
+  postedOn: date.nullable().optional(),
 });
 
 export const procedures: Schemas = {

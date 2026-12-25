@@ -38,6 +38,7 @@ export interface Card extends RewardCard {
   overseasFeeRate: number;
   archived: boolean;
   owned: boolean;
+  postingDays: number;
 }
 
 export interface Category {
@@ -75,6 +76,7 @@ export interface Transaction {
   overseas: boolean;
   fee: number;
   date: IsoDate;
+  postedOn: IsoDate | null;
   note: string;
   rewards: RewardLine[];
   createdAt: string;

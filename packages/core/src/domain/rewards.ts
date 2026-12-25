@@ -1,4 +1,4 @@
-import { monthKey, statementKey, weekdayOf, type IsoDate } from './calendar.js';
+import { addDays, monthKey, statementKey, weekdayOf, type IsoDate } from './calendar.js';
 
 export type RewardPeriod = 'statement' | 'month' | 'campaign';
 export type RewardUnit = 'cash' | 'point' | 'mile';
@@ -54,6 +54,7 @@ export interface PlanSwitch {
 
 export interface RewardCard {
   statementDay: number;
+  postingDays?: number;
   rounding: 'floor' | 'round';
   planPolicy: 'daily' | 'month-end';
   planSwitches: PlanSwitch[];
@@ -64,6 +65,7 @@ export interface RewardCard {
 export interface Purchase {
   amount: number;
   date: IsoDate;
+  postedOn?: IsoDate | null;
   channelId?: string;
   categoryId?: string;
   paymentToolId: string;
@@ -106,6 +108,12 @@ export const rewardPeriodKey = (period: RewardPeriod, statementDay: number, date
   if (period === 'campaign') return 'campaign';
   return period === 'month' ? monthKey(date) : statementKey(date, statementDay);
 };
+
+export const postingDate = (card: Pick<RewardCard, 'postingDays'>, { date, postedOn }: Pick<Purchase, 'date' | 'postedOn'>) =>
+  postedOn ?? (card.postingDays ? addDays(date, card.postingDays) : date);
+
+const dateFor = (period: RewardPeriod, card: RewardCard, purchase: Purchase) =>
+  period === 'statement' ? postingDate(card, purchase) : purchase.date;
 
 export const isRequirementMet = ({ requirement }: RewardRule, statementDay: number, date: IsoDate) =>
   !requirement || requirement.metIn.includes(rewardPeriodKey(requirement.period, statementDay, date));
@@ -152,7 +160,7 @@ const countsToward = (card: RewardCard, rule: RewardRule, purchase: Purchase) =>
 export function trackSpend(usage: RewardUsage, card: RewardCard, purchase: Purchase, sign: 1 | -1 = 1) {
   for (const rule of card.rules) {
     if (!rule.spendTarget || !countsToward(card, rule, purchase)) continue;
-    const period = rewardPeriodKey(rule.spendTarget.period, card.statementDay, purchase.date);
+    const period = rewardPeriodKey(rule.spendTarget.period, card.statementDay, dateFor(rule.spendTarget.period, card, purchase));
     add(usage, targetKey('amount', rule.id, period), sign * purchase.amount);
     add(usage, targetKey('count', rule.id, period), sign);
   }
@@ -187,7 +195,7 @@ export function calculateRewards(card: RewardCard, purchase: Purchase, usage: Re
   const reachesTarget = (rule: RewardRule) => {
     const target = rule.spendTarget;
     if (!target) return true;
-    const progress = targetProgressOn(usage, rule, card, date);
+    const progress = targetProgressOn(usage, rule, card, dateFor(target.period, card, purchase));
     const counts = countsToward(card, rule, purchase);
     return (
       progress.amount + (counts ? amount : 0) >= target.amount && progress.count + (counts ? 1 : 0) >= (target.count ?? 0)
@@ -195,7 +203,8 @@ export function calculateRewards(card: RewardCard, purchase: Purchase, usage: Re
   };
 
   const qualifies = (rule: RewardRule) =>
-    isRunning(rule, card, date) &&
+    isInSeason(rule, date) &&
+    (!rule.requirement || isRequirementMet(rule, card.statementDay, dateFor(rule.requirement.period, card, purchase))) &&
     (!rule.planId || rule.planId === planId) &&
     amount >= (rule.minAmount ?? 0) &&
     accepts(rule, purchase) &&
@@ -215,8 +224,9 @@ export function calculateRewards(card: RewardCard, purchase: Purchase, usage: Re
 
     const cap = caps.get(rule.capId);
     if (!cap) throw new Error(`Unknown reward cap: ${rule.capId}`);
-    const capPeriod = rewardPeriodKey(cap.period, card.statementDay, date);
-    const left = Math.max(0, cap.limit - capUsageOn(usage, cap, card, date));
+    const capDate = dateFor(cap.period, card, purchase);
+    const capPeriod = rewardPeriodKey(cap.period, card.statementDay, capDate);
+    const left = Math.max(0, cap.limit - capUsageOn(usage, cap, card, capDate));
     const taken = used.get(cap.id) ?? 0;
     if (cap.basis === 'spend') {
       const eligible = Math.min(amount, left);

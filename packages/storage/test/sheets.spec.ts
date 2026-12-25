@@ -31,12 +31,12 @@ describe('google sheets store', () => {
   it('adds new columns to an older spreadsheet and keeps its cards', async () => {
     const google = await createFakeSheetsStore();
     const sheet = [...google.sheets.values()].find(({ title }) => title === 'cards')!;
-    const old = sheet.rows[0].filter((name) => name !== 'owned');
+    const old = sheet.rows[0].slice(0, sheet.rows[0].indexOf('_deleted') + 1);
     const row = old.map((name) => ({ id: 'old', name: '舊卡', archived: false, _deleted: false })[String(name)] ?? '');
     sheet.rows = [old, row];
     const cards = await google.open().cards.find({ where: { owned: true } });
     expect(cards).toMatchObject([{ id: 'old', name: '舊卡' }]);
-    expect(sheet.rows[0]).toEqual([...old, 'owned']);
+    expect(sheet.rows[0]).toEqual([...old, 'owned', 'postingDays']);
 
     await google.open().commit([save('cards', { ...cards[0], owned: false })]);
     expect((await google.open().cards.get('old'))?.owned).toBe(false);

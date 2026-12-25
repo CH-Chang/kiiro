@@ -17,6 +17,7 @@ const cardInput = (overrides: Partial<CardInput> = {}): CardInput => ({
   rules: [{ id: 'base', name: '基本', rate: 1, stackGroup: 'base', match: {}, unit: 'cash', unitValue: 1 }],
   caps: [],
   owned: true,
+  postingDays: 0,
   ...overrides,
 });
 
@@ -177,6 +178,26 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
       expect(await rewards()).toEqual({ a: 50, b: 0 });
       const undated = cardInput({ rules: [cashRule({ spendTarget })] });
       await expect(app.cards.update(alice, card.id, undated)).rejects.toMatchObject({ code: 'invalid' });
+    });
+
+    it('counts statement periods by the posting date', async () => {
+      const spendTarget = { amount: 2000, period: 'statement' } as const;
+      const card = await app.cards.create(alice, cardInput({ statementDay: 10, postingDays: 3, rules: [cashRule({ spendTarget })] }));
+      const spend = (id: string, date: string, postedOn?: string | null) =>
+        app.transactions.save(alice, purchase({ id, date, postedOn, cardId: card.id, paymentToolId: 'line-pay' }));
+      await spend('early', '2026-10-08');
+      await spend('late', '2026-10-15');
+      expect(await rewards()).toEqual({ early: 50, late: 50 });
+      await spend('early', '2026-10-08', '2026-10-09');
+      expect(await rewards()).toEqual({ early: 0, late: 0 });
+      await spend('early', '2026-10-08');
+      expect(await app.transactions.get(alice, 'early')).toMatchObject({ postedOn: '2026-10-09' });
+      await spend('early', '2026-10-08', null);
+      expect(await rewards()).toEqual({ early: 50, late: 50 });
+      await spend('early', '2026-10-08', '2026-10-09');
+      await spend('early', '2026-10-12');
+      expect(await app.transactions.get(alice, 'early')).toMatchObject({ postedOn: null });
+      await expect(spend('early', '2026-10-08', '2026-10-07')).rejects.toMatchObject({ code: 'invalid' });
     });
 
     it('reports cap usage per period and only to the card owner', async () => {

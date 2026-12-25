@@ -1,12 +1,11 @@
 import { Haptics } from '@capacitor/haptics';
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { isNative } from '../../platform/native-plugins.js';
 import { digitAt, replaceDigit } from './amount-digits.js';
 
 const places = ['元', '十', '百', '千', '萬', '十萬', '百萬', '千萬', '億'];
 const digits = Array.from({ length: 10 }, (_, digit) => digit);
 const rowHeight = 40;
-const settleDelay = 120;
 const tickDuration = 10;
 
 interface AmountWheelProps {
@@ -30,7 +29,7 @@ export function AmountWheel({ amount, onChange }: AmountWheelProps) {
             key={name}
             name={name}
             digit={digitAt(amount, place)}
-            onSettle={(digit) => onChange((current) => replaceDigit(current, place, digit))}
+            onPick={(digit) => onChange((current) => replaceDigit(current, place, digit))}
           />
         ))
         .reverse()}
@@ -38,35 +37,29 @@ export function AmountWheel({ amount, onChange }: AmountWheelProps) {
   );
 }
 
-function Wheel({ name, digit, onSettle }: { name: string; digit: number; onSettle: (digit: number) => void }) {
+function Wheel({ name, digit, onPick }: { name: string; digit: number; onPick: (digit: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const timer = useRef(0);
-  const passed = useRef(digit);
+  const shown = useRef(0);
 
   useLayoutEffect(() => {
-    clearTimeout(timer.current);
-    passed.current = digit;
+    if (digit === shown.current) return;
+    shown.current = digit;
     ref.current!.scrollTop = digit * rowHeight;
   }, [digit]);
-  useEffect(() => () => clearTimeout(timer.current), []);
 
   const onScroll = () => {
     const current = Math.min(9, Math.max(0, Math.round(ref.current!.scrollTop / rowHeight)));
-    if (current !== passed.current) {
-      passed.current = current;
-      if (isNative) void Haptics.vibrate({ duration: tickDuration });
-    }
-    clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      if (current !== digit) onSettle(current);
-    }, settleDelay);
+    if (current === shown.current) return;
+    shown.current = current;
+    if (isNative) void Haptics.vibrate({ duration: tickDuration });
+    onPick(current);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
     const step = { ArrowUp: 1, ArrowDown: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    onSettle((digit + step + 10) % 10);
+    onPick((digit + step + 10) % 10);
   };
 
   return (
@@ -81,14 +74,14 @@ function Wheel({ name, digit, onSettle }: { name: string; digit: number; onSettl
         aria-valuenow={digit}
         onScroll={onScroll}
         onKeyDown={onKeyDown}
-        className="wheel h-30 snap-y snap-mandatory overflow-y-auto overscroll-contain bg-sunken py-10"
+        className="wheel h-[120px] snap-y snap-mandatory overflow-y-auto overscroll-contain bg-sunken py-[40px]"
       >
         {digits.map((value) => (
           <div
             key={value}
             aria-hidden
-            onClick={() => onSettle(value)}
-            className={`flex h-10 cursor-pointer snap-center items-center justify-center font-figure text-2xl transition-colors ${value === digit ? 'font-bold' : 'text-muted'}`}
+            onClick={() => onPick(value)}
+            className={`flex h-[40px] cursor-pointer snap-center items-center justify-center font-figure text-2xl transition-colors ${value === digit ? 'font-bold' : 'text-muted'}`}
           >
             {value}
           </div>

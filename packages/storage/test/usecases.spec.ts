@@ -18,6 +18,7 @@ const cardInput = (overrides: Partial<CardInput> = {}): CardInput => ({
   caps: [],
   owned: true,
   postingDays: 0,
+  kind: 'card',
   ...overrides,
 });
 
@@ -178,6 +179,25 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
       expect(await rewards()).toEqual({ a: 50, b: 0 });
       const undated = cardInput({ rules: [cashRule({ spendTarget })] });
       await expect(app.cards.update(alice, card.id, undated)).rejects.toMatchObject({ code: 'invalid' });
+    });
+
+    it('pays from an account or a balance only with tools that allow it', async () => {
+      const card = await app.cards.create(alice, cardInput());
+      const account = await app.cards.create(alice, cardInput({ kind: 'account', statementDay: 5, postingDays: 3, rules: [cashRule({})] }));
+      expect(account).toMatchObject({ statementDay: 31, postingDays: 0 });
+      const spend = (paymentToolId: string, cardId: string | null) =>
+        app.transactions.save(alice, purchase({ paymentToolId, cardId }));
+      const quoted = async (paymentToolId: string) =>
+        (await app.transactions.compareCards(alice, purchase({ id: 'new', paymentToolId }))).map(({ cardId }) => cardId).sort();
+
+      expect(await spend('ipass-money', account.id)).toMatchObject({ reward: 50 });
+      expect(await spend('ipass-money', null)).toMatchObject({ reward: 0, paymentName: 'iPASS MONEY · 帳戶或餘額' });
+      await expect(spend('apple-pay', account.id)).rejects.toMatchObject({ code: 'invalid' });
+      await expect(spend('apple-pay', null)).rejects.toMatchObject({ code: 'invalid' });
+      await expect(spend('line-pay-money', card.id)).rejects.toMatchObject({ code: 'invalid' });
+      expect(await quoted('ipass-money')).toEqual([card.id, account.id].sort());
+      expect(await quoted('apple-pay')).toEqual([card.id]);
+      expect(await quoted('line-pay-money')).toEqual([account.id]);
     });
 
     it('counts statement periods by the posting date', async () => {

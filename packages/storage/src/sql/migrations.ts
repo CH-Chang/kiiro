@@ -50,4 +50,5 @@ export const migrations: Record<string, readonly string[]> = {
     'ALTER TABLE "cards" ADD COLUMN "postingDays" DOUBLE PRECISION NOT NULL DEFAULT 0',
     'ALTER TABLE "transactions" ADD COLUMN "postedOn" TEXT',
   ],
+  '0005_accounts': [`ALTER TABLE "cards" ADD COLUMN "kind" TEXT NOT NULL DEFAULT 'card'`],
 };

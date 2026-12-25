@@ -1,3 +1,4 @@
+import type { CardKind } from '@kiiro/core';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useCards } from '../../shared/queries.js';
@@ -15,7 +16,7 @@ export function RulesPage() {
   const { cardId } = useParams({ strict: false });
   const navigate = useNavigate();
   const cards = useCards();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<CardKind | null>(null);
   const select = (id: string) =>
     navigate({ to: '/cards/rules/$cardId', params: { cardId: id }, replace: true, resetScroll: false, viewTransition: false });
 
@@ -23,17 +24,20 @@ export function RulesPage() {
     <Page
       title="回饋規則"
       actions={
-        <Button variant="primary" onClick={() => setAdding(true)}>
-          <Plus size={16} aria-hidden />
-          新增卡片
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={() => setAdding('account')}>新增帳戶</Button>
+          <Button variant="primary" onClick={() => setAdding('card')}>
+            <Plus size={16} aria-hidden />
+            新增卡片
+          </Button>
+        </div>
       }
     >
       <CardTabs current="/cards/rules" />
       <QueryView query={cards}>
         {(list) => {
           const card = list.find((item) => item.id === cardId) ?? list[0];
-          if (!card) return <EmptyState title="加入卡片並設定回饋規則,沒有的卡也可以加進來比較。" />;
+          if (!card) return <EmptyState title="加入信用卡或支付帳戶並設定回饋規則,沒有的卡也可以加進來比較。" />;
           return (
             <div className="space-y-8">
               <div className="grid items-start gap-x-10 gap-y-6 md:grid-cols-[15rem_minmax(0,1fr)]">
@@ -63,7 +67,7 @@ export function RulesPage() {
           );
         }}
       </QueryView>
-      {adding && <AddCardDialog onClose={() => setAdding(false)} />}
+      {adding && <AddCardDialog kind={adding} onClose={() => setAdding(null)} />}
     </Page>
   );
 }

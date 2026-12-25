@@ -2,7 +2,7 @@ import { addDays, periodKey, periodRange, todayInTaipei, type IsoDate } from '..
 import { postingId, type Card, type Transaction } from '../domain/entities.js';
 import { DomainError } from '../domain/errors.js';
 import { habitWindow, suggestPurchases, type PurchaseSuggestion } from '../domain/habits.js';
-import { paymentTools } from '../domain/presets.js';
+import { paymentTools, sourcesOf } from '../domain/presets.js';
 import {
   calculateRewards,
   postingDate,
@@ -165,9 +165,14 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     current: Transaction | null,
   ): Promise<{ transaction: Transaction; card: Card | null }> => {
     const tool = await findTool(userId, input.paymentToolId, current);
-    if (tool.needsCard && !input.cardId) throw new DomainError('invalid', `${tool.name}需要選擇信用卡`);
+    const sources = sourcesOf(tool);
+    const usesBalance = sources.includes('account');
+    if (sources.length && !usesBalance && !input.cardId) throw new DomainError('invalid', `${tool.name}需要選擇信用卡`);
 
-    const card = tool.needsCard ? requireOwned(await store.cards.get(input.cardId!), userId, '卡片') : null;
+    const card = sources.length && input.cardId ? requireOwned(await store.cards.get(input.cardId), userId, '卡片') : null;
+    if (card && !sources.includes(card.kind)) {
+      throw new DomainError('invalid', `${tool.name}不能使用${card.kind === 'account' ? '帳戶' : '信用卡'}付款`);
+    }
     if (card && current?.cardId !== card.id) {
       if (card.archived) throw new DomainError('invalid', '此卡片已移除');
       if (!card.owned) throw new DomainError('invalid', '請先把這張卡加入我的卡片');
@@ -189,7 +194,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
         cardId: card?.id ?? null,
         paymentToolId: tool.id,
         ...channel,
-        paymentName: card ? `${tool.name} · ${card.bankName} ${card.name}` : tool.name,
+        paymentName: card ? `${tool.name} · ${card.bankName} ${card.name}` : usesBalance ? `${tool.name} · 帳戶或餘額` : tool.name,
         amount,
         overseas,
         fee: overseas ? overseasFee(card!, amount) : 0,
@@ -228,12 +233,15 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
         store.cards.find({ where: { userId } }),
       ]);
       const current = existing && requireOwned(existing, userId, '交易');
-      const cards = saved.filter((card) => (card.owned && !card.archived) || card.id === current?.cardId);
+      const sources = sourcesOf(await findTool(userId, input.paymentToolId, current));
+      const cards = saved.filter(
+        (card) => sources.includes(card.kind) && ((card.owned && !card.archived) || card.id === current?.cardId),
+      );
       if (!cards.length) return [];
 
       const cardIds = cards.map((card) => card.id);
       const [{ transaction, card: accepted }, history] = await Promise.all([
-        build(userId, { ...input, cardId: current?.cardId ?? cardIds[0], note: '' }, current),
+        build(userId, { ...input, cardId: cardIds.find((id) => id === current?.cardId) ?? cardIds[0], note: '' }, current),
         store.transactions.find({ where: { cardId: cardIds } }),
       ]);
       if (!accepted) return [];

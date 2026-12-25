@@ -27,6 +27,7 @@ export const schema: Schema = {
     caps: 'json',
     owned: 'boolean',
     postingDays: 'number',
+    kind: 'text',
   },
   categories: { id: 'text', userId: 'text', name: 'text', icon: 'text', color: 'text' },
   channels: { id: 'text', userId: 'text', categoryId: 'text', name: 'text' },
@@ -52,8 +53,8 @@ export const schema: Schema = {
   paymentTools: { id: 'text', userId: 'text', name: 'text', needsCard: 'boolean' },
 };
 
-export const addedColumns: Partial<Record<EntityName, Record<string, boolean | number | null>>> = {
-  cards: { owned: true, postingDays: 0 },
+export const addedColumns: Partial<Record<EntityName, Record<string, boolean | number | string | null>>> = {
+  cards: { owned: true, postingDays: 0, kind: 'card' },
   transactions: { postedOn: null },
 };
 

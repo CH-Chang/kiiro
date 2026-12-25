@@ -5,12 +5,16 @@ interface CardRankingProps {
   cards: Card[];
   quotes: RewardQuote[];
   selectedId: string | null;
-  onSelect: (cardId: string) => void;
+  allowsBalance: boolean;
+  onSelect: (cardId: string | null) => void;
 }
 
 const savedBy = (quote?: RewardQuote) => quote?.lines.reduce((sum, line) => sum + line.amount, 0) ?? 0;
 
-export function CardRanking({ cards, quotes, selectedId, onSelect }: CardRankingProps) {
+const rowClass =
+  'group w-full px-3 py-2.5 text-left transition-[background-color,box-shadow] duration-300 hover:bg-ink/5 aria-pressed:bg-ink/5 aria-pressed:shadow-[inset_4px_0_0_rgb(var(--marker))]';
+
+export function CardRanking({ cards, quotes, selectedId, allowsBalance, onSelect }: CardRankingProps) {
   const quoteOf = new Map(quotes.map((quote) => [quote.cardId, quote]));
   const names = new Map(cards.map((card) => [card.id, `${card.bankName} ${card.name}`]));
   if (selectedId && !names.has(selectedId)) names.set(selectedId, '已移除的卡片');
@@ -28,7 +32,7 @@ export function CardRanking({ cards, quotes, selectedId, onSelect }: CardRanking
             type="button"
             aria-pressed={id === selectedId}
             onClick={() => onSelect(id)}
-            className="group w-full px-3 py-2.5 text-left transition-[background-color,box-shadow] duration-300 hover:bg-ink/5 aria-pressed:bg-ink/5 aria-pressed:shadow-[inset_4px_0_0_rgb(var(--marker))]"
+            className={rowClass}
           >
             <span className="flex items-center justify-between gap-3">
               <span className="min-w-0 truncate font-medium">{name}</span>
@@ -60,6 +64,14 @@ export function CardRanking({ cards, quotes, selectedId, onSelect }: CardRanking
           )}
         </li>
       ))}
+      {allowsBalance && (
+        <li>
+          <button type="button" aria-pressed={!selectedId} onClick={() => onSelect(null)} className={rowClass}>
+            <span className="font-medium">帳戶或餘額</span>
+            <span className="ml-2 text-xs text-muted">不計算回饋</span>
+          </button>
+        </li>
+      )}
     </ul>
   );
 }

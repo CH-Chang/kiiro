@@ -4,6 +4,7 @@ import { useAction } from '../../shared/queries.js';
 import { FormDialog } from '../../shared/ui/Dialog.js';
 import { ImageField, SelectField, TextField } from '../../shared/ui/Field.js';
 import { readCardImage } from './card-image.js';
+import { kindNames } from './kind-names.js';
 
 interface CardFormDialogProps {
   initial: CardInput;
@@ -15,9 +16,17 @@ interface CardFormDialogProps {
 export function CardFormDialog({ initial, card, onClose, onSaved }: CardFormDialogProps) {
   const [form, setForm] = useState(initial);
   const [imageError, setImageError] = useState<Error | null>(null);
+  const isAccount = form.kind === 'account';
   const update = (changes: Partial<CardInput>) => setForm((value) => ({ ...value, ...changes }));
 
-  const saving = useAction((api) => (card ? api.cards.update(card.id, form) : api.cards.create(form)), onSaved);
+  const saving = useAction(async (api) => {
+    const saved = await (card ? api.cards.update(card.id, form) : api.cards.create(form));
+    if (isAccount && saved.kind !== 'account') {
+      if (!card) await api.cards.delete(saved.id);
+      throw new Error('伺服器版本過舊,不支援帳戶。請更新伺服器。');
+    }
+    return saved;
+  }, onSaved);
 
   const pickImage = async ({ target }: ChangeEvent<HTMLInputElement>) => {
     const file = target.files?.[0];
@@ -28,7 +37,7 @@ export function CardFormDialog({ initial, card, onClose, onSaved }: CardFormDial
 
   return (
     <FormDialog
-      title={card ? '編輯卡片' : '新增卡片'}
+      title={`${card ? '編輯' : '新增'}${kindNames[form.kind]}`}
       submitLabel="儲存"
       busy={saving.isPending}
       error={saving.error ?? imageError}
@@ -36,8 +45,22 @@ export function CardFormDialog({ initial, card, onClose, onSaved }: CardFormDial
       onSubmit={() => saving.mutate()}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="銀行" required maxLength={50} value={form.bankName} onChange={(e) => update({ bankName: e.target.value })} />
-        <TextField label="卡片名稱" required maxLength={100} value={form.name} onChange={(e) => update({ name: e.target.value })} />
+        <TextField
+          label={isAccount ? '支付業者或銀行' : '銀行'}
+          placeholder={isAccount ? '例如 iPASS MONEY' : undefined}
+          required
+          maxLength={50}
+          value={form.bankName}
+          onChange={(e) => update({ bankName: e.target.value })}
+        />
+        <TextField
+          label={isAccount ? '帳戶名稱' : '卡片名稱'}
+          placeholder={isAccount ? '例如 連結台新帳戶' : undefined}
+          required
+          maxLength={100}
+          value={form.name}
+          onChange={(e) => update({ name: e.target.value })}
+        />
         <SelectField
           label="回饋尾數"
           value={form.rounding}
@@ -58,7 +81,7 @@ export function CardFormDialog({ initial, card, onClose, onSaved }: CardFormDial
           onChange={(e) => update({ overseasFeeRate: Number(e.target.value) })}
         />
       </div>
-      <ImageField label="卡面圖片" preview={form.imageUrl} onChange={pickImage} />
+      <ImageField label={isAccount ? '圖片' : '卡面圖片'} preview={form.imageUrl} onChange={pickImage} />
     </FormDialog>
   );
 }

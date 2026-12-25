@@ -35,8 +35,8 @@ describe('google sheets store', () => {
     const row = old.map((name) => ({ id: 'old', name: '舊卡', archived: false, _deleted: false })[String(name)] ?? '');
     sheet.rows = [old, row];
     const cards = await google.open().cards.find({ where: { owned: true } });
-    expect(cards).toMatchObject([{ id: 'old', name: '舊卡' }]);
-    expect(sheet.rows[0]).toEqual([...old, 'owned', 'postingDays']);
+    expect(cards).toMatchObject([{ id: 'old', name: '舊卡', kind: 'card' }]);
+    expect(sheet.rows[0]).toEqual([...old, 'owned', 'postingDays', 'kind']);
 
     await google.open().commit([save('cards', { ...cards[0], owned: false })]);
     expect((await google.open().cards.get('old'))?.owned).toBe(false);

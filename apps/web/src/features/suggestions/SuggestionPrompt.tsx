@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { formatAmount } from '../../shared/format.js';
 import { Button, IconButton } from '../../shared/ui/Button.js';
 import { X } from '../../shared/ui/icons.js';
-import { usePreferences } from '../../stores/preferences.js';
+import { balanceSource, usePreferences } from '../../stores/preferences.js';
 import { useSignedIn } from '../../stores/session.js';
 import { useNearbySuggestion } from '../nearby/use-nearby-suggestion.js';
 
@@ -36,7 +36,7 @@ export function SuggestionPrompt() {
     dismissSuggestion(keyOf(suggestion));
     navigate({
       to: '/record',
-      search: { amount, paymentToolId, note: note || undefined, channelId: channelId ?? undefined, cardId: cardId ?? undefined },
+      search: { amount, paymentToolId, note: note || undefined, channelId: channelId ?? undefined, cardId: cardId ?? (paymentToolId && balanceSource) },
     });
   };
 

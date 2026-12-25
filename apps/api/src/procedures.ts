@@ -32,6 +32,7 @@ const match = z.object({
 const card = z.object({
   owned: z.boolean().default(true),
   postingDays: z.number().default(0),
+  kind: z.enum(['card', 'account']).default('card'),
   catalogId: id.nullable(),
   bankCode: text,
   bankName: text,

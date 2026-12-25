@@ -1,15 +1,19 @@
-import { calculateRewards, todayInTaipei, type Card } from '@kiiro/core';
+import { calculateRewards, sourcesOf, todayInTaipei, type Card } from '@kiiro/core';
 import { useMemo, useState } from 'react';
 import { formatAmount } from '../../shared/format.js';
 import { useCategories, usePaymentTools } from '../../shared/queries.js';
 import { SelectField, TextField } from '../../shared/ui/Field.js';
 import { Panel } from '../../shared/ui/Page.js';
 
-export function CardComparison({ cards, onSelect }: { cards: Card[]; onSelect: (cardId: string) => void }) {
+export function CardComparison({ cards: all, onSelect }: { cards: Card[]; onSelect: (cardId: string) => void }) {
   const { data: categories = [] } = useCategories();
   const { data: tools = [] } = usePaymentTools();
   const [amount, setAmount] = useState('1000');
-  const [paymentToolId, setPaymentToolId] = useState('physical-card');
+  const [paymentToolId, setPaymentToolId] = useState(all.some((card) => card.kind === 'card') ? 'physical-card' : 'ipass-money');
+
+  const usable = tools.filter((tool) => sourcesOf(tool).length);
+  const tool = usable.find((item) => item.id === paymentToolId);
+  const cards = useMemo(() => (tool ? all.filter((card) => sourcesOf(tool).includes(card.kind)) : []), [all, tool]);
 
   const rows = useMemo(() => {
     const purchase = { amount: Number(amount) || 0, date: todayInTaipei(), paymentToolId, overseas: false };
@@ -27,7 +31,7 @@ export function CardComparison({ cards, onSelect }: { cards: Card[]; onSelect: (
         <TextField label="一筆刷" type="number" min={1} value={amount} onChange={(event) => setAmount(event.target.value)} />
         <SelectField
           label="用什麼付"
-          options={tools.filter((tool) => tool.needsCard).map(({ id, name }) => ({ value: id, label: name }))}
+          options={usable.map(({ id, name }) => ({ value: id, label: name }))}
           value={paymentToolId}
           onChange={setPaymentToolId}
         />

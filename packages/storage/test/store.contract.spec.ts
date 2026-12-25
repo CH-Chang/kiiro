@@ -14,6 +14,7 @@ const card: Card = {
   archived: false,
   owned: true,
   postingDays: 2,
+  kind: 'card',
   overseasFeeRate: 1.5,
   statementDay: 10,
   rounding: 'floor',

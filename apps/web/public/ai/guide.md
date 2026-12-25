@@ -21,13 +21,13 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 | 群組 | 方法 | 參數 | 用途 |
 | --- | --- | --- | --- |
 | `ledgers` | `list` | | 帳本;`personal` 是個人帳本,`role` 為 `viewer` 時不能記帳 |
-| `cards` | `list` | | 信用卡與回饋規則 |
+| `cards` | `list` | | 信用卡、支付帳戶與回饋規則;`kind` 是 `card` 或 `account` |
 | `cards` | `update` | `卡片 id`, `要修改的欄位` | 修改卡片;沒有給的欄位維持原樣 |
 | `cards` | `create` | `卡片` | 新增卡片 |
 | `channels` | `list` | | 通路 |
 | `channels` | `save` | `{"name","categoryId"}` | 新增通路;加上 `id` 則為修改 |
 | `channels` | `listCategories` | | 消費類別 |
-| `paymentTools` | `list` | | 付款方式;`needsCard` 表示要搭配信用卡 |
+| `paymentTools` | `list` | | 付款方式;`needsCard` 表示可搭配信用卡 |
 | `transactions` | `listLedger` | `帳本 id`, `{"from","to"}` | 帳本在一段期間的帳目 |
 | `transactions` | `get` | `帳目 id` | 單筆帳目 |
 | `transactions` | `suggest` | | 依習慣推薦的消費 |
@@ -41,7 +41,7 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 [{ "id": "新的 UUID", "paymentToolId": "付款方式 id", "channelId": "通路 id 或 null", "amount": 1280, "overseas": false, "date": "2026-01-31" }]
 ```
 
-「帳目」再加上 `"cardId"`(不使用信用卡時為 `null`)、`"note"`(沒有備註時為空字串)與 `"ledgerIds"`(至少一個帳本 id)。使用者知道實際入帳日時可加上 `"postedOn"`,不可早於 `date`;每期帳單的上限與門檻依入帳日計算。金額為新台幣,日期以台北時間為準。
+「帳目」再加上 `"cardId"`(卡片或帳戶的 id;用現金,或用帳戶、儲值餘額付款但沒有設定回饋時為 `null`)、`"note"`(沒有備註時為空字串)與 `"ledgerIds"`(至少一個帳本 id)。使用者知道實際入帳日時可加上 `"postedOn"`,不可早於 `date`;每期帳單的上限與門檻依入帳日計算。金額為新台幣,日期以台北時間為準。
 
 ## 設定卡片回饋
 
@@ -125,6 +125,10 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 新增卡片時,還要提供 `owned`、`catalogId`、`bankCode`、`bankName`、`name`、`imageUrl`(填 `null`)、`note`、`overseasFeeRate`(百分比)、`statementDay`(結帳日)、`postingDays`(刷卡後通常幾天入帳,不確定填 `0`)、`rounding`(`floor` 或 `round`)、`planPolicy`(`daily` 或 `month-end`)與 `planSwitches`(`[]`)。銀行代碼與 `catalogId` 可從 `<網址>/catalog/catalog.json` 查到,查不到時 `catalogId` 填 `null`。結帳日要問使用者。
 
 修改規則不會立即改變已記錄的回饋,但有上限或累積門檻的卡片在下次記帳時會重算受影響的消費;使用者可在「卡片 → 回饋規則」執行「重新計算」。
+
+### 連結帳戶的付款方式
+
+iPASS MONEY、街口支付等連結銀行帳戶或使用儲值餘額時的回饋,用 `cards create` 新增一筆 `"kind": "account"`,`bankName` 填支付業者或銀行,`name` 填帳戶名稱,`statementDay` 填 `31`,`catalogId` 填 `null`。規則寫法與信用卡相同,並用 `match.paymentToolIds` 限定付款方式。帳戶沒有帳單,週期用 `month` 或 `campaign`。`apple-pay`、`google-pay`、`samsung-pay`、`physical-card`、`online-card` 只能用信用卡;`line-pay-money` 只能用帳戶。
 
 ## 規則
 

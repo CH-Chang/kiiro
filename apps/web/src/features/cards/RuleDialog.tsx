@@ -1,6 +1,7 @@
 import {
   calculateRewards,
   isRequirementMet,
+  sourcesOf,
   todayInTaipei,
   type CardInput,
   type RewardCap,
@@ -37,7 +38,7 @@ const sampleRule: RewardRule = { id: 'sample', name: '', rate: 0, unit: 'cash', 
 const defaultUnitValues: Record<RewardUnit, number> = { cash: 1, point: 1, mile: 0.4 };
 const unitLabels: Record<RewardUnit, string> = { cash: '現金', point: '點數', mile: '哩程' };
 const units = (Object.keys(unitLabels) as RewardUnit[]).map((value) => ({ value, label: unitLabels[value] }));
-const periods = (Object.keys(periodNames) as RewardPeriod[]).map((value) => ({ value, label: periodNames[value] }));
+const allPeriods = (Object.keys(periodNames) as RewardPeriod[]).map((value) => ({ value, label: periodNames[value] }));
 const currentPeriodNames: Record<RewardPeriod, string> = { month: '本月', statement: '本期帳單', campaign: '這次活動' };
 
 const createRule = (): RewardRule => ({
@@ -96,7 +97,8 @@ export function RuleDialog({ card, rule, names, busy, error, onClose, onSave }: 
     onChange: (value: string[]) => updateMatch({ [field]: value.length ? value : undefined }),
   });
   const sharedBy = (id: string) => card.rules.filter((item) => item.capId === id && item.id !== draft.id).map((item) => item.name);
-  const cardTools = tools.filter((tool) => tool.needsCard);
+  const cardTools = tools.filter((tool) => sourcesOf(tool).includes(card.kind));
+  const periods = allPeriods.filter(({ value }) => card.kind === 'card' || value !== 'statement');
 
   const selectCap = (value: string) => {
     if (!value) return setCap(undefined);

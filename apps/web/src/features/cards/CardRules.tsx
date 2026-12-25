@@ -9,6 +9,7 @@ import { Pencil, Plus, Trash2 } from '../../shared/ui/icons.js';
 import { Panel } from '../../shared/ui/Page.js';
 import { keepsConditions, toInput } from './card-input.js';
 import { CardFormDialog } from './CardFormDialog.js';
+import { kindNames } from './kind-names.js';
 import { MyCardDialog } from './MyCardDialog.js';
 import { PlanChoice } from './PlanChoice.js';
 import { RecalculateDialog } from './RecalculateDialog.js';
@@ -37,7 +38,7 @@ export function CardRules({ card }: { card: Card }) {
         <div className="min-w-0">
           <h2 className="text-2xl font-bold">{card.name}</h2>
           <p className="text-sm text-muted">
-            {card.bankName} · {card.owned ? '我有這張卡' : '還沒有這張卡'}
+            {card.bankName} · {card.owned ? '已加入我的卡片' : '還沒加入我的卡片'}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -48,9 +49,9 @@ export function CardRules({ card }: { card: Card }) {
           )}
           <Button onClick={() => setDialog({ type: 'edit' })}>
             <Pencil size={15} aria-hidden />
-            編輯卡片
+            編輯{kindNames[card.kind]}
           </Button>
-          <IconButton label="刪除卡片與規則" onClick={() => setDialog({ type: 'delete' })}>
+          <IconButton label={`刪除${kindNames[card.kind]}與規則`} onClick={() => setDialog({ type: 'delete' })}>
             <Trash2 size={17} />
           </IconButton>
         </div>
@@ -86,7 +87,7 @@ export function CardRules({ card }: { card: Card }) {
             )}
           />
         ) : (
-          <EmptyState title="依銀行官網設定回饋,例如「LINE Pay 3%,每月上限 200 元」。" />
+          <EmptyState title={`依官方公告設定回饋,例如「${card.kind === 'account' ? 'iPASS MONEY 2%' : 'LINE Pay 3%'},每月上限 200 元」。`} />
         )}
       </Panel>
 
@@ -108,7 +109,7 @@ export function CardRules({ card }: { card: Card }) {
       {dialog?.type === 'recalculate' && <RecalculateDialog card={card} onClose={close} />}
       {dialog?.type === 'delete' && (
         <FormDialog
-          title="刪除卡片與規則"
+          title={`刪除${kindNames[card.kind]}與規則`}
           submitLabel="刪除"
           danger
           busy={removing.isPending}
@@ -116,7 +117,7 @@ export function CardRules({ card }: { card: Card }) {
           onClose={close}
           onSubmit={() => removing.mutate(undefined, { onSuccess: () => navigate({ to: '/cards/rules' }) })}
         >
-          <p>{card.owned && '這張卡也會從我的卡片移除。'}已記錄的支出與回饋會保留。</p>
+          <p>{card.owned && '也會從我的卡片移除。'}已記錄的支出與回饋會保留。</p>
         </FormDialog>
       )}
     </div>

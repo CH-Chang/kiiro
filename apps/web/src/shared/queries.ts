@@ -43,7 +43,7 @@ export function useEntries(ledgerId: string | undefined, period?: { from: IsoDat
 }
 
 const listCards = async (gateway: Gateway) =>
-  (await gateway.cards.list()).map((card) => ({ ...card, owned: card.owned ?? true }));
+  (await gateway.cards.list()).map((card) => ({ ...card, owned: card.owned ?? true, kind: card.kind ?? 'card' }));
 
 export function useCards() {
   const { gateway } = useSignedIn();

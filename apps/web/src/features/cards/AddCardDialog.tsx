@@ -1,4 +1,4 @@
-import type { CardInput } from '@kiiro/core';
+import type { CardInput, CardKind } from '@kiiro/core';
 import { useNavigate } from '@tanstack/react-router';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useCards, useCatalog, type Catalog, type CatalogCard } from '../../shared/queries.js';
@@ -13,6 +13,7 @@ import { CardFormDialog } from './CardFormDialog.js';
 const pageSize = 24;
 
 const blankCard: CardInput = {
+  kind: 'card',
   owned: false,
   catalogId: null,
   bankCode: '',
@@ -30,11 +31,13 @@ const blankCard: CardInput = {
   caps: [],
 };
 
-export function AddCardDialog({ onClose }: { onClose: () => void }) {
+const blankAccount: CardInput = { ...blankCard, kind: 'account', statementDay: 31, overseasFeeRate: 0 };
+
+export function AddCardDialog({ kind, onClose }: { kind: CardKind; onClose: () => void }) {
   const cards = useCards();
   const catalog = useCatalog();
   const navigate = useNavigate();
-  const [draft, setDraft] = useState<CardInput | null>(null);
+  const [draft, setDraft] = useState<CardInput | null>(kind === 'account' ? blankAccount : null);
   const open = (cardId: string) => {
     onClose();
     navigate({ to: '/cards/rules/$cardId', params: { cardId }, viewTransition: false });

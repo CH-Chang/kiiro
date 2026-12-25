@@ -26,9 +26,12 @@ export interface Membership {
   role: LedgerRole;
 }
 
+export type CardKind = 'card' | 'account';
+
 export interface Card extends RewardCard {
   id: string;
   userId: string;
+  kind: CardKind;
   catalogId: string | null;
   bankCode: string;
   bankName: string;

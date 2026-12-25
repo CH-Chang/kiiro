@@ -1,3 +1,5 @@
+import type { CardKind, PaymentTool } from './entities.js';
+
 export const paymentTools = [
   { id: 'line-pay', name: 'LINE Pay', needsCard: true },
   { id: 'jkopay', name: '街口支付', needsCard: true },
@@ -9,10 +11,21 @@ export const paymentTools = [
   { id: 'icash-pay', name: 'icash Pay', needsCard: true },
   { id: 'samsung-pay', name: 'Samsung Pay', needsCard: true },
   { id: 'taiwan-pay', name: '台灣Pay', needsCard: true },
+  { id: 'ipass-money', name: 'iPASS MONEY', needsCard: true },
+  { id: 'line-pay-money', name: 'LINE Pay Money', needsCard: false },
+  { id: 'pi-wallet', name: 'Pi 拍錢包', needsCard: true },
   { id: 'physical-card', name: '實體信用卡', needsCard: true },
   { id: 'online-card', name: '網路刷卡', needsCard: true },
   { id: 'cash', name: '現金', needsCard: false },
 ] as const;
+
+const cardOnly = new Set(['apple-pay', 'google-pay', 'samsung-pay', 'physical-card', 'online-card']);
+
+export function sourcesOf({ id, needsCard }: Pick<PaymentTool, 'id' | 'needsCard'>): CardKind[] {
+  if (id === 'line-pay-money') return ['account'];
+  if (!needsCard) return [];
+  return cardOnly.has(id) ? ['card'] : ['card', 'account'];
+}
 
 export const presetCategories = [
   { id: 'dining', name: '餐飲美食', icon: 'utensils', color: 'amber' },

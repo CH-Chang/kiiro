@@ -7,7 +7,9 @@ export type CardInput = Omit<Card, 'id' | 'userId' | 'archived'>;
 
 const validate = (input: CardInput): CardInput => {
   validateRewards(input);
+  const isAccount = input.kind === 'account';
   return {
+    kind: isAccount ? 'account' : 'card',
     catalogId: input.catalogId,
     bankCode: optionalText(input.bankCode, '銀行代碼', 10),
     bankName: requireText(input.bankName, '銀行名稱', 50),
@@ -15,14 +17,14 @@ const validate = (input: CardInput): CardInput => {
     imageUrl: optionalImage(input.imageUrl),
     note: optionalText(input.note, '備註', 200),
     overseasFeeRate: requireFeeRate(input.overseasFeeRate),
-    statementDay: requireStatementDay(input.statementDay),
+    statementDay: isAccount ? 31 : requireStatementDay(input.statementDay),
     rounding: input.rounding,
     planPolicy: input.planPolicy,
     planSwitches: input.planSwitches,
     rules: input.rules,
     caps: input.caps,
     owned: input.owned,
-    postingDays: requirePostingDays(input.postingDays),
+    postingDays: isAccount ? 0 : requirePostingDays(input.postingDays),
   };
 };
 

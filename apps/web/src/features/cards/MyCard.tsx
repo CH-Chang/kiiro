@@ -15,6 +15,7 @@ import { useSignedIn } from '../../stores/session.js';
 import { toInput } from './card-input.js';
 import type { CardSecrets } from './card-secrets.js';
 import { MyCardDialog } from './MyCardDialog.js';
+import { kindNames } from './kind-names.js';
 import { PlanChoice } from './PlanChoice.js';
 import { describeCap, periodNames } from './rule-text.js';
 import { RuleList } from './RuleList.js';
@@ -48,14 +49,14 @@ export function MyCard({ card, secret }: { card: Card; secret?: CardSecrets }) {
         <div className="min-w-0">
           <h2 className="text-2xl font-bold">{card.name}</h2>
           <p className="text-sm text-muted">
-            {[card.bankName, `每月 ${card.statementDay} 日結帳`, secret?.expiry && `到期 ${secret.expiry}`].filter(Boolean).join(' · ')}
+            {[card.bankName, card.kind === 'card' && `每月 ${card.statementDay} 日結帳`, secret?.expiry && `到期 ${secret.expiry}`].filter(Boolean).join(' · ')}
           </p>
           {card.note && <p className="mt-1 wrap-break-word text-sm">{card.note}</p>}
         </div>
         <div className="flex gap-2">
           <Button onClick={() => setDialog('edit')}>
             <Pencil size={15} aria-hidden />
-            編輯卡片
+            編輯{kindNames[card.kind]}
           </Button>
           <IconButton label="移出我的卡片" onClick={() => setDialog('remove')}>
             <Trash2 size={17} />
@@ -134,7 +135,7 @@ export function MyCard({ card, secret }: { card: Card; secret?: CardSecrets }) {
           onClose={close}
           onSubmit={() => saving.mutate({ ...toInput(card), owned: false }, { onSuccess: () => navigate({ to: '/cards' }) })}
         >
-          <p>之後記帳不會再出現這張卡。已記錄的支出和回饋規則都會保留。</p>
+          <p>之後記帳不會再出現「{card.name}」。已記錄的支出和回饋規則都會保留。</p>
         </FormDialog>
       )}
     </div>

@@ -26,6 +26,7 @@ const initial = {
   locationEnabled: false,
   visits: [],
 };
+export const balanceSource = 'balance';
 const rememberedDismissals = 10;
 const rememberedVisits = 200;
 
@@ -42,7 +43,7 @@ export const usePreferences = create<PreferencesState>()(
         set(({ locationEnabled, visits }) => (locationEnabled ? { visits: [visit, ...visits].slice(0, rememberedVisits) } : {})),
       clearVisits: () => set({ visits: [] }),
       selectLedger: (ledgerId) => set({ ledgerId }),
-      rememberPayment: (paymentToolId, cardId) => set({ paymentToolId, cardId }),
+      rememberPayment: (paymentToolId, cardId) => set((state) => ({ paymentToolId, cardId: cardId ?? state.cardId })),
       reset: () => set(initial),
     }),
     { name: 'kiiro:preferences' },

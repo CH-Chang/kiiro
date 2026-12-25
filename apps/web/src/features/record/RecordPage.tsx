@@ -1,10 +1,11 @@
-import { postingDate, statementKey, todayInTaipei, type Card, type Channel, type LedgerView, type PaymentTool, type TransactionInput } from '@kiiro/core';
+import { postingDate, sourcesOf, statementKey, todayInTaipei, type Card, type Channel, type LedgerView, type PaymentTool, type TransactionInput } from '@kiiro/core';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { Trash2 } from '../../shared/ui/icons.js';
-import { useDeferredValue, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { formatAmount, formatDay } from '../../shared/format.js';
 import { useAction, useCards, useChannels, useCurrentLedger, useLedgers, usePaymentTools } from '../../shared/queries.js';
+import { useDebounced } from '../../shared/use-debounced.js';
 import { Button } from '../../shared/ui/Button.js';
 import { celebrate } from '../../shared/ui/celebrate.js';
 import { Choice } from '../../shared/ui/Choice.js';
@@ -14,7 +15,7 @@ import { ErrorNote, Loading, QueryView } from '../../shared/ui/Feedback.js';
 import { CheckField } from '../../shared/ui/Field.js';
 import { FlapAmount } from '../../shared/ui/FlapAmount.js';
 import { Page, Panel } from '../../shared/ui/Page.js';
-import { usePreferences } from '../../stores/preferences.js';
+import { balanceSource, usePreferences } from '../../stores/preferences.js';
 import { useSignedIn } from '../../stores/session.js';
 import { rememberVisit } from '../nearby/remember-visit.js';
 import { AmountWheel } from './AmountWheel.js';
@@ -46,7 +47,7 @@ export function RecordPage() {
     if (!cards.data || !ledgers.data) return undefined;
     const cardId = search.cardId ?? remembered.cardId;
     const owned = cards.data.filter((item) => item.owned);
-    const card = owned.find((item) => item.id === cardId) ?? owned[0];
+    const card = cardId === balanceSource ? undefined : (owned.find((item) => item.id === cardId) ?? owned[0]);
     const writable = ledgers.data.filter((ledger) => ledger.role !== 'viewer');
     const ledger = writable.find((item) => item.id === current?.id) ?? writable[0];
     return {
@@ -57,7 +58,7 @@ export function RecordPage() {
       note: search.note ?? '',
       channelId: search.channelId ?? null,
       cardId: card?.id ?? null,
-      paymentToolId: search.paymentToolId ?? (card ? remembered.paymentToolId : 'cash'),
+      paymentToolId: search.paymentToolId ?? (card || cardId === balanceSource ? remembered.paymentToolId : 'cash'),
       ledgerIds: ledger ? [ledger.id] : [],
     };
   }, [search, existing.data, ready]);
@@ -140,27 +141,35 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
   const update = (changes: Partial<TransactionInput>) => setForm((value) => ({ ...value, ...changes }));
   const backToCalendar = () => navigate({ to: '/calendar' });
 
-  const card = cards.find((item) => item.id === form.cardId);
   const tool = tools.find((item) => item.id === form.paymentToolId);
-  const needsCard = tool ? tool.needsCard : form.cardId !== null;
-  const input = { ...form, amount: Number(amount), cardId: needsCard ? form.cardId : null };
+  const sources = sourcesOf(tool ?? { id: form.paymentToolId, needsCard: form.cardId !== null });
+  const usesBalance = sources.includes('account');
+  const usable = cards.filter((item) => sources.includes(item.kind));
+  const chosen = cards.find((item) => item.id === form.cardId);
+  const originalTool = tools.find((item) => item.id === initial.paymentToolId);
+  const keepsChoice = chosen
+    ? usable.includes(chosen)
+    : form.cardId && (!originalTool || sourcesOf(originalTool).some((kind) => sources.includes(kind)));
+  const cardId = keepsChoice ? form.cardId : usesBalance ? null : (usable[0]?.id ?? null);
+  const card = usable.find((item) => item.id === cardId);
+  const input = { ...form, amount: Number(amount), cardId };
   const { note: _, ledgerIds: __, cardId: ___, ...purchase } = input;
-  const deferred = useDeferredValue(JSON.stringify(purchase));
-  const quoted: typeof purchase = useMemo(() => JSON.parse(deferred), [deferred]);
+  const settled = useDebounced(JSON.stringify(purchase));
+  const quoted: typeof purchase = useMemo(() => JSON.parse(settled), [settled]);
   const comparison = useQuery({
-    queryKey: ['comparison', deferred],
+    queryKey: ['comparison', settled],
     queryFn: () => gateway.transactions.compareCards(quoted),
-    enabled: quoted.amount > 0 && needsCard && cards.length > 0,
+    enabled: quoted.amount > 0 && usable.length > 0,
     placeholderData: keepPreviousData,
     retry: false,
   });
-  const quotes = quoted.amount > 0 && needsCard ? (comparison.data ?? []) : [];
+  const quotes = quoted.amount > 0 && usable.length ? (comparison.data ?? []) : [];
   const net = quotes.find((quote) => quote.cardId === input.cardId)?.net ?? input.amount;
 
   const saving = useAction((api, value: TransactionInput) => api.transactions.save(value), (saved, value) => {
     if (!editing && saved.reward > 0) void celebrate(saved.reward);
     if (!editing && value.channelId && value.date === todayInTaipei()) void rememberVisit(value.channelId);
-    rememberPayment(form.paymentToolId, form.cardId);
+    rememberPayment(form.paymentToolId, sources.length ? (cardId ?? balanceSource) : null);
   });
   const removing = useAction((api) => api.transactions.delete(form.id));
 
@@ -241,11 +250,11 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
               value={[form.paymentToolId]}
               onChange={([paymentToolId]) => update({ paymentToolId })}
             />
-            {needsCard && (
+            {cardId && (
               <CheckField label="海外消費" checked={form.overseas} onChange={(event) => update({ overseas: event.target.checked })} />
             )}
           </Row>
-          {needsCard && card?.postingDays !== undefined && (
+          {card?.kind === 'card' && card.postingDays !== undefined && (
             <Row label="入帳日" htmlFor={postedId}>
               <DateInput
                 id={postedId}
@@ -275,10 +284,10 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
         </div>
 
         <div className="min-w-0 space-y-5 lg:sticky lg:top-20">
-          {needsCard && (
-            <Panel title="這筆刷哪張">
-              {cards.length || form.cardId ? (
-                <CardRanking cards={cards} quotes={quotes} selectedId={form.cardId} onSelect={(cardId) => update({ cardId })} />
+          {sources.length > 0 && (
+            <Panel title={usesBalance ? '用哪個付' : '這筆刷哪張'}>
+              {usable.length || cardId || usesBalance ? (
+                <CardRanking cards={usable} quotes={quotes} selectedId={cardId} allowsBalance={usesBalance} onSelect={(cardId) => update({ cardId })} />
               ) : (
                 <p className="text-sm">
                   還沒有卡片。
@@ -305,7 +314,7 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
                 type="submit"
                 variant="primary"
                 busy={saving.isPending}
-                disabled={!form.ledgerIds.length || !tool || (needsCard && !form.cardId)}
+                disabled={!form.ledgerIds.length || !tool || (sources.length > 0 && !usesBalance && !cardId)}
                 className="min-w-28"
               >
                 儲存

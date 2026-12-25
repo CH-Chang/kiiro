@@ -19,6 +19,7 @@ import { Choice } from '../../shared/ui/Choice.js';
 import { FormDialog } from '../../shared/ui/Dialog.js';
 import { CheckField, DateField, SelectField, TextField } from '../../shared/ui/Field.js';
 import { Plus } from '../../shared/ui/icons.js';
+import { ChannelsField } from '../channels/ChannelPicker.js';
 import { applyRule } from './apply-rule.js';
 import { setRequirementMet } from './requirement.js';
 import { describeCap, describeParts, periodNames, unitNames, type RuleNames } from './rule-text.js';
@@ -83,6 +84,7 @@ export function RuleDialog({ card, rule, names, busy, error, onClose, onSave }: 
   const [rate, setRate] = useState(rule ? String(rule.rate) : '');
   const [unitValue, setUnitValue] = useState(String(draft.unitValue));
   const [cap, setCap] = useState(card.caps.find((item) => item.id === rule?.capId));
+  const [sharesValue, setSharesValue] = useState(false);
   const [active, setActive] = useState<Part | null>(null);
   const [planPolicy, setPlanPolicy] = useState(card.planPolicy);
   const update = (changes: Partial<RewardRule>) => setDraft((value) => ({ ...value, ...changes }));
@@ -108,6 +110,8 @@ export function RuleDialog({ card, rule, names, busy, error, onClose, onSave }: 
   };
 
   const result = { ...draft, rate: Number(rate) || 0, unitValue: Number(unitValue) || 0, capId: cap?.id, spendTarget: spendTarget?.amount || spendTarget?.count ? spendTarget : undefined };
+  const differs = (item: RewardRule) => item.id !== draft.id && item.unit === draft.unit && item.unitValue !== result.unitValue;
+  const differing = result.unitValue > 0 && draft.unit !== 'cash' ? card.rules.filter(differs).length : 0;
   const phrases = describeParts(result, names);
   const stackName = { base: '算基本回饋', bonus: '和其他加碼取最高' }[draft.stackGroup] ?? '和其他回饋相加';
   const missing = optionalParts.filter(({ part }) => !phrases[part] && part !== active);
@@ -139,7 +143,7 @@ export function RuleDialog({ card, rule, names, busy, error, onClose, onSave }: 
     ),
     place: (
       <>
-        <Choice legend="通路" options={channels} empty="尚未建立通路" {...choice('channelIds')} />
+        <ChannelsField label="通路" channels={channels} categories={categories} {...choice('channelIds')} />
         <Choice legend="通路類別" options={categories} {...choice('categoryIds')} />
         <p className="text-xs text-muted">通路和類別符合其中一個即可。沒有選取代表不限制。</p>
       </>
@@ -304,7 +308,7 @@ export function RuleDialog({ card, rule, names, busy, error, onClose, onSave }: 
     exclude: (
       <>
         <Choice legend="排除付款方式" options={cardTools} {...choice('excludedPaymentToolIds')} />
-        <Choice legend="排除通路" options={channels} empty="尚未建立通路" {...choice('excludedChannelIds')} />
+        <ChannelsField label="排除通路" channels={channels} categories={categories} {...choice('excludedChannelIds')} />
         <Choice legend="排除類別" options={categories} {...choice('excludedCategoryIds')} />
       </>
     ),
@@ -339,7 +343,11 @@ export function RuleDialog({ card, rule, names, busy, error, onClose, onSave }: 
       busy={busy}
       error={error}
       onClose={onClose}
-      onSubmit={() => onSave({ ...applyRule(card, result, draft.id, cap), planPolicy })}
+      onSubmit={() => {
+        const saved = applyRule(card, result, draft.id, cap);
+        const rules = sharesValue && differing > 0 ? saved.rules.map((item) => (differs(item) ? { ...item, unitValue: result.unitValue } : item)) : saved.rules;
+        onSave({ ...saved, rules, planPolicy });
+      }}
     >
       <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
         <TextField label="活動名稱" required maxLength={100} value={draft.name} onChange={(e) => update({ name: e.target.value })} />
@@ -352,7 +360,8 @@ export function RuleDialog({ card, rule, names, busy, error, onClose, onSave }: 
           value={draft.unit}
           onChange={(unit) => {
             update({ unit });
-            setUnitValue(String(defaultUnitValues[unit]));
+            setUnitValue(String(card.rules.find((item) => item.unit === unit)?.unitValue ?? defaultUnitValues[unit]));
+            setSharesValue(false);
           }}
         />
         {draft.unit !== 'cash' && (
@@ -364,10 +373,20 @@ export function RuleDialog({ card, rule, names, busy, error, onClose, onSave }: 
             min={0.01}
             step={0.01}
             value={unitValue}
-            onChange={(e) => setUnitValue(e.target.value)}
+            onChange={(e) => {
+              setUnitValue(e.target.value);
+              setSharesValue(true);
+            }}
           />
         )}
       </div>
+      {differing > 0 && (
+        <CheckField
+          label={`這張卡另外 ${differing} 條${unitLabels[draft.unit]}規則也改成這個價值`}
+          checked={sharesValue}
+          onChange={(e) => setSharesValue(e.target.checked)}
+        />
+      )}
 
       <div className="flex flex-wrap items-center gap-y-2 border-y border-ink py-4 text-lg">
         {optional('dates')}

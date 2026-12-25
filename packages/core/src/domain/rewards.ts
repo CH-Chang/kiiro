@@ -52,10 +52,13 @@ export interface PlanSwitch {
   from: IsoDate;
 }
 
+export const roundings = ['round', 'floor', 'round-statement', 'floor-statement'] as const;
+export type Rounding = (typeof roundings)[number];
+
 export interface RewardCard {
   statementDay: number;
   postingDays?: number;
-  rounding: 'floor' | 'round';
+  rounding: Rounding;
   planPolicy: 'daily' | 'month-end';
   planSwitches: PlanSwitch[];
   rules: RewardRule[];
@@ -80,6 +83,8 @@ export interface RewardLine {
   capId?: string;
   capPeriod?: string;
   capUsed?: number;
+  exact?: number;
+  statement?: string;
 }
 
 export type RewardUsage = Map<string, number>;
@@ -140,6 +145,8 @@ export const rulesForChannel = (
     .filter((rule) => isRunning(rule, card, date) && acceptsPlace(rule.match, channel.id, channel.categoryId))
     .sort((a, b) => b.rate * b.unitValue - a.rate * a.unitValue);
 
+const toPrecise = (units: number) => Math.round(units * 10_000) / 10_000;
+
 const capKey = (capId: string, period: string) => `cap:${capId}:${period}`;
 const targetKey = (kind: 'amount' | 'count', ruleId: string, period: string) => `target:${kind}:${ruleId}:${period}`;
 
@@ -174,9 +181,12 @@ export const targetProgressOn = (usage: RewardUsage, rule: RewardRule, card: Rew
   };
 };
 
-export function trackCaps(usage: RewardUsage, lines: readonly RewardLine[]) {
-  for (const { capId, capPeriod, capUsed = 0 } of lines) {
+const exactKey = (ruleId: string, period: string) => `exact:${ruleId}:${period}`;
+
+export function trackRewards(usage: RewardUsage, lines: readonly RewardLine[]) {
+  for (const { ruleId, exact, statement, capId, capPeriod, capUsed = 0 } of lines) {
     if (capId && capPeriod) add(usage, capKey(capId, capPeriod), capUsed);
+    if (exact && statement) add(usage, exactKey(ruleId, statement), exact);
   }
 }
 
@@ -190,6 +200,7 @@ export function calculateRewards(card: RewardCard, purchase: Purchase, usage: Re
   const planId = activePlan(card, date);
   const caps = new Map(card.caps.map((cap) => [cap.id, cap]));
   const used = new Map<string, number>();
+  const unitValues = new Map(card.rules.map((rule) => [rule.id, rule.unitValue]));
   const groups = new Map<string, RewardRule[]>();
 
   const reachesTarget = (rule: RewardRule) => {
@@ -217,9 +228,19 @@ export function calculateRewards(card: RewardCard, purchase: Purchase, usage: Re
     else groups.set(rule.stackGroup, [rule]);
   }
 
+  const [direction, scope] = card.rounding.split('-') as ['floor' | 'round', 'statement'?];
+  const roundUnits = (units: number) => Math[direction](toPrecise(units));
+  const statement = scope && rewardPeriodKey('statement', card.statementDay, postingDate(card, purchase));
+  const worth = ({ ruleId, exact, units }: RewardLine) => (exact ?? units) * unitValues.get(ruleId)!;
+
   const evaluate = (rule: RewardRule): RewardLine => {
-    const earn = (spend: number) => Math[card.rounding](Math.round(spend * rule.rate * 100) / 10_000);
-    const line = (units: number) => ({ ruleId: rule.id, unit: rule.unit, units, amount: toCents(units * rule.unitValue) });
+    const earn = (spend: number) => (statement ? toPrecise((spend * rule.rate) / 100) : roundUnits((spend * rule.rate) / 100));
+    const line = (earned: number) => {
+      const before = statement ? (usage.get(exactKey(rule.id, statement)) ?? 0) : 0;
+      const units = statement ? roundUnits(before + earned) - roundUnits(before) : earned;
+      const reward = { ruleId: rule.id, unit: rule.unit, units, amount: toCents(units * rule.unitValue) };
+      return statement ? { ...reward, exact: earned, statement } : reward;
+    };
     if (!rule.capId) return line(earn(amount));
 
     const cap = caps.get(rule.capId);
@@ -232,14 +253,14 @@ export function calculateRewards(card: RewardCard, purchase: Purchase, usage: Re
       const eligible = Math.min(amount, left);
       return { ...line(earn(eligible)), capId: cap.id, capPeriod, capUsed: toCents(Math.max(0, eligible - taken)) };
     }
-    const units = Math.min(earn(amount), Math.max(0, left - taken));
-    return { ...line(units), capId: cap.id, capPeriod, capUsed: units };
+    const earned = Math.min(earn(amount), Math.max(0, toPrecise(left - taken)));
+    return { ...line(earned), capId: cap.id, capPeriod, capUsed: earned };
   };
 
   const lines: RewardLine[] = [];
   for (const rules of groups.values()) {
-    const best = rules.map(evaluate).reduce((a, b) => (b.amount > a.amount ? b : a));
-    if (best.amount <= 0) continue;
+    const best = rules.map(evaluate).reduce((a, b) => (worth(b) > worth(a) ? b : a));
+    if (worth(best) <= 0) continue;
     if (best.capId) add(used, best.capId, best.capUsed!);
     lines.push(best);
   }

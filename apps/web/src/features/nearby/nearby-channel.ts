@@ -27,7 +27,7 @@ export function distanceBetween(a: Coordinates, b: Coordinates) {
   return 2 * earthRadius * Math.asin(Math.sqrt(Math.min(1, chord)));
 }
 
-export function findVisitedChannel(position: Position, visits: Visit[], channels: Channel[]): Channel | undefined {
+export function findVisitedChannels(position: Position, visits: Visit[], channels: Channel[], leastVisits = minimumVisits): Channel[] {
   const reach = radius + Math.min(position.accuracy, maxAllowance);
   const nearby = visits
     .map((visit) => ({ channelId: visit.channelId, distance: distanceBetween(position, visit) }))
@@ -37,19 +37,17 @@ export function findVisitedChannel(position: Position, visits: Visit[], channels
       const distances = nearby.filter(({ channelId }) => channelId === channel.id).map(({ distance }) => distance);
       return { channel, count: distances.length, closest: Math.min(...distances) };
     })
-    .filter(({ count }) => count >= minimumVisits)
-    .sort((a, b) => b.count - a.count || a.closest - b.closest)[0]?.channel;
+    .filter(({ count }) => count >= leastVisits)
+    .sort((a, b) => b.count - a.count || a.closest - b.closest)
+    .map(({ channel }) => channel);
 }
 
 const compact = (text: string) => text.toLowerCase().replace(/\s/g, '');
 
-export function findChannelByPlace(places: string[], channels: Channel[]): Channel | undefined {
+export function findChannelsByPlace(places: string[], channels: Channel[]): Channel[] {
   const known = channels
     .map((channel) => ({ channel, name: compact(channel.name) }))
     .filter(({ name }) => name.length > 1)
     .sort((a, b) => b.name.length - a.name.length);
-  for (const place of places.map(compact)) {
-    const match = known.find(({ name }) => place.includes(name));
-    if (match) return match.channel;
-  }
+  return [...new Set(places.map(compact).flatMap((place) => known.find(({ name }) => place.includes(name))?.channel ?? []))];
 }

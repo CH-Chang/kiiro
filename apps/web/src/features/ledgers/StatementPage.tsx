@@ -1,4 +1,4 @@
-import { periodRange, todayInTaipei, type LedgerEntry, type LedgerView } from '@kiiro/core';
+import { ledgerPeriodRange, todayInTaipei, type LedgerEntry, type LedgerView } from '@kiiro/core';
 import { useMutation } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { isNative } from '../../platform/native-plugins.js';
@@ -12,6 +12,7 @@ import { SelectField } from '../../shared/ui/Field.js';
 import { Download, ListX, Printer } from '../../shared/ui/icons.js';
 import { Page, Panel } from '../../shared/ui/Page.js';
 import { useSignedIn } from '../../stores/session.js';
+import { EarlyClosing } from './EarlyClosing.js';
 import { bankOf, cardOf, recentPeriods, toCsv, toolOf, totalBy } from './statement.js';
 import { TotalsPanel } from './TotalsPanel.js';
 
@@ -24,16 +25,16 @@ export function StatementPage() {
 }
 
 function LedgerStatement({ ledger }: { ledger: LedgerView }) {
-  const periods = recentPeriods(todayInTaipei(), ledger.statementDay);
+  const periods = recentPeriods(todayInTaipei(), ledger);
   const [period, setPeriod] = useState(periods[0]);
   const options = [
     ...periods.map((key) => {
-      const { from, to } = periodRange(key, ledger.statementDay);
+      const { from, to } = ledgerPeriodRange(key, ledger);
       return { value: key, label: `${from} 至 ${to}` };
     }),
     { value: allTime, label: '全部' },
   ];
-  const query = useEntries(ledger.id, period === allTime ? undefined : periodRange(period, ledger.statementDay));
+  const query = useEntries(ledger.id, period === allTime ? undefined : ledgerPeriodRange(period, ledger));
 
   return (
     <div data-print>
@@ -42,6 +43,7 @@ function LedgerStatement({ ledger }: { ledger: LedgerView }) {
           <SelectField label="期間" options={options} value={period} onChange={setPeriod} />
         </div>
         <p className="hidden print:block">期間:{options.find(({ value }) => value === period)?.label}</p>
+        {period !== allTime && <EarlyClosing key={period} ledger={ledger} period={period} />}
         <QueryView query={query}>{(entries) => <Statement ledger={ledger} period={period} entries={entries} />}</QueryView>
       </Page>
     </div>

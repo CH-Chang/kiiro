@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { periodRange, statementKey, todayInTaipei } from '../src/domain/calendar.js';
 import { expiryStatus } from '../src/domain/expiry.js';
+import { ledgerPeriodOf, ledgerPeriodRange } from '../src/domain/ledger-period.js';
 import {
   calculateRewards,
   rulesForChannel,
   targetProgressOn,
-  trackCaps,
+  trackRewards,
   trackSpend,
   type Purchase,
   type RewardCard,
@@ -49,7 +50,7 @@ const usageOf = (target: RewardCard, purchases: { spent: Purchase; lines?: Rewar
   const usage: RewardUsage = new Map();
   for (const { spent, lines = [] } of purchases) {
     trackSpend(usage, target, spent);
-    trackCaps(usage, lines);
+    trackRewards(usage, lines);
   }
   return usage;
 };
@@ -201,6 +202,33 @@ describe('Taiwanese card campaigns', () => {
     const rejected = usageOf(target, [{ spent: purchase({ amount: 50 }) }, { spent: purchase({ date: '2026-10-02' }) }]);
     expect(calculateRewards(target, purchase(), rejected)).toEqual([]);
     expect(total(calculateRewards(target, purchase(), usageOf(target, [{ spent: purchase() }])))).toBe(50);
+  });
+
+  it('rounds the total of a statement instead of each purchase', () => {
+    const spend = (rounding: RewardCard['rounding'], amounts: number[], overrides: Partial<RewardCard> = {}) => {
+      const target = card({ rounding, statementDay: 10, rules: [rule({ id: 'r', rate: 1, minAmount: 0 })], ...overrides });
+      const usage: RewardUsage = new Map();
+      return amounts.map((amount) => {
+        const lines = calculateRewards(target, purchase({ amount }), usage);
+        trackRewards(usage, lines);
+        return total(lines);
+      });
+    };
+    expect(spend('round', [149, 149, 149])).toEqual([1, 1, 1]);
+    expect(spend('round-statement', [149, 149, 149])).toEqual([1, 2, 1]);
+    expect(spend('floor-statement', [150, 150, 99])).toEqual([1, 2, 0]);
+    const caps = [{ id: 'cap', limit: 3, basis: 'reward' as const, period: 'statement' as const }];
+    const capped = { caps, rules: [rule({ id: 'r', rate: 1, minAmount: 0, capId: 'cap' })] };
+    expect(spend('floor-statement', [149, 149, 149], capped)).toEqual([1, 1, 1]);
+  });
+
+  it('starts the next ledger period after an early closing', () => {
+    const ledger = { statementDay: null, closings: ['2026-12-18'] };
+    expect(ledgerPeriodRange('2026-12', ledger)).toEqual({ from: '2026-12-01', to: '2026-12-18' });
+    expect(ledgerPeriodRange('2027-01', ledger)).toEqual({ from: '2026-12-19', to: '2027-01-31' });
+    expect(['2026-12-18', '2026-12-19', '2027-01-31'].map((date) => ledgerPeriodOf(date, ledger))).toEqual(['2026-12', '2027-01', '2027-01']);
+    const monthly = { statementDay: 20, closings: ['2026-12-18', '2027-01-19'] };
+    expect(ledgerPeriodRange('2027-01-20', monthly)).toEqual({ from: '2026-12-19', to: '2027-01-19' });
   });
 
   it('accumulates a campaign target only between its dates', () => {

@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
 
+export const optionClass =
+  'press inline-flex min-h-11 cursor-pointer items-center rounded px-3.5 text-sm shadow-[inset_0_0_0_1px_rgb(var(--line))] hover:shadow-[inset_0_-3px_0_rgb(var(--marker)),inset_0_0_0_1px_rgb(var(--line))]';
+
 interface Option {
   id: string;
   name: ReactNode;
@@ -28,7 +31,7 @@ export function Choice({ legend, hideLegend, options, value, onChange, multiple,
         {options.map(({ id, name }) => (
           <label
             key={id}
-            className="press inline-flex min-h-11 cursor-pointer items-center rounded px-3.5 text-sm shadow-[inset_0_0_0_1px_rgb(var(--line))] hover:shadow-[inset_0_-3px_0_rgb(var(--marker)),inset_0_0_0_1px_rgb(var(--line))] has-checked:bg-ink has-checked:font-medium has-checked:text-paper has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+            className={`${optionClass} has-checked:bg-ink has-checked:font-medium has-checked:text-paper has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-offset-2`}
           >
             <input
               type={multiple ? 'checkbox' : 'radio'}

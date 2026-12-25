@@ -10,7 +10,8 @@ import { Choice } from '../../shared/ui/Choice.js';
 import { Dialog, FormDialog } from '../../shared/ui/Dialog.js';
 import { EmptyState, ErrorNote, QueryView } from '../../shared/ui/Feedback.js';
 import { SelectField, TextField } from '../../shared/ui/Field.js';
-import { Page, Panel } from '../../shared/ui/Page.js';
+import { Page } from '../../shared/ui/Page.js';
+import { ChannelGroups } from './ChannelGroups.js';
 
 type OpenDialog = { type: 'channel'; channel?: Channel } | { type: 'delete' | 'rewards'; channel: Channel } | { type: 'categories' } | null;
 
@@ -26,7 +27,6 @@ export function ChannelsPage() {
     close,
   );
   const removing = useAction((api, id: string) => api.channels.delete(id), close);
-  const keyword = search.trim().toLowerCase();
 
   return (
     <Page
@@ -46,38 +46,29 @@ export function ChannelsPage() {
           list.length ? (
             <>
               <TextField label="搜尋通路" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
-              <div className="grid gap-5 md:grid-cols-2">
-                {categories.map((category) => {
-                  const items = list.filter(
-                    (channel) => channel.categoryId === category.id && channel.name.toLowerCase().includes(keyword),
-                  );
-                  if (!items.length) return null;
-                  return (
-                    <Panel key={category.id} title={category.name}>
-                      <ul className="divide-y divide-line">
-                        {items.map((channel) => (
-                          <li key={channel.id} className="flex items-center">
-                            <button
-                              type="button"
-                              onClick={() => setDialog({ type: 'rewards', channel })}
-                              className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-lg text-left hover:bg-sunken"
-                            >
-                              <CategoryIcon name={category.icon} />
-                              <span className="truncate">{channel.name}</span>
-                            </button>
-                            <IconButton label={`編輯 ${channel.name}`} onClick={() => setDialog({ type: 'channel', channel })}>
-                              <Pencil size={16} />
-                            </IconButton>
-                            <IconButton label={`刪除 ${channel.name}`} onClick={() => setDialog({ type: 'delete', channel })}>
-                              <Trash2 size={16} />
-                            </IconButton>
-                          </li>
-                        ))}
-                      </ul>
-                    </Panel>
-                  );
-                })}
-              </div>
+              <ChannelGroups channels={list} categories={categories} search={search}>
+                {(items) => (
+                  <ul className="divide-y divide-line">
+                    {items.map((channel) => (
+                      <li key={channel.id} className="flex items-center">
+                        <button
+                          type="button"
+                          onClick={() => setDialog({ type: 'rewards', channel })}
+                          className="min-h-12 min-w-0 flex-1 truncate rounded-lg pl-1 text-left hover:bg-sunken"
+                        >
+                          {channel.name}
+                        </button>
+                        <IconButton label={`編輯 ${channel.name}`} onClick={() => setDialog({ type: 'channel', channel })}>
+                          <Pencil size={16} />
+                        </IconButton>
+                        <IconButton label={`刪除 ${channel.name}`} onClick={() => setDialog({ type: 'delete', channel })}>
+                          <Trash2 size={16} />
+                        </IconButton>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </ChannelGroups>
             </>
           ) : (
             <EmptyState title="加入常去的店家,就能比較刷哪張卡回饋最高。" />

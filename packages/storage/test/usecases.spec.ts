@@ -204,6 +204,30 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
       expect(await quoted('line-pay-money')).toEqual([account.id]);
     });
 
+    it('settles rounding over the whole statement when an earlier purchase changes', async () => {
+      const card = await app.cards.create(alice, cardInput({ rounding: 'floor-statement', statementDay: 10, rules: [cashRule({ rate: 1 })] }));
+      const spend = (id: string, date: string, amount: number) =>
+        app.transactions.save(alice, purchase({ id, date, amount, cardId: card.id, paymentToolId: 'line-pay' }));
+      await spend('a', '2026-10-11', 150);
+      await spend('b', '2026-10-12', 150);
+      await spend('next', '2026-11-11', 150);
+      expect(await rewards()).toEqual({ a: 1, b: 2, next: 1 });
+      await spend('a', '2026-10-11', 100);
+      expect(await rewards()).toEqual({ a: 1, b: 1, next: 1 });
+    });
+
+    it('closes a ledger period early and reopens it', async () => {
+      const ledger = await app.ledgers.create(alice, { name: '家庭', shared: false, statementDay: 20 });
+      expect((await app.ledgers.close(alice, ledger.id, '2026-12-18')).closings).toEqual(['2026-12-18']);
+      expect((await app.ledgers.close(alice, ledger.id, '2026-12-19')).closings).toEqual(['2026-12-19']);
+      await app.ledgers.update(alice, ledger.id, { name: '家', shared: false, statementDay: 20 });
+      expect((await app.ledgers.list(alice)).find(({ id }) => id === ledger.id)?.closings).toEqual(['2026-12-19']);
+      expect((await app.ledgers.reopen(alice, ledger.id, '2026-12-19')).closings).toEqual([]);
+      await app.ledgers.close(alice, ledger.id, '2026-12-18');
+      expect((await app.ledgers.update(alice, ledger.id, { name: '家', shared: false, statementDay: 5 })).closings).toEqual([]);
+      await expect(app.ledgers.close(bob, ledger.id, '2026-12-18')).rejects.toMatchObject({ code: 'not-found' });
+    });
+
     it('counts statement periods by the posting date', async () => {
       const spendTarget = { amount: 2000, period: 'statement' } as const;
       const card = await app.cards.create(alice, cardInput({ statementDay: 10, postingDays: 3, rules: [cashRule({ spendTarget })] }));

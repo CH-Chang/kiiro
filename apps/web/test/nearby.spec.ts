@@ -1,6 +1,6 @@
 import type { Channel } from '@kiiro/core';
 import { expect, it } from 'vitest';
-import { distanceBetween, findChannelByPlace, findVisitedChannel, type Visit } from '../src/features/nearby/nearby-channel.js';
+import { distanceBetween, findChannelsByPlace, findVisitedChannels, type Visit } from '../src/features/nearby/nearby-channel.js';
 
 const here = { latitude: 25.034, longitude: 121.5645 };
 const north = (meters: number) => ({ ...here, latitude: here.latitude + meters / 111_195 });
@@ -10,7 +10,7 @@ const channels = [
   { id: 'x', name: 'A' },
 ] as Channel[];
 const visit = (channelId: string, meters: number): Visit => ({ ...north(meters), channelId, at: 0 });
-const find = (visits: Visit[], accuracy = 10, known = channels) => findVisitedChannel({ ...here, accuracy }, visits, known)?.id;
+const find = (visits: Visit[], accuracy = 10, known = channels) => findVisitedChannels({ ...here, accuracy }, visits, known)[0]?.id;
 
 it('measures distance on the globe', () => {
   expect(distanceBetween(here, here)).toBe(0);
@@ -38,6 +38,6 @@ it('prefers the most visited, then the closest, and only considers the given cha
 });
 
 it('matches places only to known channel names, most specific first', () => {
-  expect(findChannelByPlace(['陌生小店', '街角超商 信義門市'], channels)?.id).toBe('store');
-  expect(findChannelByPlace(['A 棟大樓'], channels)).toBeUndefined();
+  expect(findChannelsByPlace(['陌生小店', '街角超商 信義門市', '街角咖啡', '街角超商'], channels).map(({ id }) => id)).toEqual(['store', 'cafe']);
+  expect(findChannelsByPlace(['A 棟大樓'], channels)).toEqual([]);
 });

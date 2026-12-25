@@ -18,7 +18,10 @@ export interface Catalog {
 
 export function useLedgers() {
   const { gateway } = useSignedIn();
-  return useQuery({ queryKey: ['ledgers'], queryFn: () => gateway.ledgers.list() });
+  return useQuery({
+    queryKey: ['ledgers'],
+    queryFn: async () => (await gateway.ledgers.list()).map((ledger) => ({ ...ledger, closings: ledger.closings ?? [] })),
+  });
 }
 
 export function useCurrentLedger() {

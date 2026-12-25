@@ -1,5 +1,10 @@
 import type { Card, RewardQuote } from '@kiiro/core';
+import { useState } from 'react';
 import { formatAmount } from '../../shared/format.js';
+import { Button } from '../../shared/ui/Button.js';
+import { CardFace } from '../cards/CardFace.js';
+import { CardPicker } from './CardPicker.js';
+import { savedBy, shortlist } from './shortlist.js';
 
 interface CardRankingProps {
   cards: Card[];
@@ -9,40 +14,49 @@ interface CardRankingProps {
   onSelect: (cardId: string | null) => void;
 }
 
-const savedBy = (quote?: RewardQuote) => quote?.lines.reduce((sum, line) => sum + line.amount, 0) ?? 0;
+const shortlistSize = 3;
 
 const rowClass =
   'group w-full px-3 py-2.5 text-left transition-[background-color,box-shadow] duration-300 hover:bg-ink/5 aria-pressed:bg-ink/5 aria-pressed:shadow-[inset_4px_0_0_rgb(var(--marker))]';
 
 export function CardRanking({ cards, quotes, selectedId, allowsBalance, onSelect }: CardRankingProps) {
+  const [picking, setPicking] = useState(false);
   const quoteOf = new Map(quotes.map((quote) => [quote.cardId, quote]));
-  const names = new Map(cards.map((card) => [card.id, `${card.bankName} ${card.name}`]));
-  if (selectedId && !names.has(selectedId)) names.set(selectedId, '已移除的卡片');
-  const rows = [...names]
-    .map(([id, name]) => ({ id, name, quote: quoteOf.get(id), saved: savedBy(quoteOf.get(id)) }))
-    .sort((a, b) => b.saved - (b.quote?.fee ?? 0) - a.saved + (a.quote?.fee ?? 0));
+  const rows = shortlist(cards, selectedId, shortlistSize).map((card) => ({
+    id: card.id,
+    name: `${card.bankName} ${card.name}`,
+    card: card as Card | null,
+    quote: quoteOf.get(card.id),
+    saved: savedBy(quoteOf.get(card.id)),
+  }));
+  if (selectedId && !cards.some((card) => card.id === selectedId)) {
+    rows.unshift({ id: selectedId, name: '已移除的卡片', card: null, quote: quoteOf.get(selectedId), saved: savedBy(quoteOf.get(selectedId)) });
+  }
   const best = Math.max(1, ...rows.map((row) => row.saved));
   const ruleNames = new Map(cards.flatMap((card) => card.rules.map((rule) => [rule.id, rule.name] as const)));
 
   return (
+    <>
     <ul className="divide-y divide-line">
-      {rows.map(({ id, name, quote, saved }, index) => (
+      {rows.map(({ id, name, card, quote, saved }) => (
         <li key={id}>
-          <button
-            type="button"
-            aria-pressed={id === selectedId}
-            onClick={() => onSelect(id)}
-            className={rowClass}
-          >
+          <button type="button" aria-pressed={id === selectedId} onClick={() => onSelect(id)} className={`flex items-center gap-3 ${rowClass}`}>
+            {card && (
+              <span className="block w-18 shrink-0">
+                <CardFace {...card} thumbnail />
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
             <span className="flex items-center justify-between gap-3">
               <span className="min-w-0 truncate font-medium">{name}</span>
-              {index === 0 && saved > 0 && rows.length > 1 && (
+              {id === cards[0]?.id && saved > 0 && cards.length > 1 && (
                 <span className="mr-auto shrink-0 bg-marker px-1.5 text-xs text-[#191a1c]">最划算</span>
               )}
               <span className="shrink-0 font-figure text-xl font-bold">{formatAmount(saved)}</span>
             </span>
             <span className="mt-1.5 block h-1.5 bg-line">
               <span className="block h-full bg-ink transition-[width] duration-700" style={{ width: `${(saved / best) * 100}%` }} />
+            </span>
             </span>
           </button>
           {id === selectedId && quote && (
@@ -73,5 +87,12 @@ export function CardRanking({ cards, quotes, selectedId, allowsBalance, onSelect
         </li>
       )}
     </ul>
+    {cards.length > shortlistSize && (
+      <Button className="mt-3 w-full" onClick={() => setPicking(true)}>
+        全部 {cards.length} 張
+      </Button>
+    )}
+    {picking && <CardPicker cards={cards} quotes={quotes} selectedId={selectedId} onSelect={onSelect} onClose={() => setPicking(false)} />}
+    </>
   );
 }

@@ -1,7 +1,7 @@
 import { parseIsoDate, type IsoDate } from './calendar.js';
 import type { Card } from './entities.js';
 import { DomainError } from './errors.js';
-import type { RewardPeriod } from './rewards.js';
+import { roundings, type RewardPeriod } from './rewards.js';
 
 const invalid = (message: string) => new DomainError('invalid', message);
 
@@ -67,7 +67,7 @@ export function requireFeeRate(value: unknown): number {
 }
 
 export function validateRewards(card: Pick<Card, 'rules' | 'caps' | 'planSwitches' | 'rounding' | 'planPolicy'>) {
-  if (!['floor', 'round'].includes(card.rounding)) throw invalid('尾數計算方式不正確');
+  if (!roundings.includes(card.rounding)) throw invalid('尾數計算方式不正確');
   if (!['daily', 'month-end'].includes(card.planPolicy)) throw invalid('方案認定方式不正確');
 
   const capIds = new Set(card.caps.map((cap) => cap.id));

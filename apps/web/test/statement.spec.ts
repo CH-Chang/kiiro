@@ -5,8 +5,8 @@ import { bankOf, cardOf, recentPeriods, toCsv, toolOf, totalBy } from '../src/fe
 
 describe('recentPeriods', () => {
   it('walks back without gaps around short months', () => {
-    expect(recentPeriods('2027-03-31', 31, 3)).toEqual(['2027-03-31', '2027-02-28', '2027-01-31']);
-    expect(recentPeriods('2027-01-15', null, 2)).toEqual(['2027-01', '2026-12']);
+    expect(recentPeriods('2027-03-31', { statementDay: 31, closings: [] }, 3)).toEqual(['2027-03-31', '2027-02-28', '2027-01-31']);
+    expect(recentPeriods('2027-01-15', { statementDay: null, closings: [] }, 2)).toEqual(['2027-01', '2026-12']);
   });
 });
 

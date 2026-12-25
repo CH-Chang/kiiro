@@ -14,6 +14,10 @@ export interface RuleNames {
 const namesOf = (ids: string[] | undefined, items: readonly { id: string; name: string }[]) =>
   items.filter((item) => ids?.includes(item.id)).map((item) => item.name);
 
+const nameLimit = 6;
+const listNames = (names: string[]) =>
+  names.length > nameLimit ? `${names.slice(0, nameLimit).join('、')} 等 ${names.length} 個` : names.join('、');
+
 export const describeCap = (cap: RewardCap, unit: RewardUnit) =>
   cap.basis === 'spend'
     ? `${periodNames[cap.period]}前 ${formatAmount(cap.limit)} 元消費`
@@ -27,14 +31,14 @@ export function describeTarget({ amount, count, minPurchase, scope, period }: Sp
 
 export function describeParts(rule: RewardRule, { channels, categories, tools }: RuleNames) {
   const { match, planId, minAmount, spendTarget, requirement, startDate, endDate } = rule;
-  const excluded = [
+  const excluded = listNames([
     ...namesOf(match.excludedChannelIds, channels),
     ...namesOf(match.excludedCategoryIds, categories),
     ...namesOf(match.excludedPaymentToolIds, tools),
-  ].join('、');
+  ]);
   return {
     region: match.region && (match.region === 'overseas' ? '海外消費' : '國內消費'),
-    place: [...namesOf(match.channelIds, channels), ...namesOf(match.categoryIds, categories)].join('、'),
+    place: listNames([...namesOf(match.categoryIds, categories), ...namesOf(match.channelIds, channels)]),
     tool: namesOf(match.paymentToolIds, tools).join('、'),
     weekdays: match.weekdays?.length ? `每週${match.weekdays.map((day) => weekdays[day]).join('、')}` : '',
     dates: startDate || endDate ? `${startDate ?? '即日起'} 至 ${endDate ?? '無期限'}` : '',

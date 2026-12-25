@@ -22,9 +22,10 @@ interface CardFaceProps {
   imageUrl: string | null;
   catalogId?: string | null;
   lastFour?: string;
+  thumbnail?: boolean;
 }
 
-export function CardFace({ bankName, name, imageUrl: ownImage, catalogId, lastFour }: CardFaceProps) {
+export function CardFace({ bankName, name, imageUrl: ownImage, catalogId, lastFour, thumbnail }: CardFaceProps) {
   const catalogImage = useCatalogImage(ownImage ? null : catalogId);
   const imageUrl = ownImage ?? catalogImage;
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -36,15 +37,19 @@ export function CardFace({ bankName, name, imageUrl: ownImage, catalogId, lastFo
       onPointerMove={tilt}
       onPointerLeave={settle}
       onPointerCancel={settle}
-      className={`tilt relative aspect-[1.586] overflow-hidden rounded-[10px] bg-[#1b1b1d] text-[#f6f5f1] ${showImage && !loaded ? 'card-loading' : ''}`}
+      className={`tilt relative aspect-[1.586] overflow-hidden ${thumbnail ? 'rounded' : 'rounded-[10px]'} bg-[#1b1b1d] text-[#f6f5f1] ${showImage && !loaded ? 'card-loading' : ''}`}
     >
       <div
         className={`card-print flex size-full flex-col justify-between p-[8%] transition-opacity duration-500 ${loaded ? 'opacity-0' : ''}`}
         style={{ '--hue': hueOf(bankName + name) } as CSSProperties}
       >
-        <span className="truncate text-sm">{bankName}</span>
-        <span className="card-chip" />
-        <span className="line-clamp-2 font-bold">{name}</span>
+        {!thumbnail && (
+          <>
+            <span className="truncate text-sm">{bankName}</span>
+            <span className="card-chip" />
+            <span className="line-clamp-2 font-bold">{name}</span>
+          </>
+        )}
       </div>
       {showImage && (
         <img

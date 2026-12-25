@@ -39,7 +39,11 @@ function toChanges(collection: EntityName, [headers = [], ...rows]: Cell[][]): C
     if (read(row, deletedColumn) === true) return [{ type: 'remove', collection, id: String(id) }];
     const entity = Object.fromEntries(
       columns.map(([field, type]) => {
-        const value = read(row, field) ?? ((defaults[field] ?? null) === null ? null : (latest.get(id)?.[field] ?? defaults[field]));
+        const written = read(row, field);
+        const previous = latest.get(id)?.[field];
+        const fallback = defaults[field] ?? null;
+        if (written === null && fallback !== null && previous !== undefined) return [field, previous];
+        const value = written ?? fallback;
         if (type === 'text') return [field, String(value ?? '')];
         if (type === 'nullableText') return [field, value === null ? null : String(value)];
         return [field, type === 'json' && value !== null ? JSON.parse(String(value)) : value];

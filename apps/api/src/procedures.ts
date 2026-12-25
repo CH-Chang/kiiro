@@ -1,4 +1,4 @@
-import type { Gateway } from '@kiiro/core';
+import { roundings, type Gateway } from '@kiiro/core';
 import { z } from 'zod';
 
 type Schemas = {
@@ -41,7 +41,7 @@ const card = z.object({
   note: text,
   overseasFeeRate: z.number(),
   statementDay: z.number(),
-  rounding: z.enum(['floor', 'round']),
+  rounding: z.enum(roundings),
   planPolicy: z.enum(['daily', 'month-end']),
   planSwitches: z.array(z.object({ planId: id, from: date })).max(500),
   rules: z
@@ -97,6 +97,8 @@ export const procedures: Schemas = {
     list: z.tuple([]),
     create: z.tuple([ledger]),
     update: z.tuple([id, ledger]),
+    close: z.tuple([id, date]),
+    reopen: z.tuple([id, date]),
     delete: z.tuple([id]),
     rotateInvite: z.tuple([id]),
     join: z.tuple([text]),

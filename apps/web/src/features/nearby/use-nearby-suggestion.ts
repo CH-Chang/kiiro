@@ -1,29 +1,12 @@
-import { addDays, todayInTaipei, type Channel } from '@kiiro/core';
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { callServer } from '../../app/server-gateway.js';
+import { addDays, todayInTaipei } from '@kiiro/core';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useChannels, useCurrentLedger } from '../../shared/queries.js';
 import { usePreferences } from '../../stores/preferences.js';
 import { useSignedIn } from '../../stores/session.js';
-import { findChannelByPlace, findVisitedChannel, type Coordinates } from './nearby-channel.js';
-import { readPosition } from './position.js';
+import { findChannelsByPlace, findVisitedChannels } from './nearby-channel.js';
+import { placeNames, usePosition } from './use-position.js';
 
-const positionLifetime = 60_000;
-const placesLifetime = 15 * 60_000;
 const historyDays = 56;
-const round = (degrees: number) => Math.round(degrees * 1000) / 1000;
-
-function matchPlace(client: QueryClient, position: Coordinates, candidates: Channel[]) {
-  const area = { latitude: round(position.latitude), longitude: round(position.longitude) };
-  return client.fetchQuery({
-    queryKey: ['nearby-place', area, candidates],
-    staleTime: placesLifetime,
-    gcTime: placesLifetime,
-    queryFn: () =>
-      callServer<{ names: string[] }>('places/nearby', JSON.stringify(area)).then(
-        ({ names }) => findChannelByPlace(names, candidates) ?? null,
-      ),
-  });
-}
 
 export function useNearbySuggestion() {
   const { gateway, source, user } = useSignedIn();
@@ -31,14 +14,7 @@ export function useNearbySuggestion() {
   const ledger = useCurrentLedger();
   const { data: channels } = useChannels();
   const { locationEnabled, visits } = usePreferences();
-  const { data: position } = useQuery({
-    queryKey: ['position'],
-    queryFn: readPosition,
-    enabled: locationEnabled,
-    staleTime: positionLifetime,
-    refetchOnWindowFocus: true,
-    retry: false,
-  });
+  const position = usePosition();
 
   const { data } = useQuery({
     queryKey: ['nearby', position, visits, ledger?.id, channels],
@@ -51,9 +27,10 @@ export function useNearbySuggestion() {
       const recorded = new Set(mine.filter((entry) => entry.date === today).map((entry) => entry.channelName));
       const candidates = channels!.filter((channel) => !recorded.has(channel.name));
 
-      const visited = findVisitedChannel(position!, visits, candidates);
+      const [visited] = findVisitedChannels(position!, visits, candidates);
       const fromGoogle = !visited && source === 'server' && candidates.length > 0;
-      const channel = visited ?? (fromGoogle ? await matchPlace(client, position!, candidates).catch(() => null) : null);
+      const names = fromGoogle ? await client.fetchQuery(placeNames(position!)).catch(() => []) : [];
+      const channel = visited ?? findChannelsByPlace(names, candidates)[0];
       if (!channel) return null;
 
       const [latest] = mine

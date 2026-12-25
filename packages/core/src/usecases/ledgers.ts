@@ -1,6 +1,7 @@
 import { membershipId, postingId, type Ledger, type LedgerRole, type Membership, type User } from '../domain/entities.js';
 import { DomainError } from '../domain/errors.js';
-import { requireEmail, requireStatementDay, requireText } from '../domain/validation.js';
+import { periodKey, periodRange, type IsoDate } from '../domain/calendar.js';
+import { requireDate, requireEmail, requireStatementDay, requireText } from '../domain/validation.js';
 import { remove, save, type Change } from '../ports/store.js';
 import { personalLedgerId, requireLedger, requireRole, type Dependencies } from './context.js';
 
@@ -60,6 +61,18 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
     });
   };
 
+  const changeClosings = async (
+    userId: string,
+    ledgerId: string,
+    change: (closings: IsoDate[], ledger: Ledger) => IsoDate[],
+  ): Promise<LedgerView> => {
+    const membership = await requireRole(store, userId, ledgerId, 'owner');
+    const current = await requireLedger(store, ledgerId);
+    const ledger = { ...current, closings: change(current.closings, current) };
+    await store.commit([save('ledgers', ledger)]);
+    return toView(ledger, membership);
+  };
+
   return {
     async list(userId: string): Promise<LedgerView[]> {
       const memberships = await store.memberships.find({ where: { userId } });
@@ -72,7 +85,7 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
 
     async create(userId: string, input: LedgerInput): Promise<LedgerView> {
       const fields = validate(input);
-      const ledger: Ledger = { id: createId(), ...fields, inviteCode: fields.shared ? createInviteCode() : null };
+      const ledger: Ledger = { id: createId(), ...fields, closings: [], inviteCode: fields.shared ? createInviteCode() : null };
       const membership: Membership = {
         id: membershipId(ledger.id, userId),
         ledgerId: ledger.id,
@@ -94,9 +107,23 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
         throw new DomainError('conflict', '請先移除其他成員,再改為個人帳本');
       }
       const inviteCode = fields.shared ? (current.inviteCode ?? createInviteCode()) : null;
-      const ledger = { ...current, ...fields, inviteCode };
+      const closings = fields.statementDay === current.statementDay ? current.closings : [];
+      const ledger = { ...current, ...fields, closings, inviteCode };
       await store.commit([save('ledgers', ledger)]);
       return toView(ledger, membership);
+    },
+
+    async close(userId: string, ledgerId: string, date: IsoDate): Promise<LedgerView> {
+      requireDate(date);
+      return changeClosings(userId, ledgerId, (closings, { statementDay }) => {
+        const key = periodKey(date, statementDay);
+        const others = closings.filter((item) => periodKey(item, statementDay) !== key);
+        return date === periodRange(key, statementDay).to ? others : [...others, date].sort();
+      });
+    },
+
+    async reopen(userId: string, ledgerId: string, date: IsoDate): Promise<LedgerView> {
+      return changeClosings(userId, ledgerId, (closings) => closings.filter((item) => item !== date));
     },
 
     async delete(userId: string, ledgerId: string): Promise<void> {

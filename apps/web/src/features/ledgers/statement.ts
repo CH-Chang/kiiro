@@ -1,13 +1,8 @@
-import { addDays, periodKey, periodRange, type LedgerEntry } from '@kiiro/core';
+import { ledgerPeriodOf, previousLedgerPeriod, type Ledger, type LedgerEntry } from '@kiiro/core';
 
-export function recentPeriods(today: string, statementDay: number | null, count = 24): string[] {
-  const keys: string[] = [];
-  let date = today;
-  while (keys.length < count) {
-    const key = periodKey(date, statementDay);
-    keys.push(key);
-    date = addDays(periodRange(key, statementDay).from, -1);
-  }
+export function recentPeriods(today: string, ledger: Pick<Ledger, 'statementDay' | 'closings'>, count = 24): string[] {
+  const keys = [ledgerPeriodOf(today, ledger)];
+  while (keys.length < count) keys.push(previousLedgerPeriod(keys[keys.length - 1], ledger));
   return keys;
 }
 

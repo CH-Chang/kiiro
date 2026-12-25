@@ -1,10 +1,10 @@
-import { postingDate, sourcesOf, statementKey, todayInTaipei, type Card, type Channel, type LedgerView, type PaymentTool, type TransactionInput } from '@kiiro/core';
+import { addDays, postingDate, sourcesOf, statementKey, todayInTaipei, type Card, type Channel, type LedgerView, type PaymentTool, type TransactionInput } from '@kiiro/core';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { Trash2 } from '../../shared/ui/icons.js';
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { formatAmount, formatDay } from '../../shared/format.js';
-import { useAction, useCards, useChannels, useCurrentLedger, useLedgers, usePaymentTools } from '../../shared/queries.js';
+import { useAction, useCards, useChannels, useCurrentLedger, useEntries, useLedgers, usePaymentTools } from '../../shared/queries.js';
 import { useDebounced } from '../../shared/use-debounced.js';
 import { Button } from '../../shared/ui/Button.js';
 import { celebrate } from '../../shared/ui/celebrate.js';
@@ -18,10 +18,14 @@ import { Page, Panel } from '../../shared/ui/Page.js';
 import { balanceSource, usePreferences } from '../../stores/preferences.js';
 import { useSignedIn } from '../../stores/session.js';
 import { rememberVisit } from '../nearby/remember-visit.js';
+import { useNearbyChannels } from '../nearby/use-nearby-channels.js';
 import { AmountWheel } from './AmountWheel.js';
 import { CardRanking } from './CardRanking.js';
+import { ChannelField } from './ChannelField.js';
+import { historyDays, rankCards, rankChannels } from './shortlist.js';
 
 const route = getRouteApi('/record');
+const trialAmount = 1000;
 
 export function RecordPage() {
   const search = route.useSearch();
@@ -127,12 +131,11 @@ interface RecordFormProps {
 }
 
 function RecordForm({ initial, editing, cards, channels, tools, ledgers }: RecordFormProps) {
-  const { gateway } = useSignedIn();
+  const { gateway, user } = useSignedIn();
   const navigate = useNavigate();
   const rememberPayment = usePreferences((state) => state.rememberPayment);
   const [form, setForm] = useState(initial);
   const [amount, setAmount] = useState(initial.amount ? String(initial.amount) : '');
-  const [search, setSearch] = useState('');
   const [deleting, setDeleting] = useState(false);
   const amountId = useId();
   const postedId = useId();
@@ -153,18 +156,30 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
   const cardId = keepsChoice ? form.cardId : usesBalance ? null : (usable[0]?.id ?? null);
   const card = usable.find((item) => item.id === cardId);
   const input = { ...form, amount: Number(amount), cardId };
-  const { note: _, ledgerIds: __, cardId: ___, ...purchase } = input;
+  const isTrial = !(input.amount > 0);
+  const { note: _, ledgerIds: __, cardId: ___, ...purchase } = { ...input, amount: isTrial ? trialAmount : input.amount };
   const settled = useDebounced(JSON.stringify(purchase));
   const quoted: typeof purchase = useMemo(() => JSON.parse(settled), [settled]);
   const comparison = useQuery({
     queryKey: ['comparison', settled],
     queryFn: () => gateway.transactions.compareCards(quoted),
-    enabled: quoted.amount > 0 && usable.length > 0,
+    enabled: usable.length > 0,
     placeholderData: keepPreviousData,
     retry: false,
   });
-  const quotes = quoted.amount > 0 && usable.length ? (comparison.data ?? []) : [];
-  const net = quotes.find((quote) => quote.cardId === input.cardId)?.net ?? input.amount;
+  const quotes = usable.length ? (comparison.data ?? []) : [];
+  const isCurrent = quoted.amount === input.amount && !comparison.isPlaceholderData;
+  const quote = !isCurrent ? undefined : quotes.find((item) => item.cardId === input.cardId);
+  const net = quote?.net ?? input.amount;
+
+  const today = todayInTaipei();
+  const ledger = useCurrentLedger();
+  const { data: history } = useEntries(ledger?.id, { from: addDays(today, -historyDays), to: today });
+  const mine = useMemo(() => (history ?? []).filter((entry) => entry.userId === user.id), [history, user.id]);
+  const { nearby, fromGoogle } = useNearbyChannels(channels);
+  const rankedChannels = useMemo(() => rankChannels(channels, mine, nearby, cards, today), [channels, mine, nearby, cards, today]);
+  const channelName = channels.find((channel) => channel.id === form.channelId)?.name;
+  const rankedCards = rankCards(usable, quotes, mine, channelName, today);
 
   const saving = useAction((api, value: TransactionInput) => api.transactions.save(value), (saved, value) => {
     if (!editing && saved.reward > 0) void celebrate(saved.reward);
@@ -173,9 +188,6 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
   });
   const removing = useAction((api) => api.transactions.delete(form.id));
 
-  const visibleChannels = channels.filter(
-    (channel) => channel.id === form.channelId || channel.name.toLowerCase().includes(search.trim().toLowerCase()),
-  );
   const writable = ledgers.filter((ledger) => ledger.role !== 'viewer' || form.ledgerIds.includes(ledger.id));
 
   const submit = (event: FormEvent) => {
@@ -219,28 +231,12 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
             />
           </Row>
           <Row label="通路">
-            <div className="space-y-2">
-              {channels.length > 8 && (
-                <input
-                  type="search"
-                  aria-label="搜尋通路"
-                  placeholder="搜尋通路"
-                  className="control"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              )}
-              <Choice
-                legend="通路"
-                hideLegend
-                options={[{ id: '', name: '未分類' }, ...visibleChannels]}
-                value={[form.channelId ?? '']}
-                onChange={([channelId]) => update({ channelId: channelId || null })}
-              />
-              <Link to="/channels" className="inline-block py-1 text-xs text-muted underline">
-                管理通路
-              </Link>
-            </div>
+            <ChannelField
+              channels={rankedChannels}
+              selectedId={form.channelId}
+              fromGoogle={fromGoogle}
+              onSelect={(channelId) => update({ channelId })}
+            />
           </Row>
           <Row label="付款">
             <Choice
@@ -286,8 +282,9 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
         <div className="min-w-0 space-y-5 lg:sticky lg:top-20">
           {sources.length > 0 && (
             <Panel title={usesBalance ? '用哪個付' : '這筆刷哪張'}>
+              {isTrial && usable.length > 0 && <p className="mb-1 text-xs text-muted">先以 {formatAmount(trialAmount)} 元試算</p>}
               {usable.length || cardId || usesBalance ? (
-                <CardRanking cards={usable} quotes={quotes} selectedId={cardId} allowsBalance={usesBalance} onSelect={(cardId) => update({ cardId })} />
+                <CardRanking cards={rankedCards} quotes={quotes} selectedId={cardId} allowsBalance={usesBalance} onSelect={(cardId) => update({ cardId })} />
               ) : (
                 <p className="text-sm">
                   還沒有卡片。

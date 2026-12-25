@@ -8,7 +8,7 @@ import {
   postingDate,
   capUsageOn,
   targetProgressOn,
-  trackCaps,
+  trackRewards,
   trackSpend,
   type Purchase,
   type RewardLine,
@@ -94,7 +94,9 @@ const toPurchase = (transaction: Transaction): Purchase => ({
   categoryId: transaction.categoryId ?? undefined,
 });
 
-const isCumulative = (card: Card) => card.caps.length > 0 || card.rules.some((rule) => rule.spendTarget);
+const roundsStatement = (card: Card) => card.rounding.endsWith('-statement');
+
+const isCumulative = (card: Card) => roundsStatement(card) || card.caps.length > 0 || card.rules.some((rule) => rule.spendTarget);
 
 const replayStart = (card: Card, date: IsoDate) =>
   card.rules.reduce((start, { spendTarget, startDate = date, endDate = date }) => {
@@ -109,7 +111,7 @@ const usageOf = (card: Card, transactions: Transaction[], before: (item: Transac
   const usage: RewardUsage = new Map();
   for (const transaction of transactions) {
     trackSpend(usage, card, toPurchase(transaction));
-    if (before(transaction)) trackCaps(usage, transaction.rewards);
+    if (before(transaction)) trackRewards(usage, transaction.rewards);
   }
   return usage;
 };
@@ -117,6 +119,7 @@ const usageOf = (card: Card, transactions: Transaction[], before: (item: Transac
 const affectedBy = (card: Card, changedOn: IsoDate) => {
   const from = replayStart(card, changedOn);
   const followsStatement =
+    roundsStatement(card) ||
     card.caps.some((cap) => cap.period === 'statement') ||
     card.rules.some(({ spendTarget, requirement }) => [spendTarget?.period, requirement?.period].includes('statement'));
   if (!followsStatement) return (item: Transaction) => item.date >= from;
@@ -135,7 +138,7 @@ function replay(card: Card, transactions: Transaction[], changedOn: IsoDate) {
       trackSpend(usage, card, purchase, -1);
       const rewards = calculateRewards(card, purchase, usage);
       trackSpend(usage, card, purchase);
-      trackCaps(usage, rewards);
+      trackRewards(usage, rewards);
       return { ...transaction, rewards };
     });
 }
@@ -330,7 +333,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
       const card = requireOwned(await store.cards.get(cardId), userId, '卡片');
       requireDate(date);
       const usage: RewardUsage = new Map();
-      for (const { rewards } of await store.transactions.find({ where: { cardId } })) trackCaps(usage, rewards);
+      for (const { rewards } of await store.transactions.find({ where: { cardId } })) trackRewards(usage, rewards);
       return Object.fromEntries(card.caps.map((cap) => [cap.id, capUsageOn(usage, cap, card, date)]));
     },
 

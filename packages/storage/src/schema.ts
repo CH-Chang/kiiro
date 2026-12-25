@@ -6,7 +6,7 @@ type Schema = { [K in EntityName]: { [Field in keyof Entities[K]]-?: ColumnType 
 
 export const schema: Schema = {
   users: { id: 'text', googleSubject: 'nullableText', email: 'text', name: 'text', photoUrl: 'nullableText' },
-  ledgers: { id: 'text', name: 'text', shared: 'boolean', statementDay: 'number', inviteCode: 'nullableText' },
+  ledgers: { id: 'text', name: 'text', shared: 'boolean', statementDay: 'number', inviteCode: 'nullableText', closings: 'json' },
   memberships: { id: 'text', ledgerId: 'text', userId: 'text', role: 'text' },
   cards: {
     id: 'text',
@@ -54,6 +54,7 @@ export const schema: Schema = {
 };
 
 export const addedColumns: Partial<Record<EntityName, Record<string, boolean | number | string | null>>> = {
+  ledgers: { closings: '[]' },
   cards: { owned: true, postingDays: 0, kind: 'card' },
   transactions: { postedOn: null },
 };

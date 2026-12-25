@@ -1,4 +1,4 @@
-import type { Card, CardInput } from '@kiiro/core';
+import { addDays, periodRange, statementKey, todayInTaipei, type Card, type CardInput } from '@kiiro/core';
 import { useState, type ChangeEvent } from 'react';
 import { useAction } from '../../shared/queries.js';
 import { FormDialog } from '../../shared/ui/Dialog.js';
@@ -24,6 +24,10 @@ export function CardFormDialog({ initial, card, onClose, onSaved }: CardFormDial
     if (isAccount && saved.kind !== 'account') {
       if (!card) await api.cards.delete(saved.id);
       throw new Error('伺服器版本過舊,不支援帳戶。請更新伺服器。');
+    }
+    if (card && form.rounding !== card.rounding) {
+      const { from } = periodRange(statementKey(todayInTaipei(), card.statementDay), card.statementDay);
+      await api.transactions.recalculate(card.id, form.rounding.endsWith('-statement') ? from : addDays(from, -(card.postingDays ?? 0)));
     }
     return saved;
   }, onSaved);
@@ -65,8 +69,10 @@ export function CardFormDialog({ initial, card, onClose, onSaved }: CardFormDial
           label="回饋尾數"
           value={form.rounding}
           options={[
-            { value: 'round', label: '四捨五入' },
-            { value: 'floor', label: '無條件捨去' },
+            { value: 'round', label: '每筆四捨五入' },
+            { value: 'floor', label: '每筆無條件捨去' },
+            { value: 'round-statement', label: '整期加總後四捨五入' },
+            { value: 'floor-statement', label: '整期加總後無條件捨去' },
           ]}
           onChange={(rounding) => update({ rounding })}
         />

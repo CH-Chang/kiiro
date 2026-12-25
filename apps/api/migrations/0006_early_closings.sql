@@ -1,0 +1,1 @@
+ALTER TABLE "ledgers" ADD COLUMN "closings" TEXT NOT NULL DEFAULT '[]';

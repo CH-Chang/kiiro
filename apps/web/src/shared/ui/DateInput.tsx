@@ -10,12 +10,13 @@ export interface DateInputProps {
   onChange: (date: string) => void;
   id?: string;
   min?: string;
+  max?: string;
   clearable?: boolean;
 }
 
 const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
-export function DateInput({ value, onChange, id, min = '', clearable }: DateInputProps) {
+export function DateInput({ value, onChange, id, min = '', max = '9999', clearable }: DateInputProps) {
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -105,7 +106,7 @@ export function DateInput({ value, onChange, id, min = '', clearable }: DateInpu
                   aria-label={date}
                   aria-pressed={date === value}
                   aria-current={date === today ? 'date' : undefined}
-                  disabled={date < min}
+                  disabled={date < min || date > max}
                   style={index === 0 ? { gridColumnStart: weekdayOf(from) + 1 } : undefined}
                   onClick={() => choose(date)}
                   className="press grid aspect-square place-items-center rounded-md text-sm hover:bg-sunken disabled:opacity-30 aria-[current]:font-bold aria-[current]:underline aria-[current]:underline-offset-4 aria-pressed:bg-ink aria-pressed:text-paper"
@@ -122,7 +123,7 @@ export function DateInput({ value, onChange, id, min = '', clearable }: DateInpu
               ) : (
                 <span />
               )}
-              <Button variant="quiet" disabled={today < min} onClick={() => choose(today)}>
+              <Button variant="quiet" disabled={today < min || today > max} onClick={() => choose(today)}>
                 今天
               </Button>
             </div>

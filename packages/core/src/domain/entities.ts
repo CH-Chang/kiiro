@@ -16,6 +16,7 @@ export interface Ledger {
   name: string;
   shared: boolean;
   statementDay: number | null;
+  closings: IsoDate[];
   inviteCode: string | null;
 }
 

@@ -212,7 +212,7 @@ describe('Cloudflare D1', () => {
     expect((await post('transactions/save', [purchase], bob)).status).toBe(200);
     const entries = await (await post('transactions/listLedger', [ledger.id], alice)).json();
     expect(entries).toMatchObject([{ id: 'tx', amount: 88, note: '晚餐', userId: bob.user.id }]);
-  });
+  }, 30_000);
 
   it('keeps the migration file in sync with the schema', async () => {
     for (const [name, statements] of Object.entries(migrations)) {

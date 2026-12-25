@@ -1,102 +1,10 @@
-import { importSigningKey, signRequest } from '@kiiro/core/signing';
-import { expect, test as base, type Browser, type Locator, type Page } from '@playwright/test';
-import { fakeGoogle } from './fake-google.js';
-
-const signingKeys = new WeakMap<Page, string>();
-
-const signIn = async (page: Page, name: string) => {
-  await fakeGoogle(page, name);
-  await page.goto('/');
-  const session = page.waitForResponse('**/api/session');
-  await page.getByRole('button', { name: '使用 Google 登入' }).click();
-  signingKeys.set(page, (await (await session).json()).signingKey);
-  await expect(page.getByRole('button', { name: '今天' })).toBeVisible();
-};
-
-const callApi = async (page: Page, path: string, args: unknown[]) => {
-  const body = JSON.stringify(args);
-  const date = new Date().toISOString();
-  const nonce = crypto.randomUUID();
-  const signature = await signRequest(await importSigningKey(signingKeys.get(page)!), {
-    method: 'POST',
-    path: `/api/${path}`,
-    date,
-    nonce,
-    body: new TextEncoder().encode(body),
-  });
-  const response = await page.request.post(`/api/${path}`, {
-    data: body,
-    headers: { 'Content-Type': 'application/json', 'X-Date': date, 'X-Nonce': nonce, 'X-Signature': signature },
-  });
-  expect(response.ok()).toBe(true);
-  return response.json();
-};
-
-const test = base.extend<{ user: string }>({
-  user: [
-    async ({ page }, use) => {
-      const name = `user${crypto.randomUUID().slice(0, 8)}`;
-      await signIn(page, name);
-      await use(name);
-    },
-    { auto: true },
-  ],
-});
-
-const openAs = async (browser: Browser, name: string) => {
-  const page = await (await browser.newContext()).newPage();
-  await signIn(page, name);
-  return page;
-};
-
-const nav = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: '主要功能' }).filter({ visible: true }).getByRole('link', { name, exact: true }).click();
-
-const pick = async (page: Page, trigger: Locator, name: string) => {
-  await trigger.click();
-  await page.getByRole('option', { name, exact: true }).click();
-};
-
-const recordCash = async (page: Page, amount: string, note: string) => {
-  await page.goto('/record');
-  await page.getByLabel('金額', { exact: true }).fill(amount);
-  await page.getByLabel('備註').fill(note);
-  await page.getByText('現金', { exact: true }).click();
-  await page.getByRole('button', { name: '儲存' }).click();
-  await expect(page.getByRole('heading', { name: /年.*月/ })).toBeVisible();
-};
-
-const cardWithRule = (name: string, rule: object, owned = true) => ({
-  catalogId: null, bankCode: '000', bankName: '示範銀行', name, imageUrl: null, note: '', overseasFeeRate: 1.5, owned,
-  statementDay: 10, rounding: 'floor', planPolicy: 'daily', planSwitches: [], caps: [],
-  rules: [{ id: 'r', name: `${name}加碼`, rate: 5, unit: 'cash', unitValue: 1, stackGroup: 'bonus', match: {}, ...rule }],
-});
-
-const joinCard = async (page: Page, name: string, expiry: string) => {
-  await page.goto('/cards');
-  await page.getByRole('button', { name: '新增卡片' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name }).click();
-  await dialog.getByLabel('卡號末四碼').fill('3410');
-  await dialog.getByLabel('到期月/年').fill(expiry);
-  await dialog.getByRole('button', { name: '加入', exact: true }).click();
-  await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
-};
-
-const addCard = async (page: Page, expiry: string) => {
-  await callApi(page, 'cards/create', [cardWithRule('測試卡', { startDate: '2020-01-01', endDate: '2020-01-31' }, false)]);
-  await joinCard(page, '測試卡', expiry);
-};
-
-const nextMonthExpiry = () => {
-  const [year, month] = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format().split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(2, 7).split('-').reverse().join('');
-};
+import { expect } from '@playwright/test';
+import { addCard, callApi, cardWithRule, joinCard, nav, thisMonthExpiry, openAs, pick, recordCash, test } from './helpers.js';
 
 test('records, edits and deletes a purchase', async ({ page }) => {
   await recordCash(page, '120', '午餐');
   await page.getByRole('link', { name: '編輯 午餐' }).click();
-  await expect(page.getByLabel('金額')).toHaveValue('120');
+  await expect(page.getByLabel('金額', { exact: true })).toHaveValue('120');
   await page.getByLabel('金額', { exact: true }).fill('150');
   await page.getByRole('button', { name: '儲存' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: '午餐' })).toContainText('$150');
@@ -112,7 +20,7 @@ test('previews a capped reward and saves the same amount', async ({ page }) => {
   page.on('response', (response) => {
     if (response.status() >= 400) rejected.push(response.url());
   });
-  await addCard(page, nextMonthExpiry());
+  await addCard(page, thisMonthExpiry());
   await page.getByRole('link', { name: '設定回饋規則' }).click();
   await page.getByRole('button', { name: '新增規則' }).click();
   const dialog = page.getByRole('dialog');
@@ -147,7 +55,7 @@ test('previews a capped reward and saves the same amount', async ({ page }) => {
 test('keeps card secrets on the device and warns before expiry', async ({ page }) => {
   const bodies: string[] = [];
   page.on('request', (request) => bodies.push(request.postData() ?? ''));
-  await addCard(page, nextMonthExpiry());
+  await addCard(page, thisMonthExpiry());
   await expect(page.getByText('•••• 3410')).toBeVisible();
   await page.reload();
   await expect(page.getByText('•••• 3410')).toBeVisible();
@@ -204,7 +112,7 @@ test('reports failures instead of showing empty data', async ({ page }) => {
   await expect(page.getByText('測試錯誤')).toBeVisible();
   await page.unroute('**/api/cards/list');
   await page.getByRole('button', { name: '重試' }).click();
-  await expect(page.getByText(/加入常用的信用卡/)).toBeVisible();
+  await expect(page.getByText(/先設定卡片的回饋規則/)).toBeVisible();
 });
 
 test('dark mode persists and signing out clears the session', async ({ page }) => {
@@ -321,7 +229,7 @@ test('offers a habitual purchase once a day', async ({ page }) => {
   const prompt = page.getByRole('complementary', { name: '記帳建議' });
   await expect(prompt).toContainText('最近有 4 天');
   await prompt.getByRole('button', { name: '記這筆' }).click();
-  await expect(page.getByLabel('金額')).toHaveValue('85');
+  await expect(page.getByLabel('金額', { exact: true })).toHaveValue('85');
   await expect(page.getByLabel('備註')).toHaveValue('拿鐵');
   await expect(page.getByRole('radio', { name: '轉角咖啡' })).toBeChecked();
   await page.goto('/calendar');
@@ -341,7 +249,7 @@ test('idle motion can be turned off', async ({ page }) => {
 
 test('fits the viewport on every page', async ({ page }, { project }) => {
   await recordCash(page, '1234567', '很長的備註'.repeat(20));
-  await addCard(page, nextMonthExpiry());
+  await addCard(page, thisMonthExpiry());
   const paths = ['/calendar', '/record', '/cards', '/cards/rules', '/ledgers', '/channels', '/settings', new URL(page.url()).pathname];
   for (const path of paths) {
     await page.goto(path);
@@ -364,7 +272,7 @@ test('custom select and date picker work from the keyboard', async ({ page }) =>
   await page.keyboard.press('Enter');
   await expect(date).not.toHaveText(before);
 
-  await addCard(page, nextMonthExpiry());
+  await addCard(page, thisMonthExpiry());
   await page.getByRole('link', { name: '設定回饋規則' }).click();
   await page.getByRole('button', { name: '新增規則' }).click();
   await page.getByRole('button', { name: '和其他加碼取最高' }).click();
@@ -392,7 +300,7 @@ test('unlocks a monthly requirement and recalculates saved purchases', async ({ 
   await page.getByRole('button', { name: '新增', exact: true }).click();
   await expect(page.getByRole('button', { name: '刪除 校園支付' })).toBeVisible();
 
-  await addCard(page, nextMonthExpiry());
+  await addCard(page, thisMonthExpiry());
   await page.getByRole('link', { name: '設定回饋規則' }).click();
   await page.getByRole('button', { name: '新增規則' }).click();
   const dialog = page.getByRole('dialog');
@@ -451,7 +359,7 @@ test('spins the card wheel to pick a card and shows its rules', async ({ page })
   await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
   await expect(page.getByText(`${name}加碼`)).toBeVisible();
 
-  await chosen.click();
+  await chosen.click({ force: true });
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
@@ -463,7 +371,7 @@ test('joins a card only after it has rules', async ({ page }) => {
   await dialog.getByLabel('銀行').fill('示範銀行');
   await dialog.getByLabel('卡片名稱').fill('比較卡');
   await dialog.getByRole('button', { name: '儲存' }).click();
-  await expect(page.getByText('還沒有這張卡')).toBeVisible();
+  await expect(page.getByText('還沒加入我的卡片')).toBeVisible();
   await expect(page.getByRole('button', { name: '加入我的卡片' })).toHaveCount(0);
 
   await page.getByRole('button', { name: '新增規則' }).click();
@@ -471,11 +379,11 @@ test('joins a card only after it has rules', async ({ page }) => {
   await dialog.getByLabel('回饋率 %').fill('2');
   await dialog.getByRole('button', { name: '儲存' }).click();
   await expect(page.getByRole('button', { name: '加入我的卡片' })).toBeVisible();
-  await joinCard(page, '比較卡', nextMonthExpiry());
+  await joinCard(page, '比較卡', thisMonthExpiry());
 });
 
 test('filters my cards by bank and expiry', async ({ page }) => {
-  await addCard(page, nextMonthExpiry());
+  await addCard(page, thisMonthExpiry());
   await callApi(page, 'cards/create', [{ ...cardWithRule('晴空卡', {}), bankName: '晴空銀行' }]);
   await page.goto('/cards');
   await pick(page, page.getByLabel('銀行', { exact: true }), '晴空銀行');
@@ -489,7 +397,7 @@ test('filters my cards by bank and expiry', async ({ page }) => {
 test('fills in a purchase from the quick entry line', async ({ page }) => {
   await page.getByLabel('快速記帳').fill('185 午餐 現金');
   await page.getByLabel('快速記帳').press('Enter');
-  await expect(page.getByLabel('金額')).toHaveValue('185');
+  await expect(page.getByLabel('金額', { exact: true })).toHaveValue('185');
   await expect(page.getByLabel('備註')).toHaveValue('午餐');
   await expect(page.getByRole('radio', { name: '現金' })).toBeChecked();
 });

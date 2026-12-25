@@ -11,7 +11,7 @@
     "build:standalone": "node scripts/build-standalone.mjs",
     "preview": "vite preview",
     "test": "vitest run --pool=threads",
-    "test:e2e": "pnpm run build:standalone && playwright test"
+    "test:e2e": "pnpm --filter @kiiro/web... --filter @kiiro/api... build && pnpm run build:standalone && playwright test"
   },
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "11.0.0",

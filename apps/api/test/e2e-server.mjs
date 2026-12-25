@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { createMemoryStore } from '@kiiro/storage/memory';
+import { createMemoryAgentGrants } from '@kiiro/storage/memory/agent-grants';
 import { createMemoryNonceGuard } from '@kiiro/storage/memory/nonce-guard';
 import { Hono } from 'hono';
 import { createApp } from '../dist/app.js';
@@ -13,6 +14,7 @@ server.route(
   createApp({
     store: createMemoryStore(),
     claimNonce: createMemoryNonceGuard(),
+    agentGrants: createMemoryAgentGrants(),
     verifyIdentity: async (name) => ({
       subject: name,
       email: `${name}@example.com`,

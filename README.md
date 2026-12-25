@@ -97,7 +97,7 @@ pnpm deploy:worker
 | 流程 | 觸發 | 結果 |
 |---|---|---|
 | `pages.yml` | 推送 `master` 的網頁改動,或手動 | 發佈到 GitHub Pages |
-| `apk.yml` | 推送 `v*` 標籤,或手動 | 正式簽章的 APK,保留 7 天 |
+| `apk.yml` | 推送 `v*` 標籤,或手動 | 正式簽章的 APK,發佈到 Releases;手動執行時版本為 `v1.0.<執行編號>` |
 
 先在 repo 的 Settings → Pages 把來源設為 GitHub Actions。
 

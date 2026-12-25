@@ -6,16 +6,18 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: apk
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      VERSION_NAME: ${{ github.ref_type == 'tag' && github.ref_name || format('v1.0.{0}', github.run_number) }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -42,11 +44,9 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: ${{ github.ref_name }}
-      - uses: actions/upload-artifact@v7
-        with:
-          name: kiiro-apk
-          path: apps/web/android/app/build/outputs/apk/release/app-release.apk
-          retention-days: 7
-          compression-level: 0
-          if-no-files-found: error
+      - name: Publish release
+        run: |
+          mv apps/web/android/app/build/outputs/apk/release/app-release.apk "kiiro-$VERSION_NAME.apk"
+          gh release create "$VERSION_NAME" "kiiro-$VERSION_NAME.apk" --target "$GITHUB_SHA" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

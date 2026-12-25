@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "catalog": "node scripts/build-catalog.mjs",
-    "dev": "pnpm catalog && vite",
-    "build": "pnpm catalog && tsc && vite build",
+    "dev": "pnpm run catalog && vite",
+    "build": "pnpm run catalog && tsc && vite build",
     "build:standalone": "node scripts/build-standalone.mjs",
     "preview": "vite preview",
     "test": "vitest run --pool=threads",
-    "test:e2e": "pnpm build:standalone && playwright test"
+    "test:e2e": "pnpm run build:standalone && playwright test"
   },
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "11.0.0",

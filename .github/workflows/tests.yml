@@ -1,0 +1,49 @@
+name: Tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - apps/**
+      - packages/**
+      - pnpm-lock.yaml
+      - .github/workflows/tests.yml
+      - '!apps/web/android/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm exec turbo run test --concurrency=1
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [phone, tablet, desktop]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm --filter "@kiiro/web" exec playwright install --with-deps chromium-headless-shell
+      - run: pnpm --filter "@kiiro/web" test:e2e --project=${{ matrix.project }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-${{ matrix.project }}
+          path: apps/web/test-results
+          retention-days: 3

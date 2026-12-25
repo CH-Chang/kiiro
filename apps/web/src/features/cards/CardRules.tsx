@@ -1,0 +1,115 @@
+import type { Card, CardInput, RewardRule } from '@kiiro/core';
+import { useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useAction, useCategories, useChannels, usePaymentTools } from '../../shared/queries.js';
+import { Button, IconButton } from '../../shared/ui/Button.js';
+import { FormDialog } from '../../shared/ui/Dialog.js';
+import { EmptyState } from '../../shared/ui/Feedback.js';
+import { Pencil, Plus, Trash2 } from '../../shared/ui/icons.js';
+import { Panel } from '../../shared/ui/Page.js';
+import { toInput } from './card-input.js';
+import type { CardSecrets } from './card-secrets.js';
+import { CardFormDialog } from './CardFormDialog.js';
+import { PlanChoice } from './PlanChoice.js';
+import { RecalculateDialog } from './RecalculateDialog.js';
+import { describeCap } from './rule-text.js';
+import { RuleDialog } from './RuleDialog.js';
+import { RuleList } from './RuleList.js';
+
+type OpenDialog = { type: 'edit' | 'delete' | 'recalculate' } | { type: 'rule'; rule?: RewardRule } | null;
+
+export function CardRules({ card, secret }: { card: Card; secret?: CardSecrets }) {
+  const navigate = useNavigate();
+  const [dialog, setDialog] = useState<OpenDialog>(null);
+  const { data: channels = [] } = useChannels();
+  const { data: categories = [] } = useCategories();
+  const { data: tools = [] } = usePaymentTools();
+  const close = () => setDialog(null);
+  const saving = useAction((api, input: CardInput) => api.cards.update(card.id, input), close);
+  const removing = useAction((api) => api.cards.delete(card.id));
+
+  return (
+    <div className="rise min-w-0 space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="text-2xl font-bold">{card.name}</h2>
+          <p className="text-sm text-muted">
+            {card.bankName} · {card.owned ? '我有這張卡' : '還沒有這張卡'}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button onClick={() => setDialog({ type: 'edit' })}>
+            <Pencil size={15} aria-hidden />
+            編輯卡片
+          </Button>
+          <IconButton label="刪除卡片與規則" onClick={() => setDialog({ type: 'delete' })}>
+            <Trash2 size={17} />
+          </IconButton>
+        </div>
+      </header>
+
+      <PlanChoice card={card} />
+
+      <Panel
+        title={card.rules.length ? `${card.rules.length} 條回饋規則` : '回饋規則'}
+        action={
+          <div className="flex gap-1">
+            {card.owned && (
+              <Button variant="quiet" onClick={() => setDialog({ type: 'recalculate' })}>
+                重新計算
+              </Button>
+            )}
+            <Button onClick={() => setDialog({ type: 'rule' })}>
+              <Plus size={16} aria-hidden />
+              新增規則
+            </Button>
+          </div>
+        }
+      >
+        {card.rules.length ? (
+          <RuleList
+            card={card}
+            rules={card.rules}
+            renderCap={(cap, rule) => <span className="text-muted">{describeCap(cap, rule.unit)}</span>}
+            renderAction={(rule) => (
+              <IconButton label={`編輯 ${rule.name}`} onClick={() => setDialog({ type: 'rule', rule })}>
+                <Pencil size={15} />
+              </IconButton>
+            )}
+          />
+        ) : (
+          <EmptyState title="依銀行官網設定回饋,例如「LINE Pay 3%,每月上限 200 元」。" />
+        )}
+      </Panel>
+
+      {dialog?.type === 'edit' && (
+        <CardFormDialog initial={toInput(card)} card={card} secrets={secret} onClose={close} onSaved={close} />
+      )}
+      {dialog?.type === 'rule' && (
+        <RuleDialog
+          card={toInput(card)}
+          rule={dialog.rule}
+          names={{ channels, categories, tools }}
+          busy={saving.isPending}
+          error={saving.error}
+          onClose={close}
+          onSave={saving.mutate}
+        />
+      )}
+      {dialog?.type === 'recalculate' && <RecalculateDialog card={card} onClose={close} />}
+      {dialog?.type === 'delete' && (
+        <FormDialog
+          title="刪除卡片與規則"
+          submitLabel="刪除"
+          danger
+          busy={removing.isPending}
+          error={removing.error}
+          onClose={close}
+          onSubmit={() => removing.mutate(undefined, { onSuccess: () => navigate({ to: '/cards/rules' }) })}
+        >
+          <p>{card.owned && '這張卡也會從我的卡片移除。'}已記錄的支出與回饋會保留。</p>
+        </FormDialog>
+      )}
+    </div>
+  );
+}

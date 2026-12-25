@@ -1,14 +1,14 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { PaymentNotifications, type DetectedPayment } from '../../platform/native-plugins.js';
-import { useCards, useChannels } from '../../shared/queries.js';
+import { useOwnedCards, useChannels } from '../../shared/queries.js';
 import { useCardSecrets } from '../cards/use-card-secrets.js';
 import { lastFourOf, toRecordSearch } from './to-record.js';
 
 export default function PaymentPrompt() {
   const navigate = useNavigate();
   const { data: channels } = useChannels();
-  const { data: cards } = useCards();
+  const { data: cards } = useOwnedCards();
   const { data: secrets } = useCardSecrets(cards);
   const [payment, setPayment] = useState<DetectedPayment>();
 

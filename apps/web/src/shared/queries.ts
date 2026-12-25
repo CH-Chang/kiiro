@@ -1,4 +1,4 @@
-import type { Gateway, IsoDate } from '@kiiro/core';
+import type { Card, Gateway, IsoDate } from '@kiiro/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePreferences } from '../stores/preferences.js';
 import { useSignedIn } from '../stores/session.js';
@@ -42,9 +42,19 @@ export function useEntries(ledgerId: string | undefined, period?: { from: IsoDat
   });
 }
 
+const listCards = async (gateway: Gateway) =>
+  (await gateway.cards.list()).map((card) => ({ ...card, owned: card.owned ?? true }));
+
 export function useCards() {
   const { gateway } = useSignedIn();
-  return useQuery({ queryKey: ['cards'], queryFn: () => gateway.cards.list() });
+  return useQuery({ queryKey: ['cards'], queryFn: () => listCards(gateway) });
+}
+
+const ownedOnly = (cards: Card[]) => cards.filter((card) => card.owned);
+
+export function useOwnedCards() {
+  const { gateway } = useSignedIn();
+  return useQuery({ queryKey: ['cards'], queryFn: () => listCards(gateway), select: ownedOnly });
 }
 
 export function useChannels() {

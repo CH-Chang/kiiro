@@ -30,12 +30,12 @@ export function createFakeGoogle() {
           const { sheetId, title } = request.addSheet.properties;
           sheets.set(sheetId, { title, rows: [] });
         }
-        const append = request.updateCells
-          ? { sheetId: request.updateCells.start.sheetId, rows: request.updateCells.rows }
-          : request.appendCells;
-        if (append) {
-          sheets.get(append.sheetId)!.rows.push(...append.rows.map((row: { values: CellData[] }) => row.values.map(read)));
+        const toRows = (rows: { values: CellData[] }[]) => rows.map((row) => row.values.map(read));
+        if (request.updateCells) {
+          const { start, rows } = request.updateCells;
+          sheets.get(start.sheetId)!.rows.splice(start.rowIndex, rows.length, ...toRows(rows));
         }
+        if (request.appendCells) sheets.get(request.appendCells.sheetId)!.rows.push(...toRows(request.appendCells.rows));
       }
       return Response.json({});
     }

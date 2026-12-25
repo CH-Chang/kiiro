@@ -44,7 +44,8 @@ export function RecordPage() {
     if (id) return existing.data;
     if (!cards.data || !ledgers.data) return undefined;
     const cardId = search.cardId ?? remembered.cardId;
-    const card = cards.data.find((item) => item.id === cardId) ?? cards.data[0];
+    const owned = cards.data.filter((item) => item.owned);
+    const card = owned.find((item) => item.id === cardId) ?? owned[0];
     const writable = ledgers.data.filter((ledger) => ledger.role !== 'viewer');
     const ledger = writable.find((item) => item.id === current?.id) ?? writable[0];
     return {
@@ -78,7 +79,7 @@ export function RecordPage() {
                             key={initial.id}
                             initial={initial}
                             editing={Boolean(id)}
-                            cards={cardList}
+                            cards={cardList.filter((card) => card.owned || card.id === initial.cardId)}
                             channels={channelList}
                             tools={toolList}
                             ledgers={ledgerList}

@@ -1,11 +1,11 @@
 import { expiryStatus, todayInTaipei } from '@kiiro/core';
 import { Link } from '@tanstack/react-router';
 import { CalendarClock } from '../../shared/ui/icons.js';
-import { useCards } from '../../shared/queries.js';
+import { useOwnedCards } from '../../shared/queries.js';
 import { useCardSecrets } from './use-card-secrets.js';
 
 export function ExpiryNotice() {
-  const { data: cards } = useCards();
+  const { data: cards } = useOwnedCards();
   const { data: secrets } = useCardSecrets(cards);
   const today = todayInTaipei();
   const expiring = (cards ?? [])

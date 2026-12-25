@@ -147,7 +147,10 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     if (tool.needsCard && !input.cardId) throw new DomainError('invalid', `${tool.name}需要選擇信用卡`);
 
     const card = tool.needsCard ? requireOwned(await store.cards.get(input.cardId!), userId, '卡片') : null;
-    if (card?.archived && current?.cardId !== card.id) throw new DomainError('invalid', '此卡片已移除');
+    if (card && current?.cardId !== card.id) {
+      if (card.archived) throw new DomainError('invalid', '此卡片已移除');
+      if (!card.owned) throw new DomainError('invalid', '請先把這張卡加入我的卡片');
+    }
     const channel = await findChannel(userId, input.channelId, current);
 
     const amount = requireAmount(input.amount);
@@ -193,12 +196,12 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
 
   return {
     async compareCards(userId: string, input: Omit<TransactionInput, 'ledgerIds' | 'note' | 'cardId'>): Promise<RewardQuote[]> {
-      const [existing, owned] = await Promise.all([
+      const [existing, saved] = await Promise.all([
         store.transactions.get(input.id),
         store.cards.find({ where: { userId } }),
       ]);
       const current = existing && requireOwned(existing, userId, '交易');
-      const cards = owned.filter((card) => !card.archived || card.id === current?.cardId);
+      const cards = saved.filter((card) => (card.owned && !card.archived) || card.id === current?.cardId);
       if (!cards.length) return [];
 
       const cardIds = cards.map((card) => card.id);
@@ -279,7 +282,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
         store.transactions.find({ where: { userId }, range: { field: 'date', from } }),
         store.channels.find({ where: { userId } }),
         store.paymentTools.find({ where: { userId } }),
-        store.cards.find({ where: { userId, archived: false } }),
+        store.cards.find({ where: { userId, archived: false, owned: true } }),
       ]);
       const usable = new Set([...channels, ...tools, ...cards, ...paymentTools].map((item) => item.id));
       const isUsable = ({ channelId, paymentToolId, cardId }: Transaction) =>

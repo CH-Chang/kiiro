@@ -1,14 +1,22 @@
-import { collections, columnsOf } from '../schema.js';
+import { addedColumns, collections, columnsOf } from '../schema.js';
 import type { GoogleRequest } from './client.js';
 
 const driveFiles = 'https://www.googleapis.com/drive/v3/files';
 export const spreadsheets = 'https://sheets.googleapis.com/v4/spreadsheets';
 export const deletedColumn = '_deleted';
 
-export const headersOf = (collection: (typeof collections)[number]) => [
-  ...Object.keys(columnsOf(collection)),
-  deletedColumn,
-];
+export const headersOf = (collection: (typeof collections)[number]) => {
+  const added = Object.keys(addedColumns[collection] ?? {});
+  return [...Object.keys(columnsOf(collection)).filter((name) => !added.includes(name)), deletedColumn, ...added];
+};
+
+export const headerUpdate = (title: (typeof collections)[number]) => ({
+  updateCells: {
+    start: { sheetId: sheetIdOf(title), rowIndex: 0, columnIndex: 0 },
+    rows: [{ values: headersOf(title).map((stringValue) => ({ userEnteredValue: { stringValue } })) }],
+    fields: 'userEnteredValue',
+  },
+});
 
 export async function findSpreadsheet(request: GoogleRequest): Promise<string | null> {
   const query = new URLSearchParams({
@@ -46,14 +54,10 @@ export async function prepareSpreadsheet(request: GoogleRequest, id: string): Pr
   const missing = collections.filter((collection) => !existing.has(collection));
   if (!missing.length) return;
   await request(`${spreadsheets}/${id}:batchUpdate`, {
-    requests: missing.flatMap((title) => {
-      const sheetId = sheetIdOf(title);
-      const values = headersOf(title).map((stringValue) => ({ userEnteredValue: { stringValue } }));
-      return [
-        { addSheet: { properties: { sheetId, title, gridProperties: { frozenRowCount: 1 } } } },
-        { updateCells: { start: { sheetId, rowIndex: 0, columnIndex: 0 }, rows: [{ values }], fields: 'userEnteredValue' } },
-      ];
-    }),
+    requests: missing.flatMap((title) => [
+      { addSheet: { properties: { sheetId: sheetIdOf(title), title, gridProperties: { frozenRowCount: 1 } } } },
+      headerUpdate(title),
+    ]),
   });
 }
 

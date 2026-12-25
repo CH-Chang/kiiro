@@ -114,4 +114,14 @@ export const createSqlStore = (driver: SqlDriver): Store => ({
   },
 });
 
-export const migrate = (driver: SqlDriver) => driver.batch(Object.values(migrations).flat().map((sql) => ({ sql, params: [] })));
+export async function migrate(driver: SqlDriver) {
+  await driver.batch([{ sql: 'CREATE TABLE IF NOT EXISTS "migrations" ("name" TEXT PRIMARY KEY NOT NULL)', params: [] }]);
+  const applied = new Set((await driver.all({ sql: 'SELECT "name" FROM "migrations"', params: [] })).map(({ name }) => name));
+  for (const [name, statements] of Object.entries(migrations)) {
+    if (applied.has(name)) continue;
+    await driver.batch([
+      ...statements.map((sql) => ({ sql, params: [] })),
+      { sql: `INSERT INTO "migrations" ("name") VALUES (${driver.dialect.placeholder(1)})`, params: [name] },
+    ]);
+  }
+}

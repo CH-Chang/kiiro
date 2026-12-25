@@ -24,7 +24,7 @@ export default function PaymentNotificationsPanel() {
       setEditing(null);
     },
   });
-  const allowing = useMutation({ mutationFn: () => PaymentNotifications.allowPrompts(), onSuccess: refresh });
+  const allowing = useMutation({ mutationFn: () => PaymentNotifications.allowPrompts({ openSettings: true }), onSuccess: refresh });
 
   useEffect(() => {
     const onReturn = () => {

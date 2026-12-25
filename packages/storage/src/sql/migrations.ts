@@ -1,5 +1,5 @@
 import type { EntityName } from '@kiiro/core';
-import { schema, type ColumnType } from '../schema.js';
+import { addedColumns, schema, type ColumnType } from '../schema.js';
 
 const sqlTypes: Record<ColumnType, string> = {
   text: 'TEXT',
@@ -27,9 +27,9 @@ const indexes: { table: EntityName; fields: string[]; unique?: boolean }[] = [
 
 const initial = [
   ...Object.entries(schema).map(([table, columns]) => {
-    const definitions = Object.entries(columns).map(
-      ([name, type]) => `"${name}" ${sqlTypes[type]}${name === 'id' ? ' PRIMARY KEY NOT NULL' : ''}`,
-    );
+    const definitions = Object.entries(columns)
+      .filter(([name]) => !(name in (addedColumns[table as EntityName] ?? {})))
+      .map(([name, type]) => `"${name}" ${sqlTypes[type]}${name === 'id' ? ' PRIMARY KEY NOT NULL' : ''}`);
     return `CREATE TABLE IF NOT EXISTS "${table}" (${definitions.join(', ')})`;
   }),
   'CREATE TABLE IF NOT EXISTS "nonces" ("id" TEXT PRIMARY KEY NOT NULL, "expiresAt" DOUBLE PRECISION NOT NULL)',
@@ -45,4 +45,5 @@ export const migrations: Record<string, readonly string[]> = {
     'CREATE TABLE IF NOT EXISTS "agentGrants" ("id" TEXT PRIMARY KEY NOT NULL, "userId" TEXT NOT NULL, "name" TEXT NOT NULL, "createdAt" DOUBLE PRECISION NOT NULL, "code" TEXT UNIQUE)',
     'CREATE INDEX IF NOT EXISTS "agentGrants_userId" ON "agentGrants" ("userId")',
   ],
+  '0003_owned_cards': ['ALTER TABLE "cards" ADD COLUMN "owned" INTEGER NOT NULL DEFAULT 1'],
 };

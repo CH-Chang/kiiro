@@ -12,6 +12,7 @@ const card: Card = {
   imageUrl: null,
   note: '',
   archived: false,
+  owned: true,
   overseasFeeRate: 1.5,
   statementDay: 10,
   rounding: 'floor',

@@ -2,7 +2,7 @@ import { fallbackCategoryId, presetCategories, rulesForChannel, todayInTaipei, t
 import { Link } from '@tanstack/react-router';
 import { Pencil, Plus, Trash2 } from '../../shared/ui/icons.js';
 import { useState } from 'react';
-import { useAction, useCards, useCategories, useChannels, usePaymentTools } from '../../shared/queries.js';
+import { useAction, useOwnedCards, useCategories, useChannels, usePaymentTools } from '../../shared/queries.js';
 import { describeCap, describeRule } from '../cards/rule-text.js';
 import { Button, IconButton } from '../../shared/ui/Button.js';
 import { CategoryIcon, categoryIconNames } from '../../shared/ui/CategoryIcon.js';
@@ -17,7 +17,7 @@ type OpenDialog = { type: 'channel'; channel?: Channel } | { type: 'delete' | 'r
 export function ChannelsPage() {
   const channels = useChannels();
   const { data: categories = [] } = useCategories();
-  const { data: cards = [] } = useCards();
+  const { data: cards = [] } = useOwnedCards();
   const [search, setSearch] = useState('');
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const close = () => setDialog(null);

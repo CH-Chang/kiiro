@@ -1,8 +1,8 @@
 import { DomainError, type Change, type EntityName, type Repository, type Store } from '@kiiro/core';
 import { createMemoryStore } from '../memory/memory-store.js';
-import { collections, columnsOf } from '../schema.js';
+import { addedColumns, collections, columnsOf } from '../schema.js';
 import type { GoogleRequest } from './client.js';
-import { deletedColumn, headersOf, sheetIdOf, spreadsheets } from './spreadsheet.js';
+import { deletedColumn, headersOf, headerUpdate, sheetIdOf, spreadsheets } from './spreadsheet.js';
 
 type Cell = string | number | boolean;
 type Entity = { id: string };
@@ -27,6 +27,8 @@ const toRow = (change: Change) => {
 function toChanges(collection: EntityName, [headers = [], ...rows]: Cell[][]): Change[] {
   const positions = new Map(headers.map((header, index) => [String(header), index]));
   const columns = Object.entries(columnsOf(collection));
+  const defaults = addedColumns[collection] ?? {};
+  const latest = new Map<Cell, Record<string, unknown>>();
   const read = (row: Cell[], field: string) => {
     const value = row[positions.get(field) ?? -1];
     return value === undefined || value === '' ? null : value;
@@ -37,12 +39,13 @@ function toChanges(collection: EntityName, [headers = [], ...rows]: Cell[][]): C
     if (read(row, deletedColumn) === true) return [{ type: 'remove', collection, id: String(id) }];
     const entity = Object.fromEntries(
       columns.map(([field, type]) => {
-        const value = read(row, field);
+        const value = read(row, field) ?? (field in defaults ? (latest.get(id)?.[field] ?? defaults[field]) : null);
         if (type === 'text') return [field, String(value ?? '')];
         if (type === 'nullableText') return [field, value === null ? null : String(value)];
         return [field, type === 'json' && value !== null ? JSON.parse(String(value)) : value];
       }),
     );
+    latest.set(id, entity);
     return [{ type: 'save', collection, entity } as unknown as Change];
   });
 }
@@ -57,6 +60,10 @@ export function createSheetsStore(request: GoogleRequest, spreadsheetId: string,
     const { valueRanges } = await request<{ valueRanges: { values?: Cell[][] }[] }>(
       `${spreadsheets}/${spreadsheetId}/values:batchGet?${query}`,
     );
+    const outdated = collections.filter((name, index) => (valueRanges[index].values?.[0]?.length ?? 0) < headersOf(name).length);
+    if (outdated.length) {
+      await request(`${spreadsheets}/${spreadsheetId}:batchUpdate`, { requests: outdated.map(headerUpdate) });
+    }
     const store = createMemoryStore();
     await store.commit(collections.flatMap((name, index) => toChanges(name, valueRanges[index].values ?? [])));
     return store;

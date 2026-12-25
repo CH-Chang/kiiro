@@ -45,7 +45,7 @@ export interface PaymentNotificationsPlugin {
   takePending(): Promise<{ payment?: DetectedPayment }>;
   status(): Promise<{ listening: boolean; canPrompt: boolean }>;
   openListenerSettings(): Promise<void>;
-  allowPrompts(): Promise<void>;
+  allowPrompts(options?: { openSettings: boolean }): Promise<void>;
   getRules(): Promise<{ rules?: PaymentRule[] }>;
   setRules(options: { rules: PaymentRule[] }): Promise<void>;
   match(options: PaymentPatterns & { text: string }): Promise<PaymentMatch>;

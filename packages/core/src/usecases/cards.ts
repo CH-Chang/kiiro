@@ -21,6 +21,7 @@ const validate = (input: CardInput): CardInput => {
     planSwitches: input.planSwitches,
     rules: input.rules,
     caps: input.caps,
+    owned: input.owned,
   };
 };
 

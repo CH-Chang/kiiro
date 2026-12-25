@@ -28,6 +28,23 @@ describe('google sheets store', () => {
     expect(google.state.requests).toBe(2);
   });
 
+  it('adds new columns to an older spreadsheet and keeps its cards', async () => {
+    const google = await createFakeSheetsStore();
+    const sheet = [...google.sheets.values()].find(({ title }) => title === 'cards')!;
+    const old = sheet.rows[0].filter((name) => name !== 'owned');
+    const row = old.map((name) => ({ id: 'old', name: '舊卡', archived: false, _deleted: false })[String(name)] ?? '');
+    sheet.rows = [old, row];
+    const cards = await google.open().cards.find({ where: { owned: true } });
+    expect(cards).toMatchObject([{ id: 'old', name: '舊卡' }]);
+    expect(sheet.rows[0]).toEqual([...old, 'owned']);
+
+    await google.open().commit([save('cards', { ...cards[0], owned: false })]);
+    expect((await google.open().cards.get('old'))?.owned).toBe(false);
+
+    sheet.rows.push(row);
+    expect((await google.open().cards.get('old'))?.owned).toBe(false);
+  });
+
   it('does not show data that failed to save', async () => {
     const google = await createFakeSheetsStore();
     const store = google.open();

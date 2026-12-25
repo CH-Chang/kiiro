@@ -3,6 +3,8 @@
   "name": "kiiro",
   "main": "src/worker.ts",
   "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "routes": [{ "pattern": "kiiro.0000886.xyz", "custom_domain": true }],
   "vars": {
     "GOOGLE_CLIENT_ID": "1049825742278-ijj0k9n8rvqi6fo18v2sclda8bg1ksiu.apps.googleusercontent.com",
     "WEB_ORIGINS": "https://ch-chang.github.io"

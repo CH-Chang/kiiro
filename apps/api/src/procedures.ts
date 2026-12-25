@@ -30,6 +30,7 @@ const match = z.object({
 });
 
 const card = z.object({
+  owned: z.boolean().default(true),
   catalogId: id.nullable(),
   bankCode: text,
   bankName: text,

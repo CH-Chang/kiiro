@@ -31,7 +31,7 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 | `transactions` | `listLedger` | `帳本 id`, `{"from","to"}` | 帳本在一段期間的帳目 |
 | `transactions` | `get` | `帳目 id` | 單筆帳目 |
 | `transactions` | `suggest` | | 依習慣推薦的消費 |
-| `transactions` | `compareCards` | `消費` | 每張卡的回饋明細;`net` 是實付金額,越低越划算 |
+| `transactions` | `compareCards` | `消費` | 每張手上的卡的回饋明細;`net` 是實付金額,越低越划算 |
 | `transactions` | `capUsage` | `卡片 id`, `日期` | 各回饋上限已使用的額度 |
 | `transactions` | `save` | `帳目` | 新增或修改帳目 |
 
@@ -82,9 +82,11 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 | `basis` | `reward` 依回饋計算(點數與哩程以點、哩計);`spend` 依消費金額計算 |
 | `period` | `statement` 每期帳單、`month` 每月或 `campaign` 整個活動 |
 
-新增卡片時,還要提供 `catalogId`、`bankCode`、`bankName`、`name`、`imageUrl`(填 `null`)、`note`、`overseasFeeRate`(百分比)、`statementDay`(結帳日)、`rounding`(`floor` 或 `round`)、`planPolicy`(`daily` 或 `month-end`)與 `planSwitches`(`[]`)。銀行代碼與 `catalogId` 可從 `<網址>/catalog/catalog.json` 查到,查不到時 `catalogId` 填 `null`。結帳日要問使用者。
+使用者把「我有的卡」和「回饋規則」分開管理:`owned` 為 `true` 是手上有的卡,為 `false` 則不能拿來記帳。`compareCards` 只計算手上有的卡;要評估其他卡,請依 `cards list` 的規則自行計算。使用者沒有說有那張卡時,填 `false`。
 
-修改規則不會改變已記錄的回饋;使用者可在卡片頁執行「重新計算」。
+新增卡片時,還要提供 `owned`、`catalogId`、`bankCode`、`bankName`、`name`、`imageUrl`(填 `null`)、`note`、`overseasFeeRate`(百分比)、`statementDay`(結帳日)、`rounding`(`floor` 或 `round`)、`planPolicy`(`daily` 或 `month-end`)與 `planSwitches`(`[]`)。銀行代碼與 `catalogId` 可從 `<網址>/catalog/catalog.json` 查到,查不到時 `catalogId` 填 `null`。結帳日要問使用者。
+
+修改規則不會改變已記錄的回饋;使用者可在「卡片 → 回饋規則」執行「重新計算」。
 
 ## 規則
 

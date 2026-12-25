@@ -1,6 +1,6 @@
 import type { DetectedPayment, PaymentMatch } from '../../platform/native-plugins.js';
 import { formatAmount } from '../../shared/format.js';
-import { useCards, useChannels } from '../../shared/queries.js';
+import { useOwnedCards, useChannels } from '../../shared/queries.js';
 import { useCardSecrets } from '../cards/use-card-secrets.js';
 import { lastFourOf, toRecordSearch } from './to-record.js';
 
@@ -18,7 +18,7 @@ interface MatchResultProps {
 
 export function MatchResult({ match, text, paymentToolId }: MatchResultProps) {
   const { data: channels = [] } = useChannels();
-  const { data: cards = [] } = useCards();
+  const { data: cards = [] } = useOwnedCards();
   const { data: secrets } = useCardSecrets(cards);
   if (match.status !== 'matched') {
     return (

@@ -1,13 +1,13 @@
 import { todayInTaipei } from '@kiiro/core';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState, type FormEvent } from 'react';
-import { useCards, useChannels, usePaymentTools } from '../../shared/queries.js';
+import { useOwnedCards, useChannels, usePaymentTools } from '../../shared/queries.js';
 import { Pencil, Plus } from '../../shared/ui/icons.js';
 import { parseQuickEntry } from './quick-entry.js';
 
 export function QuickEntry() {
   const navigate = useNavigate();
-  const cards = useCards();
+  const cards = useOwnedCards();
   const channels = useChannels();
   const tools = usePaymentTools();
   const loading = cards.isPending || channels.isPending || tools.isPending;

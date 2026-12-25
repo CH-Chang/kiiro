@@ -75,13 +75,16 @@ public class PaymentNotificationsPlugin extends Plugin {
             requestPermissionForAlias("prompts", call, "promptsAnswered");
             return;
         }
-        if (!getContext().getSystemService(NotificationManager.class).areNotificationsEnabled()) openAppNotificationSettings();
-        call.resolve();
+        finishPrompts(call, getContext().getSystemService(NotificationManager.class).areNotificationsEnabled());
     }
 
     @PermissionCallback
     private void promptsAnswered(PluginCall call) {
-        if (getPermissionState("prompts") == PermissionState.DENIED) openAppNotificationSettings();
+        finishPrompts(call, getPermissionState("prompts") != PermissionState.DENIED);
+    }
+
+    private void finishPrompts(PluginCall call, boolean allowed) {
+        if (!allowed && call.getBoolean("openSettings", false)) openAppNotificationSettings();
         call.resolve();
     }
 

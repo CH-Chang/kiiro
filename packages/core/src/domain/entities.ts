@@ -37,6 +37,7 @@ export interface Card extends RewardCard {
   note: string;
   overseasFeeRate: number;
   archived: boolean;
+  owned: boolean;
 }
 
 export interface Category {

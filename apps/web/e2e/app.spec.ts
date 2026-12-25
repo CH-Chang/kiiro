@@ -104,6 +104,7 @@ test('previews a capped reward and saves the same amount', async ({ page }) => {
     if (response.status() >= 400) rejected.push(response.url());
   });
   await addCard(page, nextMonthExpiry());
+  await page.getByRole('link', { name: '設定回饋規則' }).click();
   await page.getByRole('button', { name: '新增規則' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('活動名稱').fill('行動支付加碼');
@@ -115,6 +116,7 @@ test('previews a capped reward and saves the same amount', async ({ page }) => {
   await dialog.getByLabel('最多回饋').fill('30');
   await expect(dialog.getByRole('button', { name: '每月最多 30 元' })).toBeVisible();
   await dialog.getByRole('button', { name: '儲存' }).click();
+  await nav(page, '卡片');
   await expect(page.getByText('0 / 30')).toBeVisible();
 
   await page.goto('/record');
@@ -317,14 +319,14 @@ test('idle motion can be turned off', async ({ page }) => {
 test('fits the viewport on every page', async ({ page }, { project }) => {
   await recordCash(page, '1234567', '很長的備註'.repeat(20));
   await addCard(page, nextMonthExpiry());
-  const paths = ['/calendar', '/record', '/cards', '/ledgers', '/channels', '/settings', new URL(page.url()).pathname];
+  const paths = ['/calendar', '/record', '/cards', '/cards/rules', '/ledgers', '/channels', '/settings', new URL(page.url()).pathname];
   for (const path of paths) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.waitForLoadState('networkidle');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(overflow, path).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: `test-results/screens/${project.name}${path.replace(/\/cards\/.+/, '/card')}.png`, fullPage: true });
+    await page.screenshot({ path: `test-results/screens/${project.name}${path.replace(/\/cards\/(?!rules).+/, '/card')}.png`, fullPage: true });
   }
 });
 
@@ -340,6 +342,7 @@ test('custom select and date picker work from the keyboard', async ({ page }) =>
   await expect(date).not.toHaveText(before);
 
   await addCard(page, nextMonthExpiry());
+  await page.getByRole('link', { name: '設定回饋規則' }).click();
   await page.getByRole('button', { name: '新增規則' }).click();
   await page.getByRole('button', { name: '和其他加碼取最高' }).click();
   const period = page.getByRole('dialog').getByLabel('和其他規則如何計算');
@@ -367,6 +370,7 @@ test('unlocks a monthly requirement and recalculates saved purchases', async ({ 
   await expect(page.getByRole('button', { name: '刪除 校園支付' })).toBeVisible();
 
   await addCard(page, nextMonthExpiry());
+  await page.getByRole('link', { name: '設定回饋規則' }).click();
   await page.getByRole('button', { name: '新增規則' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('活動名稱').fill('登錄加碼');
@@ -377,6 +381,7 @@ test('unlocks a monthly requirement and recalculates saved purchases', async ({ 
   await dialog.getByRole('button', { name: '登錄等條件' }).click();
   await pick(page, dialog.getByLabel('登錄、自動扣繳等條件'), '每月確認一次');
   await dialog.getByRole('button', { name: '儲存' }).click();
+  await nav(page, '卡片');
   const met = page.getByRole('checkbox', { name: '每月條件已達成' });
   await expect(met).not.toBeChecked();
   const cardUrl = page.url();
@@ -427,6 +432,26 @@ test('spins the card wheel to pick a card and shows its rules', async ({ page })
   const name = first!.split(' ')[1];
   await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
   await expect(page.getByText(`${name}加碼`)).toBeVisible();
+});
+
+test('keeps rules for a card that is not owned out of new entries', async ({ page }) => {
+  await page.goto('/cards/rules');
+  await page.getByRole('button', { name: '新增卡片' }).click();
+  await page.getByRole('button', { name: '找不到?自行輸入' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('銀行').fill('示範銀行');
+  await dialog.getByLabel('卡片名稱').fill('比較卡');
+  await dialog.getByRole('button', { name: '儲存' }).click();
+  await expect(page.getByText('還沒有這張卡')).toBeVisible();
+  await nav(page, '卡片');
+  await expect(page.getByRole('heading', { name: '比較卡' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: '回饋規則' }).click();
+  await page.getByRole('button', { name: '編輯卡片' }).click();
+  await dialog.getByLabel('我有這張卡').check();
+  await dialog.getByRole('button', { name: '儲存' }).click();
+  await nav(page, '卡片');
+  await expect(page.getByRole('heading', { name: '比較卡', level: 2 })).toBeVisible();
 });
 
 test('fills in a purchase from the quick entry line', async ({ page }) => {

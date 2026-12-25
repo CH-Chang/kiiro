@@ -1,21 +1,22 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { useCards } from '../../shared/queries.js';
+import { useOwnedCards } from '../../shared/queries.js';
 import { Button } from '../../shared/ui/Button.js';
 import { EmptyState, QueryView } from '../../shared/ui/Feedback.js';
 import { Plus } from '../../shared/ui/icons.js';
 import { Page } from '../../shared/ui/Page.js';
 import { AddCardDialog } from './AddCardDialog.js';
 import { CardComparison } from './CardComparison.js';
-import { CardDetail } from './CardDetail.js';
+import { CardTabs } from './CardTabs.js';
 import { CardWheel } from './CardWheel.js';
 import { ExpiryNotice } from './ExpiryNotice.js';
+import { MyCard } from './MyCard.js';
 import { useCardSecrets } from './use-card-secrets.js';
 
 export function CardsPage() {
   const { cardId } = useParams({ strict: false });
   const navigate = useNavigate();
-  const cards = useCards();
+  const cards = useOwnedCards();
   const { data: secrets } = useCardSecrets(cards.data);
   const [adding, setAdding] = useState(false);
 
@@ -32,6 +33,7 @@ export function CardsPage() {
         </Button>
       }
     >
+      <CardTabs current="/cards" />
       <ExpiryNotice />
       <QueryView query={cards}>
         {(list) => {
@@ -45,13 +47,13 @@ export function CardsPage() {
                 lastFour={(id) => secrets?.get(id)?.lastFour}
                 onSelect={select}
               />
-              <CardDetail key={card.id} card={card} secret={secrets?.get(card.id)} />
+              <MyCard key={card.id} card={card} secret={secrets?.get(card.id)} />
               {list.length > 1 && <CardComparison cards={list} onSelect={select} />}
             </div>
           );
         }}
       </QueryView>
-      {adding && <AddCardDialog onClose={() => setAdding(false)} />}
+      {adding && <AddCardDialog owned to="/cards/$cardId" onClose={() => setAdding(false)} />}
     </Page>
   );
 }

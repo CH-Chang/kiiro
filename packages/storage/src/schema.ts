@@ -25,6 +25,7 @@ export const schema: Schema = {
     planSwitches: 'json',
     rules: 'json',
     caps: 'json',
+    owned: 'boolean',
   },
   categories: { id: 'text', userId: 'text', name: 'text', icon: 'text', color: 'text' },
   channels: { id: 'text', userId: 'text', categoryId: 'text', name: 'text' },
@@ -48,6 +49,8 @@ export const schema: Schema = {
   postings: { id: 'text', ledgerId: 'text', transactionId: 'text', date: 'text' },
   paymentTools: { id: 'text', userId: 'text', name: 'text', needsCard: 'boolean' },
 };
+
+export const addedColumns: Partial<Record<EntityName, Record<string, boolean>>> = { cards: { owned: true } };
 
 export const collections = Object.keys(schema) as EntityName[];
 

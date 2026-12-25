@@ -16,6 +16,7 @@ const cardInput = (overrides: Partial<CardInput> = {}): CardInput => ({
   planSwitches: [],
   rules: [{ id: 'base', name: '基本', rate: 1, stackGroup: 'base', match: {}, unit: 'cash', unitValue: 1 }],
   caps: [],
+  owned: true,
   ...overrides,
 });
 
@@ -310,6 +311,18 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
     await app.channels.delete(alice, store.id);
     const quotes = await app.transactions.compareCards(alice, purchase({ paymentToolId: 'line-pay' }));
     expect(quotes).toMatchObject([{ cardId: card.id, lines: [] }]);
+  });
+
+  it('keeps cards that are not owned out of new entries', async () => {
+    const card = await app.cards.create(alice, cardInput({ owned: false }));
+    const input = purchase({ cardId: card.id, paymentToolId: 'line-pay' });
+    expect(await app.transactions.compareCards(alice, input)).toEqual([]);
+    await expect(app.transactions.save(alice, input)).rejects.toMatchObject({ code: 'invalid' });
+
+    await app.cards.update(alice, card.id, cardInput());
+    await app.transactions.save(alice, input);
+    await app.cards.update(alice, card.id, cardInput({ owned: false }));
+    expect(await app.transactions.save(alice, { ...input, amount: 200 })).toMatchObject({ amount: 200 });
   });
 
   it('archives used cards and deletes unused ones', async () => {

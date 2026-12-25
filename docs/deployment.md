@@ -22,7 +22,11 @@ pnpm deploy:worker
 
 先把 `d1 create` 顯示的 `database_id` 填入 `wrangler.jsonc`。
 
+更新版本時,先執行 `npx wrangler d1 migrations apply kiiro --remote`,再執行 `pnpm deploy:worker`。
+
 更換 `GOOGLE_CLIENT_ID` 或 `WEB_ORIGINS` 時,修改 `wrangler.jsonc` 後重新部署。
+
+`routes` 是自訂網域,網域必須在同一個 Cloudflare 帳號。改成你的網域,或刪除這一行只使用 `workers.dev`。
 
 ## Docker
 

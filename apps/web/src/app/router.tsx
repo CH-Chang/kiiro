@@ -50,6 +50,14 @@ const cardsRoute = createRoute({
   component: lazyRouteComponent(() => import('../features/cards/CardsPage.js'), 'CardsPage'),
 });
 
+const rulesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/cards/rules',
+  component: lazyRouteComponent(() => import('../features/cards/RulesPage.js'), 'RulesPage'),
+});
+
+const ruleCardRoute = createRoute({ getParentRoute: () => rulesRoute, path: '$cardId' });
+
 const cardRoute = createRoute({ getParentRoute: () => cardsRoute, path: '$cardId' });
 
 const ledgersRoute = createRoute({
@@ -87,6 +95,7 @@ export const router = createRouter({
     calendarRoute,
     recordRoute,
     cardsRoute.addChildren([cardRoute]),
+    rulesRoute.addChildren([ruleCardRoute]),
     ledgersRoute,
     channelsRoute,
     settingsRoute,

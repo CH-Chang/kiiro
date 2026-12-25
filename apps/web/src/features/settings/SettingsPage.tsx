@@ -1,8 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight, LogOut } from '../../shared/ui/icons.js';
+import { ChevronRight, LogOut, RefreshCw } from '../../shared/ui/icons.js';
 import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { signOut } from '../../app/sign-out.js';
+import { isNative } from '../../platform/native-plugins.js';
 import { useAction } from '../../shared/queries.js';
 import { Button } from '../../shared/ui/Button.js';
 import { Choice } from '../../shared/ui/Choice.js';
@@ -14,6 +15,8 @@ import { useSession, useSignedIn } from '../../stores/session.js';
 import { useTheme, type ThemeChoice } from '../../stores/theme.js';
 import { AgentsPanel } from '../agents/AgentsPanel.js';
 import { AppLockPanel } from '../app-lock/AppLockPanel.js';
+import { checkForAppUpdate, formatVersion, getCurrentVersion } from '../app-update/app-update.js';
+import { useAppUpdate } from '../app-update/update-store.js';
 import { secretStore } from '../cards/use-card-secrets.js';
 import { ConnectionPanel } from '../connection/ConnectionPanel.js';
 import { NearbyPanel } from '../nearby/NearbyPanel.js';
@@ -36,6 +39,22 @@ export function SettingsPage() {
   const [clearing, setClearing] = useState(false);
   const renaming = useAction((api) => api.users.rename(name), setUser);
   const leaving = useMutation({ mutationFn: signOut });
+  const { data: version } = useQuery({
+    queryKey: ['app-version'],
+    queryFn: getCurrentVersion,
+    staleTime: Infinity,
+  });
+  const [upToDate, setUpToDate] = useState(false);
+  const checking = useMutation({
+    mutationFn: async () => {
+      const current = version ?? (await getCurrentVersion());
+      const found = await checkForAppUpdate(current);
+      if (found) useAppUpdate.getState().show(current, found);
+      return found;
+    },
+    onMutate: () => setUpToDate(false),
+    onSuccess: (found) => setUpToDate(!found),
+  });
   const erasing = useMutation({
     mutationFn: () => secretStore.clear(),
     onSuccess: async () => {
@@ -100,6 +119,21 @@ export function SettingsPage() {
           <LogOut size={18} aria-hidden />
           登出
         </Button>
+        {version && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="font-figure text-xs text-muted">版本 {formatVersion(version)}</p>
+              {isNative && (
+                <Button variant="quiet" onClick={() => checking.mutate()} busy={checking.isPending}>
+                  <RefreshCw size={16} aria-hidden />
+                  檢查更新
+                </Button>
+              )}
+              {upToDate && <span className="text-xs text-muted">已是最新版本</span>}
+            </div>
+            <ErrorNote error={checking.error} />
+          </div>
+        )}
       </div>
       {clearing && (
         <FormDialog

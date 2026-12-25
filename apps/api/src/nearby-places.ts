@@ -27,7 +27,7 @@ export function createPlacesFinder(apiKey: string, fetcher: typeof fetch = fetch
       headers: {
         'Content-Type': 'application/json',
         'X-Goog-Api-Key': apiKey,
-        'X-Goog-FieldMask': 'places.displayName,places.primaryType',
+        'X-Goog-FieldMask': 'places.displayName',
       },
       body: JSON.stringify({
         languageCode: 'zh-TW',

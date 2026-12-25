@@ -21,7 +21,7 @@ async function createClient(findNearbyPlaces?: FindNearbyPlaces) {
   const signIn = await app.request('/api/session', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ credential: 'alice', native: true }),
+    body: JSON.stringify({ credential: 'alice', bearer: true }),
   });
   const { token, signingKey } = await signIn.json();
   const path = '/api/places/nearby';
@@ -45,7 +45,7 @@ it('asks Google for the smallest field set around a rounded position', async () 
   expect(await createPlacesFinder('key', fetcher)(here)).toEqual(['街角超商']);
   const [url, init] = fetcher.mock.calls[0];
   expect(url).toBe('https://places.googleapis.com/v1/places:searchNearby');
-  expect(init!.headers).toMatchObject({ 'X-Goog-Api-Key': 'key', 'X-Goog-FieldMask': 'places.displayName,places.primaryType' });
+  expect(init!.headers).toMatchObject({ 'X-Goog-Api-Key': 'key', 'X-Goog-FieldMask': 'places.displayName' });
   expect(JSON.parse(init!.body as string).locationRestriction.circle.center).toEqual({ latitude: 25.034, longitude: 121.564 });
 });
 

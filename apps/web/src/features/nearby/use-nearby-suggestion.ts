@@ -1,4 +1,4 @@
-import { addDays, todayInTaipei } from '@kiiro/core';
+import { addDays, todayInTaipei, type Channel } from '@kiiro/core';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { callServer } from '../../app/server-gateway.js';
 import { useChannels, useCurrentLedger } from '../../shared/queries.js';
@@ -12,16 +12,15 @@ const placesLifetime = 15 * 60_000;
 const historyDays = 56;
 const round = (degrees: number) => Math.round(degrees * 1000) / 1000;
 
-function fetchPlaces(client: QueryClient, position: Coordinates) {
+function matchPlace(client: QueryClient, position: Coordinates, candidates: Channel[]) {
   const area = { latitude: round(position.latitude), longitude: round(position.longitude) };
   return client.fetchQuery({
-    queryKey: ['nearby-places', area],
+    queryKey: ['nearby-place', area, candidates],
     staleTime: placesLifetime,
     gcTime: placesLifetime,
     queryFn: () =>
       callServer<{ names: string[] }>('places/nearby', JSON.stringify(area)).then(
-        ({ names }) => names,
-        () => [],
+        ({ names }) => findChannelByPlace(names, candidates) ?? null,
       ),
   });
 }
@@ -54,7 +53,7 @@ export function useNearbySuggestion() {
 
       const visited = findVisitedChannel(position!, visits, candidates);
       const fromGoogle = !visited && source === 'server' && candidates.length > 0;
-      const channel = visited ?? (fromGoogle ? findChannelByPlace(await fetchPlaces(client, position!), candidates) : undefined);
+      const channel = visited ?? (fromGoogle ? await matchPlace(client, position!, candidates).catch(() => null) : null);
       if (!channel) return null;
 
       const [latest] = mine

@@ -21,13 +21,16 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.gms.auth.api.identity.AuthorizationClient;
 import com.google.android.gms.auth.api.identity.AuthorizationRequest;
 import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.ClearTokenRequest;
 import com.google.android.gms.auth.api.identity.Identity;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.common.api.Scope;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException;
 import java.util.Collections;
 import java.util.concurrent.Executor;
 
@@ -85,9 +88,13 @@ public class GoogleAuthPlugin extends Plugin {
                         call.reject(SIGN_IN_FAILED);
                         return;
                     }
-                    JSObject result = new JSObject();
-                    result.put("credential", GoogleIdTokenCredential.createFrom(credential.getData()).getIdToken());
-                    call.resolve(result);
+                    try {
+                        JSObject result = new JSObject();
+                        result.put("credential", GoogleIdTokenCredential.createFrom(credential.getData()).getIdToken());
+                        call.resolve(result);
+                    } catch (GoogleIdTokenParsingException error) {
+                        call.reject(SIGN_IN_FAILED, error);
+                    }
                 }
 
                 @Override
@@ -100,10 +107,22 @@ public class GoogleAuthPlugin extends Plugin {
 
     @PluginMethod
     public void authorizeDrive(PluginCall call) {
+        AuthorizationClient client = Identity.getAuthorizationClient(getActivity());
+        String rejectedToken = call.getString("rejectedToken");
+        if (rejectedToken == null) {
+            authorize(call, client);
+            return;
+        }
+        client
+            .clearToken(ClearTokenRequest.builder().setToken(rejectedToken).build())
+            .addOnCompleteListener((cleared) -> authorize(call, client));
+    }
+
+    private void authorize(PluginCall call, AuthorizationClient client) {
         AuthorizationRequest request = AuthorizationRequest.builder()
             .setRequestedScopes(Collections.singletonList(DRIVE_FILE))
             .build();
-        Identity.getAuthorizationClient(getActivity())
+        client
             .authorize(request)
             .addOnSuccessListener((result) -> {
                 PendingIntent intent = result.getPendingIntent();

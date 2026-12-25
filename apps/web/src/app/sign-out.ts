@@ -1,6 +1,7 @@
 import { GoogleAuth, isNative } from '../platform/native-plugins.js';
 import { clearSessionCredentials } from '../platform/session-credentials.js';
 import { useConnection } from '../stores/connection.js';
+import { clearReconnect } from '../stores/drive-access.js';
 import { usePreferences } from '../stores/preferences.js';
 import { useSession } from '../stores/session.js';
 import { queryClient } from './query-client.js';
@@ -12,6 +13,7 @@ export async function signOut() {
   if (isNative) await GoogleAuth.signOut();
   else window.google?.accounts.id.disableAutoSelect();
   usePreferences.getState().reset();
+  clearReconnect();
   close();
   queryClient.clear();
 }

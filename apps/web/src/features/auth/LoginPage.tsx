@@ -24,8 +24,8 @@ export function LoginPage() {
   });
   const drive = useMutation({
     mutationFn: async () => {
-      const getToken = signIn.data!.createDriveToken!();
-      await getToken();
+      const { authorize, getToken } = signIn.data!.createDriveAccess!();
+      await authorize();
       const { openDrive } = await import('../../app/drive-gateway.js');
       return openDrive(getToken);
     },

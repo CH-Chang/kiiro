@@ -74,7 +74,7 @@ export function useCatalog() {
   });
 }
 
-const unaffectedByActions = new Set<unknown>(['catalog', 'transaction', 'position', 'nearby-places']);
+const unaffectedByActions = new Set<unknown>(['catalog', 'transaction', 'position', 'nearby-place']);
 
 export function useAction<Input = void, Output = unknown>(
   action: (gateway: Gateway, input: Input) => Promise<Output>,

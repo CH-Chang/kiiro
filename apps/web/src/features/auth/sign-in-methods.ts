@@ -1,4 +1,5 @@
-import { createTokenSource, loadGoogle } from '../../app/google-identity.js';
+import type { GetAccessToken } from '@kiiro/storage/google-sheets';
+import { createWebDriveAccess, loadGoogle, type DriveAccess } from '../../app/google-identity.js';
 import { fetchConfig } from '../../app/server-gateway.js';
 import { GoogleAuth, isNative } from '../../platform/native-plugins.js';
 import { isStandalone } from '../../platform/runtime.js';
@@ -6,30 +7,24 @@ import { useConnection } from '../../stores/connection.js';
 
 export interface SignInMethods {
   hasServer: boolean;
-  createDriveToken?: () => () => Promise<string>;
+  createDriveAccess?: () => DriveAccess;
   requestCredential?: () => Promise<string>;
   renderButton?: (element: HTMLElement, onCredential: (credential: string) => void) => void;
 }
 
-const nativeTokenLifetime = 50 * 60 * 1000;
-
-function createNativeDriveToken() {
-  let token: Promise<string> | undefined;
-  let expiresAt = 0;
-  return () => {
-    if (!token || Date.now() >= expiresAt) {
-      expiresAt = Date.now() + nativeTokenLifetime;
-      token = GoogleAuth.authorizeDrive().then(({ accessToken }) => accessToken);
-      token.catch(() => {
-        token = undefined;
-      });
-    }
-    return token;
-  };
+function createNativeDriveAccess(): DriveAccess {
+  let pending: Promise<string> | null = null;
+  const getToken: GetAccessToken = (rejectedToken) =>
+    (pending ??= GoogleAuth.authorizeDrive({ rejectedToken })
+      .then(({ accessToken }) => accessToken)
+      .finally(() => {
+        pending = null;
+      }));
+  return { authorize: async () => void (await getToken()), getToken };
 }
 
 async function loadNativeMethods(): Promise<SignInMethods> {
-  if (useConnection.getState().mode === 'drive') return { hasServer: false, createDriveToken: createNativeDriveToken };
+  if (useConnection.getState().mode === 'drive') return { hasServer: false, createDriveAccess: createNativeDriveAccess };
   const clientId = await fetchConfig();
   if (!clientId) throw new Error('伺服器尚未設定 Google 登入');
   return { hasServer: true, requestCredential: async () => (await GoogleAuth.signIn({ clientId })).credential };
@@ -45,10 +40,17 @@ async function loadWebMethods(): Promise<SignInMethods> {
   if (!clientId) throw new Error('尚未設定 Google 登入');
   return {
     hasServer: Boolean(serverClientId),
-    createDriveToken: mode === 'server' ? undefined : () => createTokenSource(google, clientId),
+    createDriveAccess: mode === 'server' ? undefined : () => createWebDriveAccess(google, clientId),
     renderButton: (element, onCredential) => {
       google.id.initialize({ client_id: clientId, callback: ({ credential }) => onCredential(credential) });
-      google.id.renderButton(element, { theme: 'outline', size: 'large', width: 288, text: 'signin_with' });
+      google.id.renderButton(element, {
+        type: 'standard',
+        theme: 'outline',
+        size: 'large',
+        width: '288',
+        text: 'signin_with',
+        locale: 'zh_TW',
+      });
     },
   };
 }

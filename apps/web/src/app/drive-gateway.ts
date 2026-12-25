@@ -9,7 +9,7 @@ import {
 } from '@kiiro/storage/google-sheets';
 
 interface DriveUser {
-  user: { displayName: string; emailAddress: string; photoLink?: string; permissionId: string };
+  user: { displayName: string; emailAddress?: string; photoLink?: string; permissionId: string };
 }
 
 export async function openDrive(getAccessToken: GetAccessToken) {
@@ -29,7 +29,7 @@ export async function openDrive(getAccessToken: GetAccessToken) {
   });
   const user = await usecases.users.signIn({
     subject: account.permissionId,
-    email: account.emailAddress,
+    email: account.emailAddress ?? '',
     emailVerified: true,
     name: account.displayName,
     photoUrl: account.photoLink ?? null,

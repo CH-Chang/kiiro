@@ -53,7 +53,7 @@ export function createSheetsStore(request: GoogleRequest, spreadsheetId: string,
 
   const load = async () => {
     const query = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE' });
-    for (const collection of collections) query.append('ranges', collection);
+    for (const collection of collections) query.append('ranges', `'${collection}'`);
     const { valueRanges } = await request<{ valueRanges: { values?: Cell[][] }[] }>(
       `${spreadsheets}/${spreadsheetId}/values:batchGet?${query}`,
     );

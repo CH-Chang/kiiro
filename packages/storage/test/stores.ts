@@ -15,7 +15,7 @@ export const createSqliteStore = async (): Promise<Store> => {
 
 export const createFakeSheetsStore = async () => {
   const google = createFakeGoogle();
-  const request = createGoogleRequest(async () => 'token', google.fetcher);
+  const request = createGoogleRequest(async () => 'token', google.fetcher, async () => {});
   const id = await createSpreadsheet(request);
   return { ...google, open: () => createSheetsStore(request, id) };
 };

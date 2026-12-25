@@ -13,20 +13,27 @@ export const headersOf = (collection: (typeof collections)[number]) => [
 export async function findSpreadsheet(request: GoogleRequest): Promise<string | null> {
   const query = new URLSearchParams({
     q: "appProperties has { key='kiiro' and value='ledger' } and trashed = false",
-    fields: 'files(id)',
+    fields: 'nextPageToken,files(id)',
     orderBy: 'createdTime',
     pageSize: '1',
   });
-  const { files } = await request<{ files: { id: string }[] }>(`${driveFiles}?${query}`);
-  return files[0]?.id ?? null;
+  for (;;) {
+    const { files, nextPageToken } = await request<{ files: { id: string }[]; nextPageToken?: string }>(
+      `${driveFiles}?${query}`,
+    );
+    if (files.length) return files[0].id;
+    if (!nextPageToken) return null;
+    query.set('pageToken', nextPageToken);
+  }
 }
 
 export async function createSpreadsheet(request: GoogleRequest): Promise<string> {
-  const { id } = await request<{ id: string }>(`${driveFiles}?fields=id`, {
+  const created = await request<{ id: string }>(`${driveFiles}?fields=id`, {
     name: 'KIIRO 帳本',
     mimeType: 'application/vnd.google-apps.spreadsheet',
     appProperties: { kiiro: 'ledger' },
   });
+  const id = (await findSpreadsheet(request)) ?? created.id;
   await prepareSpreadsheet(request, id);
   return id;
 }

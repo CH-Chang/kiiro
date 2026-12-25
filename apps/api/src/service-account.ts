@@ -14,8 +14,8 @@ export function createServiceAccountToken(
   let token = '';
   let expiresAt = 0;
 
-  return async () => {
-    if (Date.now() < expiresAt) return token;
+  return async (rejected) => {
+    if (Date.now() < expiresAt && token !== rejected) return token;
     const assertion = await new SignJWT({ scope: 'https://www.googleapis.com/auth/spreadsheets' })
       .setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
       .setIssuer(account.client_email)

@@ -4,7 +4,7 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-09-01",
   "vars": {
-    "GOOGLE_CLIENT_ID": "503795136913-qtboj48f54lhf02g177fsv76v69uuer6.apps.googleusercontent.com",
+    "GOOGLE_CLIENT_ID": "1049825742278-ijj0k9n8rvqi6fo18v2sclda8bg1ksiu.apps.googleusercontent.com",
     "WEB_ORIGINS": "https://ch-chang.github.io"
   },
   "assets": {

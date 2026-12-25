@@ -18,4 +18,6 @@ it('signs an assertion once and reuses the token', async () => {
   );
   expect([await getToken(), await getToken()]).toEqual(['token', 'token']);
   expect(calls).toBe(1);
+  await getToken('token');
+  expect(calls).toBe(2);
 });

@@ -80,6 +80,11 @@ export function SettingsPage() {
         <Panel title="資料與安全">
           <div className="space-y-4 text-sm">
             <p>{source === 'drive' ? '帳目存在你的 Google Drive,檔名是「KIIRO 帳本」。' : '帳目存在 KIIRO 伺服器。'}</p>
+            <p>
+              <a href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer" className="underline">
+                到 Google 帳號中斷 KIIRO 的連結
+              </a>
+            </p>
             <p>卡號末四碼和到期日加密後只存在這台裝置,更換裝置時需要重新輸入。</p>
             <Button variant="danger" onClick={() => setClearing(true)}>
               清除這台裝置的卡片資料

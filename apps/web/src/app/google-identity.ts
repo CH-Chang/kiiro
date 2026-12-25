@@ -1,3 +1,6 @@
+import type { GetAccessToken } from '@kiiro/storage/google-sheets';
+import { requireReconnect } from '../stores/drive-access.js';
+
 interface TokenResponse {
   access_token?: string;
   expires_in?: number;
@@ -13,9 +16,11 @@ interface GoogleAccounts {
     initTokenClient(options: {
       client_id: string;
       scope: string;
+      login_hint?: string;
       callback: (response: TokenResponse) => void;
-      error_callback: () => void;
+      error_callback: (error: { type: string }) => void;
     }): { requestAccessToken(options?: { prompt?: string }): void };
+    hasGrantedAllScopes(response: TokenResponse, scope: string): boolean;
   };
 }
 
@@ -40,34 +45,47 @@ export const loadGoogle = () =>
     document.head.append(script);
   }));
 
-export function createTokenSource(google: GoogleAccounts, clientId: string) {
+const driveScope = 'https://www.googleapis.com/auth/drive.file';
+
+export interface DriveAccess {
+  authorize: (email?: string) => Promise<void>;
+  getToken: GetAccessToken;
+}
+
+export function createWebDriveAccess(google: GoogleAccounts, clientId: string): DriveAccess {
   let token = '';
   let expiresAt = 0;
-  let pending: Promise<string> | null = null;
 
-  const refresh = () =>
-    new Promise<string>((resolve, reject) => {
-      const fail = () => reject(new Error('需要重新授權 Google Drive'));
+  const authorize = (email?: string) =>
+    new Promise<void>((resolve, reject) => {
       google.oauth2
         .initTokenClient({
           client_id: clientId,
-          scope: 'https://www.googleapis.com/auth/drive.file',
-          callback: ({ access_token, expires_in = 0 }) => {
-            if (!access_token) return fail();
-            token = access_token;
-            expiresAt = Date.now() + (expires_in - 60) * 1000;
-            resolve(token);
+          scope: driveScope,
+          login_hint: email,
+          callback: (response) => {
+            if (!response.access_token || !google.oauth2.hasGrantedAllScopes(response, driveScope)) {
+              return reject(new Error('需要授權 Google Drive 才能繼續'));
+            }
+            token = response.access_token;
+            expiresAt = Date.now() + (Number(response.expires_in) - 60) * 1000;
+            resolve();
           },
-          error_callback: fail,
+          error_callback: ({ type }) =>
+            reject(
+              new Error(type === 'popup_failed_to_open' ? '瀏覽器擋住了授權視窗,請允許彈出視窗' : '尚未完成 Google Drive 授權'),
+            ),
         })
         .requestAccessToken({ prompt: '' });
     });
 
-  return async () => {
-    if (Date.now() < expiresAt) return token;
-    pending ??= refresh().finally(() => {
-      pending = null;
-    });
-    return pending;
+  return {
+    authorize,
+    async getToken(rejected) {
+      if (Date.now() < expiresAt && token !== rejected) return token;
+      expiresAt = 0;
+      requireReconnect(authorize);
+      throw new Error('需要重新連接 Google Drive');
+    },
   };
 }

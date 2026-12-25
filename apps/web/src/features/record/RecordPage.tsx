@@ -187,7 +187,7 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
                 autoFocus={!editing}
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
-                className="w-full min-w-0 bg-transparent font-figure text-4xl font-bold outline-none"
+                className="w-full min-w-0 bg-transparent font-figure text-4xl font-bold outline-hidden"
               />
             </span>
           </Row>

@@ -71,7 +71,7 @@ export function CardDetail({ card, secret }: { card: Card; secret?: CardSecrets 
           <p className="text-sm text-muted">
             {[card.bankName, `每月 ${card.statementDay} 日結帳`, secret?.expiry && `到期 ${secret.expiry}`].filter(Boolean).join(' · ')}
           </p>
-          {card.note && <p className="mt-1 break-words text-sm">{card.note}</p>}
+          {card.note && <p className="mt-1 wrap-break-word text-sm">{card.note}</p>}
         </div>
         <div className="flex gap-2">
           <Button onClick={() => setDialog({ type: 'edit' })}>

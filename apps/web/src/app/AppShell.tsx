@@ -42,14 +42,14 @@ export function AppShell() {
   return (
     <div className={`min-h-dvh ${recording ? '' : 'pb-20 lg:pb-0'}`}>
       <DriftingPaper />
-      <header className="topbar sticky top-0 z-20 flex flex-wrap items-center justify-between gap-x-10 border-b border-line bg-paper/90 px-4 pt-[max(0.375rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-6 lg:flex-nowrap lg:justify-start lg:px-8 lg:pr-[21rem]">
+      <header className="topbar sticky top-0 z-20 flex flex-wrap items-center justify-between gap-x-10 border-b border-line bg-paper/90 px-4 pt-[max(0.375rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-6 lg:flex-nowrap lg:justify-start lg:px-8 lg:pr-84">
         <Link to="/calendar" className="font-figure text-lg font-bold">
           KIIRO
         </Link>
         <div className="min-w-0 lg:order-last lg:ml-auto">
           <LedgerSwitcher />
         </div>
-        <nav aria-label="主要功能" className="relative grid w-full grid-cols-5 lg:w-[25rem]">
+        <nav aria-label="主要功能" className="relative grid w-full grid-cols-5 lg:w-100">
           <span
             aria-hidden
             className={`nav-indicator absolute -bottom-px left-0 h-1 w-1/5 translate-x-[calc(var(--index)*100%)] bg-marker ${index < 0 ? 'opacity-0' : ''}`}
@@ -60,7 +60,7 @@ export function AppShell() {
               key={to}
               to={to}
               className="grid h-11 place-items-center text-sm text-muted transition-colors hover:text-ink lg:h-14"
-              activeProps={{ className: 'font-bold !text-ink' }}
+              activeProps={{ className: 'font-bold text-ink!' }}
             >
               {label}
             </Link>

@@ -35,8 +35,8 @@
     "@kiiro/core": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^22.10.7",
-    "typescript": "^5.7.3",
-    "vitest": "^3.0.7"
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }

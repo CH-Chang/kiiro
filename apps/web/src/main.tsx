@@ -6,6 +6,8 @@ import { queryClient } from './app/query-client.js';
 import { router } from './app/router.js';
 import { AppLockGate } from './features/app-lock/AppLockGate.js';
 import { SessionGate } from './features/auth/SessionGate.js';
+import { BackButton } from './features/back-button/BackButton.js';
+import { PermissionsGate } from './features/permissions/PermissionsGate.js';
 import { NetworkProgress } from './shared/ui/NetworkProgress.js';
 import './index.css';
 
@@ -13,10 +15,13 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <NetworkProgress />
+      <BackButton />
       <AppLockGate>
-        <SessionGate>
-          <RouterProvider router={router} />
-        </SessionGate>
+        <PermissionsGate>
+          <SessionGate>
+            <RouterProvider router={router} />
+          </SessionGate>
+        </PermissionsGate>
       </AppLockGate>
     </QueryClientProvider>
   </StrictMode>,

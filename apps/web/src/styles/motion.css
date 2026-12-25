@@ -73,7 +73,7 @@
 
 .nav-indicator {
   transition:
-    transform 480ms var(--spring),
+    translate 480ms var(--spring),
     opacity 200ms;
 }
 

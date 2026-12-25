@@ -40,7 +40,7 @@ export function QuickEntry() {
         enterKeyHint="go"
         value={text}
         onChange={(event) => setText(event.target.value)}
-        className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
+        className="h-11 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted"
       />
       <button type="submit" aria-label="記一筆" className="press grid size-11 shrink-0 place-items-center bg-marker text-[#191a1c]">
         <Plus size={20} aria-hidden />

@@ -1,3 +1,4 @@
+import { App } from '@capacitor/app';
 import { PrivacyScreen } from '@capacitor/privacy-screen';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -31,6 +32,10 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
     <dialog
       ref={screenRef}
       aria-label="KIIRO 已鎖定"
+      onCancel={(event) => {
+        event.preventDefault();
+        void App.minimizeApp();
+      }}
       onClose={(event) => event.currentTarget.showModal()}
       className="m-0 size-full max-h-none max-w-none bg-paper text-ink"
     >
@@ -80,8 +85,8 @@ export function AppLockGate({ children }: { children: ReactNode }) {
 
   return (
     <>
-      {locked && <LockScreen onUnlock={unlock} />}
       {opened && <div className={locked || covered ? 'invisible' : undefined}>{children}</div>}
+      {locked && <LockScreen onUnlock={unlock} />}
     </>
   );
 }

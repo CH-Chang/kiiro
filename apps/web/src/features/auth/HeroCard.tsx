@@ -17,5 +17,5 @@ export function HeroCard() {
     };
   }, []);
 
-  return <div ref={ref} aria-hidden className="relative h-64 cursor-pointer sm:h-80 md:h-[36rem] [&>canvas]:absolute [&>canvas]:inset-0 [&>canvas]:animate-[fade_900ms]" />;
+  return <div ref={ref} aria-hidden className="relative h-64 cursor-pointer sm:h-80 md:h-144 [&>canvas]:absolute [&>canvas]:inset-0 [&>canvas]:animate-[fade_900ms]" />;
 }

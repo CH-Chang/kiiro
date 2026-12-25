@@ -149,8 +149,8 @@ export function CardWheel({ cards, selectedId, lastFour, onSelect }: CardWheelPr
         aria-hidden
         className="pointer-events-none absolute left-1/2 top-[calc(var(--card)/1.586-2.5rem)] h-28 w-[min(84%,54rem)] -translate-x-1/2"
       >
-        <div className="absolute left-0 top-1/2 aspect-square w-full [transform:translateY(-50%)_rotateX(80deg)]">
-          <div className="wheel-track size-full rounded-full [transform:rotate(var(--angle))]" />
+        <div className="absolute left-0 top-1/2 aspect-square w-full transform-[translateY(-50%)_rotateX(80deg)]">
+          <div className="wheel-track size-full rounded-full transform-[rotate(var(--angle))]" />
         </div>
       </div>
       {cards.map((card, index) => (
@@ -168,10 +168,10 @@ export function CardWheel({ cards, selectedId, lastFour, onSelect }: CardWheelPr
             const laps = closed ? Math.round((target - index) / count) * count : 0;
             settle(index + laps);
           }}
-          className="absolute left-1/2 top-14 w-[--card] cursor-grab text-left active:cursor-grabbing"
+          className="absolute left-1/2 top-14 w-(--card) cursor-grab text-left active:cursor-grabbing"
         >
           <CardFace {...card} lastFour={lastFour(card.id)} />
-          <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[10px] bg-paper opacity-[--shade]" />
+          <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[10px] bg-paper opacity-(--shade)" />
         </button>
       ))}
       <span aria-hidden className="absolute bottom-1 left-1/2 h-1 w-10 -translate-x-1/2 bg-marker" />

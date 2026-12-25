@@ -19,7 +19,7 @@ export async function celebrate(reward: number) {
       const angle = (index / strokes) * 360 + Math.random() * 14;
       const distance = 130 + Math.random() * 150;
       const stroke = document.createElement('span');
-      stroke.className = `h-2 w-14 rounded-sm [grid-area:1/1] ${index % 3 ? 'bg-marker' : 'bg-ink'}`;
+      stroke.className = `h-2 w-14 rounded-xs [grid-area:1/1] ${index % 3 ? 'bg-marker' : 'bg-ink'}`;
       layer.prepend(stroke);
       stroke.animate(
         [

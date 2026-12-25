@@ -1,0 +1,90 @@
+.control {
+  @apply min-h-11 w-full rounded bg-ink/5 px-3 text-base text-ink placeholder:text-muted outline-hidden transition-[background-color,box-shadow] duration-300 hover:bg-ink/8 focus:shadow-[inset_0_-3px_0_rgb(var(--marker))] aria-expanded:shadow-[inset_0_-3px_0_rgb(var(--marker))] disabled:opacity-60;
+}
+
+.popover {
+  @apply fixed inset-auto m-0 rounded-xl border border-line bg-surface text-ink shadow-[0_24px_60px_-20px_rgb(0_0_0/0.4)];
+}
+
+.popover:popover-open {
+  animation: unfold 260ms var(--glide);
+}
+
+.checkbox {
+  @apply grid size-[1.125rem] shrink-0 cursor-pointer appearance-none place-items-center rounded border border-ink/40 bg-surface transition-colors duration-200 checked:border-ink checked:bg-ink;
+}
+
+.checkbox::before {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  background: rgb(var(--paper));
+  clip-path: polygon(14% 47%, 0 62%, 40% 100%, 100% 20%, 85% 7%, 38% 72%);
+  transform: scale(0) rotate(-20deg);
+  transition: transform 350ms var(--spring);
+}
+
+.checkbox:checked::before {
+  transform: none;
+}
+
+.dropzone {
+  @apply transition-colors duration-300 hover:border-ink/50 hover:bg-sunken/60;
+}
+
+.dropzone:has(:focus-visible) {
+  @apply outline-2 outline-offset-2 outline-ink;
+}
+
+.card-print {
+  background:
+    linear-gradient(104deg, transparent 62%, rgb(var(--marker) / 0.9) 62.2%, rgb(var(--marker) / 0.9) 65%, transparent 65.2%),
+    radial-gradient(120% 140% at 100% 0%, hsl(calc(var(--hue) + 50) 70% 46% / 0.75), transparent 60%),
+    linear-gradient(135deg, hsl(var(--hue) 45% 30%), hsl(calc(var(--hue) + 30) 50% 13%));
+}
+
+.card-chip {
+  @apply aspect-[1.3] w-[13%] rounded-[18%];
+  background:
+    linear-gradient(90deg, transparent 32%, rgb(0 0 0 / 0.35) 32% 35%, transparent 35% 65%, rgb(0 0 0 / 0.35) 65% 68%, transparent 68%),
+    linear-gradient(135deg, #f3e2a4, #b8964a);
+}
+
+.meter {
+  @apply appearance-none;
+  mask: repeating-linear-gradient(90deg, #000 0 calc(5% - 2px), transparent calc(5% - 2px) 5%);
+}
+
+.meter::-webkit-progress-bar {
+  @apply bg-line;
+}
+
+.meter::-webkit-progress-value {
+  @apply bg-ink;
+}
+
+.meter::-moz-progress-bar {
+  @apply bg-ink;
+}
+
+.meter[data-full]::-webkit-progress-value {
+  @apply bg-danger;
+}
+
+.meter[data-full]::-moz-progress-bar {
+  @apply bg-danger;
+}
+
+.flap {
+  @apply inline-block min-w-[0.6em] px-[0.06em] text-center;
+  background: linear-gradient(rgb(var(--ink) / 0.09) 49%, transparent 49% 52%, rgb(var(--ink) / 0.05) 52%);
+}
+
+.marked {
+  background: linear-gradient(transparent 48%, rgb(var(--marker)) 48%, rgb(var(--marker)) 92%, transparent 92%) 0 0 / 100% 100% no-repeat;
+}
+
+.dark .marked {
+  @apply text-marker;
+  background: none;
+}

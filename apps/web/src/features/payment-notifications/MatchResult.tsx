@@ -42,7 +42,7 @@ export function MatchResult({ match, text, paymentToolId }: MatchResultProps) {
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-muted">{label}</dt>
-            <dd className="break-words">{value || <span className="text-muted">沒有抓到</span>}</dd>
+            <dd className="wrap-break-word">{value || <span className="text-muted">沒有抓到</span>}</dd>
           </div>
         ))}
       </dl>

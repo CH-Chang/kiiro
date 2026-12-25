@@ -44,7 +44,7 @@ export function SuggestionPrompt() {
     <aside
       key={keyOf(suggestion)}
       aria-label="記帳建議"
-      className="slip-in fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border border-line bg-surface p-4 shadow-[0_18px_40px_-20px_rgb(0_0_0/0.45)] lg:inset-x-auto lg:bottom-auto lg:right-8 lg:top-[4.5rem] lg:w-72"
+      className="slip-in fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border border-line bg-surface p-4 shadow-[0_18px_40px_-20px_rgb(0_0_0/0.45)] lg:inset-x-auto lg:bottom-auto lg:right-8 lg:top-18 lg:w-72"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">

@@ -40,7 +40,7 @@ export function ConnectionSetup() {
           {modes.map(({ id, name, description }) => (
             <label
               key={id}
-              className="flex cursor-pointer gap-3 border-b border-line px-3 py-4 transition-shadow duration-300 has-[:checked]:shadow-[inset_4px_0_0_rgb(var(--marker))] has-[:focus-visible]:outline has-[:focus-visible]:outline-2"
+              className="flex cursor-pointer gap-3 border-b border-line px-3 py-4 transition-shadow duration-300 has-checked:shadow-[inset_4px_0_0_rgb(var(--marker))] has-focus-visible:outline-solid has-focus-visible:outline-2"
             >
               <input type="radio" name="connection" className="mt-1 accent-ink" checked={mode === id} onChange={() => setMode(id)} />
               <span>

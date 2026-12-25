@@ -136,7 +136,7 @@ export function Select<Value extends string>({
               data-active={index === active || undefined}
               onPointerMove={() => setActive(index)}
               onClick={() => choose(index)}
-              className="flex min-h-9 cursor-pointer items-center justify-between gap-4 rounded-md px-2.5 text-sm transition-colors data-[active]:bg-sunken aria-selected:font-medium pointer-coarse:min-h-11"
+              className="flex min-h-9 cursor-pointer items-center justify-between gap-4 rounded-md px-2.5 text-sm transition-colors data-active:bg-sunken aria-selected:font-medium pointer-coarse:min-h-11"
             >
               <span className="flex min-w-0 items-center gap-2">
                 {option.icon}

@@ -30,7 +30,6 @@ import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.common.api.Scope;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
-import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException;
 import java.util.Collections;
 import java.util.concurrent.Executor;
 
@@ -92,7 +91,7 @@ public class GoogleAuthPlugin extends Plugin {
                         JSObject result = new JSObject();
                         result.put("credential", GoogleIdTokenCredential.createFrom(credential.getData()).getIdToken());
                         call.resolve(result);
-                    } catch (GoogleIdTokenParsingException error) {
+                    } catch (Exception error) {
                         call.reject(SIGN_IN_FAILED, error);
                     }
                 }

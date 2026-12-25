@@ -59,7 +59,7 @@ const pick = async (page: Page, trigger: Locator, name: string) => {
 
 const recordCash = async (page: Page, amount: string, note: string) => {
   await page.goto('/record');
-  await page.getByLabel('金額').fill(amount);
+  await page.getByLabel('金額', { exact: true }).fill(amount);
   await page.getByLabel('備註').fill(note);
   await page.getByText('現金', { exact: true }).click();
   await page.getByRole('button', { name: '儲存' }).click();
@@ -97,7 +97,7 @@ test('records, edits and deletes a purchase', async ({ page }) => {
   await recordCash(page, '120', '午餐');
   await page.getByRole('link', { name: '編輯 午餐' }).click();
   await expect(page.getByLabel('金額')).toHaveValue('120');
-  await page.getByLabel('金額').fill('150');
+  await page.getByLabel('金額', { exact: true }).fill('150');
   await page.getByRole('button', { name: '儲存' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: '午餐' })).toContainText('$150');
 
@@ -129,7 +129,7 @@ test('previews a capped reward and saves the same amount', async ({ page }) => {
   await expect(page.getByText('0 / 30')).toBeVisible();
 
   await page.goto('/record');
-  await page.getByLabel('金額').fill('1000');
+  await page.getByLabel('金額', { exact: true }).fill('1000');
   await expect(page.getByText('省 30')).toBeVisible();
   await page.getByText('Apple Pay', { exact: true }).click();
   await expect(page.getByText('沒有符合的回饋規則')).toBeVisible();
@@ -252,10 +252,24 @@ test('tests notification patterns in the browser', async ({ page }) => {
   await expect(page.getByRole('dialog').getByLabel('排除正則')).toHaveValue('街角');
 });
 
+test('shows the report of a ledger by bank, card and payment tool', async ({ page }) => {
+  await page.goto('/record');
+  await page.getByLabel('金額', { exact: true }).fill('320');
+  await page.getByText('現金', { exact: true }).click();
+  await page.getByRole('button', { name: '儲存' }).click();
+  await expect(page).toHaveURL(/\/calendar$/);
+  await page.goto('/ledgers');
+  await page.getByRole('link', { name: '查看報表' }).click();
+  await expect(page).toHaveURL(/\/ledgers\/report$/);
+  for (const name of ['依銀行', '依卡片', '依付款方式', '依類別']) {
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+  }
+});
+
 test('records one purchase in several ledgers', async ({ page }) => {
   await callApi(page, 'ledgers/create', [{ name: '旅遊基金', shared: false, statementDay: null }]);
   await page.goto('/record');
-  await page.getByLabel('金額').fill('640');
+  await page.getByLabel('金額', { exact: true }).fill('640');
   await page.getByLabel('備註').fill('車票');
   await page.getByText('現金', { exact: true }).click();
   await page.getByRole('group', { name: '記到哪些帳本' }).getByText('旅遊基金').click();
@@ -396,7 +410,7 @@ test('unlocks a monthly requirement and recalculates saved purchases', async ({ 
   const cardUrl = page.url();
 
   await page.goto('/record');
-  await page.getByLabel('金額').fill('1000');
+  await page.getByLabel('金額', { exact: true }).fill('1000');
   await page.getByLabel('備註').fill('課本');
   await page.getByRole('group', { name: '付款方式' }).getByText('校園支付').click();
   await page.getByLabel('海外消費').check();

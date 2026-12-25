@@ -195,6 +195,10 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
       await expect(spend('apple-pay', account.id)).rejects.toMatchObject({ code: 'invalid' });
       await expect(spend('apple-pay', null)).rejects.toMatchObject({ code: 'invalid' });
       await expect(spend('line-pay-money', card.id)).rejects.toMatchObject({ code: 'invalid' });
+      await spend('ipass-money', account.id);
+      const [entry] = await app.transactions.listLedger(alice, purchase().ledgerIds[0]);
+      const { bankCode, bankName, name } = account;
+      expect(entry.card).toEqual({ bankCode, bankName, name });
       expect(await quoted('ipass-money')).toEqual([card.id, account.id].sort());
       expect(await quoted('apple-pay')).toEqual([card.id]);
       expect(await quoted('line-pay-money')).toEqual([account.id]);
@@ -313,8 +317,9 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
       );
       const [entry] = await app.transactions.listLedger(bob, ledger.id);
       expect(Object.keys(entry).sort()).toEqual(
-        ['amount', 'categoryId', 'channelName', 'date', 'fee', 'id', 'net', 'note', 'paymentName', 'reward', 'userId'].sort(),
+        ['amount', 'card', 'categoryId', 'channelName', 'date', 'fee', 'id', 'net', 'note', 'paymentName', 'reward', 'userId'].sort(),
       );
+      expect(Object.keys(entry.card!).sort()).toEqual(['bankCode', 'bankName', 'name']);
     });
 
     it('lets viewers read but not write or manage', async () => {

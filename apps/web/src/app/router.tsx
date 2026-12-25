@@ -66,6 +66,12 @@ const ledgersRoute = createRoute({
   component: lazyRouteComponent(() => import('../features/ledgers/LedgersPage.js'), 'LedgersPage'),
 });
 
+const reportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/ledgers/report',
+  component: lazyRouteComponent(() => import('../features/ledgers/StatementPage.js'), 'StatementPage'),
+});
+
 const channelsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/channels',
@@ -97,6 +103,7 @@ export const router = createRouter({
     cardsRoute.addChildren([cardRoute]),
     rulesRoute.addChildren([ruleCardRoute]),
     ledgersRoute,
+    reportRoute,
     channelsRoute,
     settingsRoute,
     connectRoute,

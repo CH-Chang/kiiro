@@ -1,12 +1,32 @@
-import type { CardInput, RewardRule } from '@kiiro/core';
+import type { CardInput, LedgerEntry, RewardRule } from '@kiiro/core';
 import { describe, expect, it } from 'vitest';
 import { applyRule } from '../src/features/cards/apply-rule.js';
-import { recentPeriods, toCsv } from '../src/features/ledgers/statement.js';
+import { bankOf, cardOf, recentPeriods, toCsv, toolOf, totalBy } from '../src/features/ledgers/statement.js';
 
 describe('recentPeriods', () => {
   it('walks back without gaps around short months', () => {
     expect(recentPeriods('2027-03-31', 31, 3)).toEqual(['2027-03-31', '2027-02-28', '2027-01-31']);
     expect(recentPeriods('2027-01-15', null, 2)).toEqual(['2027-01', '2026-12']);
+  });
+});
+
+describe('totalBy', () => {
+  const entry = (amount: number, paymentName: string, card?: LedgerEntry['card']) =>
+    ({ amount, reward: amount / 100, paymentName, card }) as LedgerEntry;
+  const rose = { bankCode: '812', bankName: '台新銀行', name: '玫瑰卡' };
+  const entries = [
+    entry(100, 'LINE Pay · 台新銀行 玫瑰卡', rose),
+    entry(300, '實體信用卡 · 台新銀行 太陽卡', { ...rose, name: '太陽卡' }),
+    entry(50, '現金'),
+    entry(200, 'LINE Pay · 台新銀行 玫瑰卡', rose),
+  ];
+  const summary = (groupOf: Parameters<typeof totalBy>[1]) =>
+    totalBy(entries, groupOf).map(({ name, count, amount, reward }) => [name, count, amount, reward]);
+
+  it('totals the same purchases by bank, card and payment tool', () => {
+    expect(summary(bankOf)).toEqual([['台新銀行', 3, 600, 6], ['未指定卡片或帳戶', 1, 50, 0.5]]);
+    expect(summary(cardOf)).toEqual([['玫瑰卡', 2, 300, 3], ['太陽卡', 1, 300, 3], ['未指定卡片或帳戶', 1, 50, 0.5]]);
+    expect(summary(toolOf)).toEqual([['LINE Pay', 2, 300, 3], ['實體信用卡', 1, 300, 3], ['現金', 1, 50, 0.5]]);
   });
 });
 

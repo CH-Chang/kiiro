@@ -1,8 +1,9 @@
 import type { LedgerInput, LedgerView } from '@kiiro/core';
+import { Link } from '@tanstack/react-router';
 import { Check, Copy, FileText, Pencil, Plus, RefreshCw, Trash2 } from '../../shared/ui/icons.js';
 import { useState } from 'react';
 import { useAction, useCurrentLedger, useLedgers } from '../../shared/queries.js';
-import { Button, IconButton } from '../../shared/ui/Button.js';
+import { Button, buttonClass, IconButton } from '../../shared/ui/Button.js';
 import { FormDialog } from '../../shared/ui/Dialog.js';
 import { ErrorNote, QueryView } from '../../shared/ui/Feedback.js';
 import { CheckField, TextField } from '../../shared/ui/Field.js';
@@ -10,9 +11,8 @@ import { Page, Panel } from '../../shared/ui/Page.js';
 import { usePreferences } from '../../stores/preferences.js';
 import { useSignedIn } from '../../stores/session.js';
 import { MembersPanel } from './MembersPanel.js';
-import { StatementDialog } from './StatementDialog.js';
 
-type OpenDialog = 'create' | 'edit' | 'join' | 'delete' | 'statement' | null;
+type OpenDialog = 'create' | 'edit' | 'join' | 'delete' | null;
 
 export function LedgersPage() {
   const { source } = useSignedIn();
@@ -77,10 +77,10 @@ export function LedgersPage() {
                     {current.statementDay ? `每月 ${current.statementDay} 日結算` : '每月月底結算'}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <Button onClick={() => setDialog('statement')}>
+                    <Link to="/ledgers/report" className={buttonClass()}>
                       <FileText size={16} aria-hidden />
                       查看報表
-                    </Button>
+                    </Link>
                     {current.role === 'owner' && (
                       <Button onClick={() => setDialog('edit')}>
                         <Pencil size={16} aria-hidden />
@@ -108,7 +108,6 @@ export function LedgersPage() {
       {dialog === 'edit' && current && (
         <LedgerDialog ledger={current} busy={updating.isPending} error={updating.error} onClose={close} onSave={updating.mutate} />
       )}
-      {dialog === 'statement' && current && <StatementDialog ledger={current} onClose={close} />}
       {dialog === 'join' && (
         <FormDialog
           title="加入共用帳本"

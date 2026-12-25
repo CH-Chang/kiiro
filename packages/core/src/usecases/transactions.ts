@@ -43,6 +43,7 @@ export interface LedgerEntry {
   categoryId: string | null;
   paymentName: string;
   note: string;
+  card?: Pick<Card, 'bankCode' | 'bankName' | 'name'>;
 }
 
 export interface TargetProgress {
@@ -388,7 +389,16 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
       const transactions = await store.transactions.find({
         where: { id: postings.map((posting) => posting.transactionId) },
       });
-      return transactions.sort((a, b) => chronological(b, a)).map(toEntry);
+      const cardIds = [...new Set(transactions.flatMap(({ cardId }) => cardId ?? []))];
+      const cards = new Map(
+        (cardIds.length ? await store.cards.find({ where: { id: cardIds } }) : []).map(({ id, bankCode, bankName, name }) => [
+          id,
+          { bankCode, bankName, name },
+        ]),
+      );
+      return transactions
+        .sort((a, b) => chronological(b, a))
+        .map((transaction) => ({ ...toEntry(transaction), card: cards.get(transaction.cardId ?? '') }));
     },
   };
 }

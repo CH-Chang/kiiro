@@ -139,7 +139,14 @@ function Month({ entries, month, today, selected, onSelect }: MonthProps) {
           )}
         </Panel>
 
-        <Panel title="花在哪裡">
+        <Panel
+          title="花在哪裡"
+          action={
+            <Link to="/ledgers/report" className={buttonClass('quiet')}>
+              看報表
+            </Link>
+          }
+        >
           {channels.length > 0 ? (
             <ul className="rise divide-y divide-line">
               {channels.map(([name, amount]) => (

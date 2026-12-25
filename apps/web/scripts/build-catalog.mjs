@@ -4,6 +4,8 @@ const root = new URL('../', import.meta.url);
 const read = (name) => JSON.parse(readFileSync(new URL(`catalog-source/${name}.json`, root), 'utf8'));
 const origin = 'https://tw-card-catalog.gnehs.net';
 
+const faces = read('faces');
+
 const catalog = {
   banks: read('banks').map(({ code, shortName, name }) => ({ code, name: shortName || name })),
   cards: read('cards-expanded').map(({ id, bank, name, faceUrl, isActive, status }) => ({
@@ -11,6 +13,7 @@ const catalog = {
     bankCode: bank.code,
     name: name.trim(),
     imageUrl: faceUrl ? origin + faceUrl : null,
+    face: faces[id],
     discontinued: !isActive || status !== 'active',
   })),
 };

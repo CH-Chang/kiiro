@@ -14,17 +14,16 @@ import { useConfirmRequirement } from '../registration/use-confirm-requirement.j
 import { useSignedIn } from '../../stores/session.js';
 import { toInput } from './card-input.js';
 import type { CardSecrets } from './card-secrets.js';
-import { MyCardDialog } from './MyCardDialog.js';
 import { kindNames } from './kind-names.js';
 import { PlanChoice } from './PlanChoice.js';
 import { describeCap, periodNames } from './rule-text.js';
 import { RuleList } from './RuleList.js';
 import { TargetProgress } from './TargetProgress.js';
 
-export function MyCard({ card, secret }: { card: Card; secret?: CardSecrets }) {
+export function MyCard({ card, secret, onEdit }: { card: Card; secret?: CardSecrets; onEdit: () => void }) {
   const navigate = useNavigate();
   const { gateway } = useSignedIn();
-  const [dialog, setDialog] = useState<'edit' | 'remove' | null>(null);
+  const [removing, setRemoving] = useState(false);
   const today = todayInTaipei();
   const { data: usage, error: usageError } = useQuery({
     queryKey: ['cap-usage', card.id, today],
@@ -36,8 +35,6 @@ export function MyCard({ card, secret }: { card: Card; secret?: CardSecrets }) {
     queryFn: () => gateway.transactions.targetProgress(card.id, today),
     enabled: card.rules.some((rule) => rule.spendTarget),
   });
-  const close = () => setDialog(null);
-
   const saving = useAction((api, input: CardInput) => api.cards.update(card.id, input));
   const confirming = useConfirmRequirement();
 
@@ -54,11 +51,11 @@ export function MyCard({ card, secret }: { card: Card; secret?: CardSecrets }) {
           {card.note && <p className="mt-1 wrap-break-word text-sm">{card.note}</p>}
         </div>
         <div className="flex gap-2">
-          <Button onClick={() => setDialog('edit')}>
+          <Button onClick={onEdit}>
             <Pencil size={15} aria-hidden />
             編輯{kindNames[card.kind]}
           </Button>
-          <IconButton label="移出我的卡片" onClick={() => setDialog('remove')}>
+          <IconButton label="移出我的卡片" onClick={() => setRemoving(true)}>
             <Trash2 size={17} />
           </IconButton>
         </div>
@@ -125,14 +122,13 @@ export function MyCard({ card, secret }: { card: Card; secret?: CardSecrets }) {
         )}
       </Panel>
 
-      {dialog === 'edit' && <MyCardDialog card={card} onClose={close} onSaved={close} />}
-      {dialog === 'remove' && (
+      {removing && (
         <FormDialog
           title="移出我的卡片"
           submitLabel="移出"
           busy={saving.isPending}
           error={saving.error}
-          onClose={close}
+          onClose={() => setRemoving(false)}
           onSubmit={() => saving.mutate({ ...toInput(card), owned: false }, { onSuccess: () => navigate({ to: '/cards' }) })}
         >
           <p>之後記帳不會再出現「{card.name}」。已記錄的支出和回饋規則都會保留。</p>

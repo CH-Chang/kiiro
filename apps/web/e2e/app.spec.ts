@@ -447,9 +447,12 @@ test('spins the card wheel to pick a card and shows its rules', async ({ page })
   await chosen.press('ArrowLeft');
   await expect(chosen).toHaveAttribute('aria-label', first!);
   await expect(chosen).toBeFocused();
-  const name = first!.split(' ')[1];
+  const name = first!.split(' ').at(-1)!;
   await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
   await expect(page.getByText(`${name}加碼`)).toBeVisible();
+
+  await chosen.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
 });
 
 test('joins a card only after it has rules', async ({ page }) => {

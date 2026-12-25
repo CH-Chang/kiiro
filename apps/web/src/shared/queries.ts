@@ -1,5 +1,6 @@
 import type { Card, Gateway, IsoDate } from '@kiiro/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Crop } from '../features/cards/card-crop.js';
 import { usePreferences } from '../stores/preferences.js';
 import { useSignedIn } from '../stores/session.js';
 
@@ -8,6 +9,7 @@ export interface CatalogCard {
   bankCode: string;
   name: string;
   imageUrl: string | null;
+  face?: { ratio: number; crop?: Crop };
   discontinued: boolean;
 }
 
@@ -105,7 +107,7 @@ export function useAction<Input = void, Output = unknown>(
   });
 }
 
-export function useCatalogImage(catalogId: string | null | undefined) {
+export function useCatalogCard(catalogId: string | null | undefined) {
   const { data } = useCatalog(Boolean(catalogId));
-  return data?.cards.find((card) => card.id === catalogId)?.imageUrl ?? null;
+  return data?.cards.find((card) => card.id === catalogId);
 }

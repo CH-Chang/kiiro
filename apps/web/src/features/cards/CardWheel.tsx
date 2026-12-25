@@ -9,6 +9,7 @@ interface CardWheelProps {
   selectedId: string;
   lastFour: (cardId: string) => string | undefined;
   onSelect: (cardId: string) => void;
+  onOpen: () => void;
 }
 
 const pairStep = 0.9;
@@ -17,7 +18,7 @@ const dragThreshold = 6;
 const flickReach = 140;
 const flickWindow = 80;
 
-export function CardWheel({ cards, selectedId, lastFour, onSelect }: CardWheelProps) {
+export function CardWheel({ cards, selectedId, lastFour, onSelect, onOpen }: CardWheelProps) {
   const ref = useRef<HTMLDivElement>(null);
   const count = cards.length;
   const closed = count > 2;
@@ -166,20 +167,22 @@ export function CardWheel({ cards, selectedId, lastFour, onSelect }: CardWheelPr
           key={card.id}
           type="button"
           data-card={card.id}
-          aria-label={`${card.bankName} ${card.name}`}
+          aria-label={`${card.id === selectedId ? '編輯 ' : ''}${card.bankName} ${card.name}`}
           aria-pressed={card.id === selectedId}
           tabIndex={card.id === selectedId ? 0 : -1}
           draggable={false}
           onClick={(event) => {
             if (dragged.current && event.detail) return;
+            if (card.id === selectedId) return onOpen();
             const { target } = motion.current;
             const laps = closed ? Math.round((target - index) / count) * count : 0;
             settle(index + laps);
           }}
           className="absolute left-1/2 top-14 w-(--card) cursor-grab text-left active:cursor-grabbing"
         >
-          <CardFace {...card} lastFour={lastFour(card.id)} />
-          <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[10px] bg-paper opacity-(--shade)" />
+          <CardFace {...card} lastFour={lastFour(card.id)}>
+            <span aria-hidden className="pointer-events-none absolute inset-0 bg-paper opacity-(--shade)" />
+          </CardFace>
         </button>
       ))}
       <span aria-hidden className="absolute bottom-1 left-1/2 h-1 w-10 -translate-x-1/2 bg-marker" />

@@ -14,6 +14,7 @@ import { CardTabs } from './CardTabs.js';
 import { CardWheel } from './CardWheel.js';
 import { ExpiryNotice } from './ExpiryNotice.js';
 import { MyCard } from './MyCard.js';
+import { MyCardDialog } from './MyCardDialog.js';
 import { useCardSecrets } from './use-card-secrets.js';
 
 export function CardsPage() {
@@ -22,6 +23,7 @@ export function CardsPage() {
   const cards = useOwnedCards();
   const { data: secrets } = useCardSecrets(cards.data);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [view, setView] = useState(allCards);
   const showAll = () => setView(allCards);
 
@@ -56,8 +58,10 @@ export function CardsPage() {
                     selectedId={card.id}
                     lastFour={(id) => secrets?.get(id)?.lastFour}
                     onSelect={select}
+                    onOpen={() => setEditing(true)}
                   />
-                  <MyCard key={card.id} card={card} secret={secrets?.get(card.id)} />
+                  <MyCard key={card.id} card={card} secret={secrets?.get(card.id)} onEdit={() => setEditing(true)} />
+                  {editing && <MyCardDialog card={card} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
                   {shown.length > 1 && <CardComparison cards={shown} onSelect={select} />}
                 </>
               ) : (

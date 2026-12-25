@@ -123,6 +123,14 @@
     --glow 400ms;
 }
 
+.tilt-loose {
+  box-shadow: none;
+}
+
+.tilt-loose::after {
+  content: none;
+}
+
 .tilt[data-active] {
   --glow: 1;
   transition-duration: 120ms, 300ms, 400ms;

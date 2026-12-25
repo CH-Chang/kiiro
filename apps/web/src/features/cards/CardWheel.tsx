@@ -1,5 +1,6 @@
 import type { Card } from '@kiiro/core';
 import { useCallback, useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { tick } from '../../platform/haptics.js';
 import { prefersReducedMotion } from '../../shared/motion.js';
 import { CardFace } from './CardFace.js';
 
@@ -22,7 +23,7 @@ export function CardWheel({ cards, selectedId, lastFour, onSelect }: CardWheelPr
   const closed = count > 2;
   const step = closed ? (2 * Math.PI) / count : pairStep;
   const selected = cards.findIndex((card) => card.id === selectedId);
-  const motion = useRef({ turn: selected - (count > 1 ? 1.5 : 0), target: selected, frame: 0 });
+  const motion = useRef({ turn: selected - (count > 1 ? 1.5 : 0), target: selected, frame: 0, passed: selected, touched: false });
   const drag = useRef<{ x: number; turn: number; moved: boolean; speed: number; lastX: number; at: number } | null>(null);
 
   const dragged = useRef(false);
@@ -30,7 +31,12 @@ export function CardWheel({ cards, selectedId, lastFour, onSelect }: CardWheelPr
   const draw = useCallback(() => {
     const wheel = ref.current;
     if (!wheel) return;
-    const { turn } = motion.current;
+    const { turn, passed, touched } = motion.current;
+    const front = Math.round(turn);
+    if (front !== passed) {
+      motion.current.passed = front;
+      if (touched) tick();
+    }
     const radius = Math.min(wheel.clientWidth * 0.42, 430);
     wheel.style.setProperty('--angle', `${(-turn * step * 180) / Math.PI}deg`);
     wheel.querySelectorAll<HTMLElement>('[data-card]').forEach((element, index) => {
@@ -67,6 +73,7 @@ export function CardWheel({ cards, selectedId, lastFour, onSelect }: CardWheelPr
   );
 
   const settle = (target: number) => {
+    motion.current.touched = true;
     const next = closed ? target : Math.min(count - 1, Math.max(0, target));
     const card = cards[((next % count) + count) % count];
     spinTo(next);
@@ -104,6 +111,7 @@ export function CardWheel({ cards, selectedId, lastFour, onSelect }: CardWheelPr
     if (!state.moved) {
       if (Math.abs(event.clientX - state.x) < dragThreshold) return;
       state.moved = true;
+      motion.current.touched = true;
       dragged.current = true;
       event.currentTarget.setPointerCapture(event.pointerId);
       cancelAnimationFrame(motion.current.frame);

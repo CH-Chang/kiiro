@@ -72,9 +72,10 @@ export function useCategories() {
   return useQuery({ queryKey: ['categories'], queryFn: () => gateway.channels.listCategories() });
 }
 
-export function useCatalog() {
+export function useCatalog(enabled = true) {
   return useQuery({
     queryKey: ['catalog'],
+    enabled,
     staleTime: Infinity,
     queryFn: async (): Promise<Catalog> => {
       const response = await fetch(`${import.meta.env.BASE_URL}catalog/catalog.json`);
@@ -99,4 +100,9 @@ export function useAction<Input = void, Output = unknown>(
       onSuccess?.(output, input);
     },
   });
+}
+
+export function useCatalogImage(catalogId: string | null | undefined) {
+  const { data } = useCatalog(Boolean(catalogId));
+  return data?.cards.find((card) => card.id === catalogId)?.imageUrl ?? null;
 }

@@ -7,6 +7,8 @@ interface PreferencesState {
   paymentToolId: string;
   cardId: string | null;
   dismissedSuggestions: string[];
+  registrationsCollapsed: boolean;
+  toggleRegistrations: () => void;
   locationEnabled: boolean;
   visits: Visit[];
   setLocationEnabled: (locationEnabled: boolean) => void;
@@ -23,6 +25,7 @@ const initial = {
   paymentToolId: 'line-pay',
   cardId: null,
   dismissedSuggestions: [],
+  registrationsCollapsed: false,
   locationEnabled: false,
   visits: [],
 };
@@ -34,6 +37,7 @@ export const usePreferences = create<PreferencesState>()(
   persist(
     (set) => ({
       ...initial,
+      toggleRegistrations: () => set((state) => ({ registrationsCollapsed: !state.registrationsCollapsed })),
       dismissSuggestion: (key) =>
         set(({ dismissedSuggestions }) => ({
           dismissedSuggestions: [key, ...dismissedSuggestions].slice(0, rememberedDismissals),

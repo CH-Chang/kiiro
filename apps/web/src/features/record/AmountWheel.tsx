@@ -1,12 +1,10 @@
-import { Haptics } from '@capacitor/haptics';
 import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
-import { isNative } from '../../platform/native-plugins.js';
+import { tick } from '../../platform/haptics.js';
 import { digitAt, replaceDigit } from './amount-digits.js';
 
 const places = ['元', '十', '百', '千', '萬', '十萬', '百萬', '千萬', '億'];
 const digits = Array.from({ length: 10 }, (_, digit) => digit);
 const rowHeight = 40;
-const tickDuration = 10;
 
 interface AmountWheelProps {
   amount: string;
@@ -51,7 +49,7 @@ function Wheel({ name, digit, onPick }: { name: string; digit: number; onPick: (
     const current = Math.min(9, Math.max(0, Math.round(ref.current!.scrollTop / rowHeight)));
     if (current === shown.current) return;
     shown.current = current;
-    if (isNative) void Haptics.vibrate({ duration: tickDuration });
+    tick();
     onPick(current);
   };
 

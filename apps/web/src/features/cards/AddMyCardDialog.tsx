@@ -38,7 +38,7 @@ export function AddMyCardDialog({ onAdded, onClose }: { onAdded: () => void; onC
                   {available.map((card) => (
                     <li key={card.id} className="min-w-0">
                       <button type="button" onClick={() => setPicked(card)} className="w-full rounded-xl text-left hover:opacity-85">
-                        <CardFace bankName={card.bankName} name={card.name} imageUrl={card.imageUrl} />
+                        <CardFace bankName={card.bankName} name={card.name} imageUrl={card.imageUrl} catalogId={card.catalogId} />
                         <span className="mt-2 line-clamp-2 text-sm font-medium">{card.name}</span>
                         <span className="mt-1 block text-sm text-muted">
                           {card.bankName} · {card.rules.length} 條規則

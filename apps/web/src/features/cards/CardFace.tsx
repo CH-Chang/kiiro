@@ -1,3 +1,4 @@
+import { useCatalogImage } from '../../shared/queries.js';
 import { useState, type CSSProperties, type PointerEvent } from 'react';
 
 function tilt({ currentTarget, clientX, clientY }: PointerEvent<HTMLElement>) {
@@ -19,10 +20,13 @@ interface CardFaceProps {
   bankName: string;
   name: string;
   imageUrl: string | null;
+  catalogId?: string | null;
   lastFour?: string;
 }
 
-export function CardFace({ bankName, name, imageUrl, lastFour }: CardFaceProps) {
+export function CardFace({ bankName, name, imageUrl: ownImage, catalogId, lastFour }: CardFaceProps) {
+  const catalogImage = useCatalogImage(ownImage ? null : catalogId);
+  const imageUrl = ownImage ?? catalogImage;
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
   const showImage = imageUrl && failedUrl !== imageUrl;

@@ -10,13 +10,11 @@ import { BankLogo } from './BankLogo.js';
 import { CardComparison } from './CardComparison.js';
 import { CardRules } from './CardRules.js';
 import { CardTabs } from './CardTabs.js';
-import { useCardSecrets } from './use-card-secrets.js';
 
 export function RulesPage() {
   const { cardId } = useParams({ strict: false });
   const navigate = useNavigate();
   const cards = useCards();
-  const { data: secrets } = useCardSecrets(cards.data);
   const [adding, setAdding] = useState(false);
   const select = (id: string) =>
     navigate({ to: '/cards/rules/$cardId', params: { cardId: id }, replace: true, resetScroll: false, viewTransition: false });
@@ -58,14 +56,14 @@ export function RulesPage() {
                     </li>
                   ))}
                 </ul>
-                <CardRules key={card.id} card={card} secret={secrets?.get(card.id)} />
+                <CardRules key={card.id} card={card} />
               </div>
               {list.length > 1 && <CardComparison cards={list} onSelect={select} />}
             </div>
           );
         }}
       </QueryView>
-      {adding && <AddCardDialog owned={false} to="/cards/rules/$cardId" onClose={() => setAdding(false)} />}
+      {adding && <AddCardDialog onClose={() => setAdding(false)} />}
     </Page>
   );
 }

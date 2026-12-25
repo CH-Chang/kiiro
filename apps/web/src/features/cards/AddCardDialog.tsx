@@ -1,4 +1,4 @@
-import type { Card, CardInput } from '@kiiro/core';
+import type { CardInput } from '@kiiro/core';
 import { useNavigate } from '@tanstack/react-router';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useCards, useCatalog, type Catalog, type CatalogCard } from '../../shared/queries.js';
@@ -7,14 +7,13 @@ import { Dialog } from '../../shared/ui/Dialog.js';
 import { QueryView } from '../../shared/ui/Feedback.js';
 import { SelectField, TextField } from '../../shared/ui/Field.js';
 import { BankLogo } from './BankLogo.js';
-import { toInput } from './card-input.js';
 import { CardFace } from './CardFace.js';
 import { CardFormDialog } from './CardFormDialog.js';
-import { useCardSecrets } from './use-card-secrets.js';
 
 const pageSize = 24;
 
-const blankCard: Omit<CardInput, 'owned'> = {
+const blankCard: CardInput = {
+  owned: false,
   catalogId: null,
   bankCode: '',
   bankName: '',
@@ -30,53 +29,30 @@ const blankCard: Omit<CardInput, 'owned'> = {
   caps: [],
 };
 
-interface AddCardDialogProps {
-  owned: boolean;
-  to: '/cards/$cardId' | '/cards/rules/$cardId';
-  onClose: () => void;
-}
-
-export function AddCardDialog({ owned, to, onClose }: AddCardDialogProps) {
-  const { data: cards } = useCards();
-  const secrets = useCardSecrets(cards);
+export function AddCardDialog({ onClose }: { onClose: () => void }) {
+  const cards = useCards();
   const catalog = useCatalog();
   const navigate = useNavigate();
-  const [draft, setDraft] = useState<{ input: CardInput; card?: Card } | null>(null);
+  const [draft, setDraft] = useState<CardInput | null>(null);
+  const open = (cardId: string) => {
+    onClose();
+    navigate({ to: '/cards/rules/$cardId', params: { cardId }, viewTransition: false });
+  };
 
-  if (draft) {
-    return (
-      <CardFormDialog
-        initial={draft.input}
-        card={draft.card}
-        secrets={draft.card && secrets.data?.get(draft.card.id)}
-        onClose={onClose}
-        onSaved={(card) => {
-          onClose();
-          navigate({ to: card.owned ? to : '/cards/rules/$cardId', params: { cardId: card.id }, viewTransition: false });
-        }}
-      />
-    );
-  }
+  if (draft) return <CardFormDialog initial={draft} onClose={onClose} onSaved={(card) => open(card.id)} />;
   return (
     <Dialog title="新增卡片" wide onClose={onClose}>
-      <QueryView query={secrets}>
-        {() => (
-          <QueryView query={catalog}>
-            {(data) => (
-              <CatalogPicker
-                catalog={data}
-                onCustom={() => setDraft({ input: { ...blankCard, owned } })}
-                onPick={({ id: catalogId, bankCode, name, imageUrl }, bankName) => {
-                  const card = cards?.find((item) => !item.owned && item.catalogId === catalogId);
-                  setDraft(
-                    card
-                      ? { input: { ...toInput(card), owned }, card }
-                      : { input: { ...blankCard, owned, catalogId, bankCode, bankName, name, imageUrl } },
-                  );
-                }}
-              />
-            )}
-          </QueryView>
+      <QueryView query={catalog}>
+        {(data) => (
+          <CatalogPicker
+            catalog={data}
+            onCustom={() => setDraft(blankCard)}
+            onPick={({ id: catalogId, bankCode, name, imageUrl }, bankName) => {
+              const existing = cards.data?.find((card) => card.catalogId === catalogId);
+              if (existing) open(existing.id);
+              else setDraft({ ...blankCard, catalogId, bankCode, bankName, name, imageUrl });
+            }}
+          />
         )}
       </QueryView>
     </Dialog>

@@ -82,7 +82,7 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 | `basis` | `reward` 依回饋計算(點數與哩程以點、哩計);`spend` 依消費金額計算 |
 | `period` | `statement` 每期帳單、`month` 每月或 `campaign` 整個活動 |
 
-使用者把「我有的卡」和「回饋規則」分開管理:`owned` 為 `true` 是手上有的卡,為 `false` 則不能拿來記帳。`compareCards` 只計算手上有的卡;要評估其他卡,請依 `cards list` 的規則自行計算。使用者沒有說有那張卡時,填 `false`。
+使用者把「我有的卡」和「回饋規則」分開管理:`owned` 為 `true` 是手上有的卡,為 `false` 則不能拿來記帳。`compareCards` 只計算手上有的卡;要評估其他卡,請依 `cards list` 的規則自行計算。新卡先填 `false` 並設定規則;使用者說手上有那張卡時,設好規則後再改成 `true`。
 
 新增卡片時,還要提供 `owned`、`catalogId`、`bankCode`、`bankName`、`name`、`imageUrl`(填 `null`)、`note`、`overseasFeeRate`(百分比)、`statementDay`(結帳日)、`rounding`(`floor` 或 `round`)、`planPolicy`(`daily` 或 `month-end`)與 `planSwitches`(`[]`)。銀行代碼與 `catalogId` 可從 `<網址>/catalog/catalog.json` 查到,查不到時 `catalogId` 填 `null`。結帳日要問使用者。
 

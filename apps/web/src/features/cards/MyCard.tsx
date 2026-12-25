@@ -14,7 +14,7 @@ import { useSignedIn } from '../../stores/session.js';
 import { applyRule } from './apply-rule.js';
 import { toInput } from './card-input.js';
 import type { CardSecrets } from './card-secrets.js';
-import { CardFormDialog } from './CardFormDialog.js';
+import { MyCardDialog } from './MyCardDialog.js';
 import { PlanChoice } from './PlanChoice.js';
 import { setRequirementMet } from './requirement.js';
 import { describeCap, periodNames } from './rule-text.js';
@@ -116,7 +116,7 @@ export function MyCard({ card, secret }: { card: Card; secret?: CardSecrets }) {
         )}
       </Panel>
 
-      {dialog === 'edit' && <CardFormDialog initial={toInput(card)} card={card} secrets={secret} onClose={close} onSaved={close} />}
+      {dialog === 'edit' && <MyCardDialog card={card} onClose={close} onSaved={close} />}
       {dialog === 'remove' && (
         <FormDialog
           title="移出我的卡片"

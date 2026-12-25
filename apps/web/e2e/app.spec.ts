@@ -66,17 +66,26 @@ const recordCash = async (page: Page, amount: string, note: string) => {
   await expect(page.getByRole('heading', { name: /年.*月/ })).toBeVisible();
 };
 
-const addCard = async (page: Page, expiry: string) => {
-  await nav(page, '卡片');
+const cardWithRule = (name: string, rule: object, owned = true) => ({
+  catalogId: null, bankCode: '000', bankName: '示範銀行', name, imageUrl: null, note: '', overseasFeeRate: 1.5, owned,
+  statementDay: 10, rounding: 'floor', planPolicy: 'daily', planSwitches: [], caps: [],
+  rules: [{ id: 'r', name: `${name}加碼`, rate: 5, unit: 'cash', unitValue: 1, stackGroup: 'bonus', match: {}, ...rule }],
+});
+
+const joinCard = async (page: Page, name: string, expiry: string) => {
+  await page.goto('/cards');
   await page.getByRole('button', { name: '新增卡片' }).click();
-  await page.getByRole('button', { name: '找不到?自行輸入' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('銀行').fill('測試銀行');
-  await dialog.getByLabel('卡片名稱').fill('測試卡');
+  await dialog.getByRole('button', { name }).click();
   await dialog.getByLabel('卡號末四碼').fill('3410');
   await dialog.getByLabel('到期月/年').fill(expiry);
-  await dialog.getByRole('button', { name: '儲存' }).click();
-  await expect(page.getByRole('heading', { name: '測試卡', level: 2 })).toBeVisible();
+  await dialog.getByRole('button', { name: '加入', exact: true }).click();
+  await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
+};
+
+const addCard = async (page: Page, expiry: string) => {
+  await callApi(page, 'cards/create', [cardWithRule('測試卡', { startDate: '2020-01-01', endDate: '2020-01-31' }, false)]);
+  await joinCard(page, '測試卡', expiry);
 };
 
 const nextMonthExpiry = () => {
@@ -403,13 +412,8 @@ test('unlocks a monthly requirement and recalculates saved purchases', async ({ 
 });
 
 test('spins the card wheel to pick a card and shows its rules', async ({ page }) => {
-  const card = (name: string) => ({
-    catalogId: null, bankCode: '000', bankName: '示範銀行', name, imageUrl: null, note: '', overseasFeeRate: 1.5,
-    statementDay: 10, rounding: 'floor', planPolicy: 'daily', planSwitches: [], caps: [],
-    rules: [{ id: 'r', name: `${name}加碼`, rate: 5, unit: 'cash', unitValue: 1, stackGroup: 'bonus', match: {} }],
-  });
   for (const name of ['晴空卡', '漫步卡', '遠行卡']) {
-    await callApi(page, 'cards/create', [card(name)]);
+    await callApi(page, 'cards/create', [cardWithRule(name, {})]);
   }
   await page.goto('/cards');
   const wheel = page.getByRole('group', { name: '挑選卡片' });
@@ -434,7 +438,7 @@ test('spins the card wheel to pick a card and shows its rules', async ({ page })
   await expect(page.getByText(`${name}加碼`)).toBeVisible();
 });
 
-test('keeps rules for a card that is not owned out of new entries', async ({ page }) => {
+test('joins a card only after it has rules', async ({ page }) => {
   await page.goto('/cards/rules');
   await page.getByRole('button', { name: '新增卡片' }).click();
   await page.getByRole('button', { name: '找不到?自行輸入' }).click();
@@ -443,15 +447,26 @@ test('keeps rules for a card that is not owned out of new entries', async ({ pag
   await dialog.getByLabel('卡片名稱').fill('比較卡');
   await dialog.getByRole('button', { name: '儲存' }).click();
   await expect(page.getByText('還沒有這張卡')).toBeVisible();
-  await nav(page, '卡片');
-  await expect(page.getByRole('heading', { name: '比較卡' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '加入我的卡片' })).toHaveCount(0);
 
-  await page.getByRole('link', { name: '回饋規則' }).click();
-  await page.getByRole('button', { name: '編輯卡片' }).click();
-  await dialog.getByLabel('我有這張卡').check();
+  await page.getByRole('button', { name: '新增規則' }).click();
+  await dialog.getByLabel('活動名稱').fill('國內消費');
+  await dialog.getByLabel('回饋率 %').fill('2');
   await dialog.getByRole('button', { name: '儲存' }).click();
-  await nav(page, '卡片');
-  await expect(page.getByRole('heading', { name: '比較卡', level: 2 })).toBeVisible();
+  await expect(page.getByRole('button', { name: '加入我的卡片' })).toBeVisible();
+  await joinCard(page, '比較卡', nextMonthExpiry());
+});
+
+test('filters my cards by bank and expiry', async ({ page }) => {
+  await addCard(page, nextMonthExpiry());
+  await callApi(page, 'cards/create', [{ ...cardWithRule('晴空卡', {}), bankName: '晴空銀行' }]);
+  await page.goto('/cards');
+  await pick(page, page.getByLabel('銀行', { exact: true }), '晴空銀行');
+  await expect(page.getByRole('heading', { name: '晴空卡', level: 2 })).toBeVisible();
+  await pick(page, page.getByLabel('到期日', { exact: true }), '三個月內到期');
+  await page.getByRole('button', { name: '顯示全部' }).click();
+  await pick(page, page.getByLabel('到期日', { exact: true }), '三個月內到期');
+  await expect(page.getByRole('heading', { name: '測試卡', level: 2 })).toBeVisible();
 });
 
 test('fills in a purchase from the quick entry line', async ({ page }) => {

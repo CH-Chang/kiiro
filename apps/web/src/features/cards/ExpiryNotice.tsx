@@ -4,7 +4,7 @@ import { CalendarClock } from '../../shared/ui/icons.js';
 import { useOwnedCards } from '../../shared/queries.js';
 import { useCardSecrets } from './use-card-secrets.js';
 
-export function ExpiryNotice() {
+export function ExpiryNotice({ onOpen }: { onOpen?: () => void }) {
   const { data: cards } = useOwnedCards();
   const { data: secrets } = useCardSecrets(cards);
   const today = todayInTaipei();
@@ -21,7 +21,7 @@ export function ExpiryNotice() {
     <ul className="divide-y divide-line border-l-4 border-marker pl-4">
       {expiring.map(({ card, daysLeft }) => (
         <li key={card.id}>
-          <Link to="/cards/$cardId" params={{ cardId: card.id }} className="flex min-h-12 items-center gap-3 py-2 text-sm">
+          <Link to="/cards/$cardId" params={{ cardId: card.id }} onClick={onOpen} className="flex min-h-12 items-center gap-3 py-2 text-sm">
             <CalendarClock size={18} aria-hidden className="shrink-0" />
             <span className="min-w-0 flex-1 truncate font-medium">
               {card.bankName} {card.name}

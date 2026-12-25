@@ -8,17 +8,17 @@ import { EmptyState } from '../../shared/ui/Feedback.js';
 import { Pencil, Plus, Trash2 } from '../../shared/ui/icons.js';
 import { Panel } from '../../shared/ui/Page.js';
 import { toInput } from './card-input.js';
-import type { CardSecrets } from './card-secrets.js';
 import { CardFormDialog } from './CardFormDialog.js';
+import { MyCardDialog } from './MyCardDialog.js';
 import { PlanChoice } from './PlanChoice.js';
 import { RecalculateDialog } from './RecalculateDialog.js';
 import { describeCap } from './rule-text.js';
 import { RuleDialog } from './RuleDialog.js';
 import { RuleList } from './RuleList.js';
 
-type OpenDialog = { type: 'edit' | 'delete' | 'recalculate' } | { type: 'rule'; rule?: RewardRule } | null;
+type OpenDialog = { type: 'edit' | 'join' | 'delete' | 'recalculate' } | { type: 'rule'; rule?: RewardRule } | null;
 
-export function CardRules({ card, secret }: { card: Card; secret?: CardSecrets }) {
+export function CardRules({ card }: { card: Card }) {
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const { data: channels = [] } = useChannels();
@@ -37,7 +37,12 @@ export function CardRules({ card, secret }: { card: Card; secret?: CardSecrets }
             {card.bankName} · {card.owned ? '我有這張卡' : '還沒有這張卡'}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {!card.owned && card.rules.length > 0 && (
+            <Button variant="primary" onClick={() => setDialog({ type: 'join' })}>
+              加入我的卡片
+            </Button>
+          )}
           <Button onClick={() => setDialog({ type: 'edit' })}>
             <Pencil size={15} aria-hidden />
             編輯卡片
@@ -83,8 +88,9 @@ export function CardRules({ card, secret }: { card: Card; secret?: CardSecrets }
       </Panel>
 
       {dialog?.type === 'edit' && (
-        <CardFormDialog initial={toInput(card)} card={card} secrets={secret} onClose={close} onSaved={close} />
+        <CardFormDialog initial={toInput(card)} card={card} onClose={close} onSaved={close} />
       )}
+      {dialog?.type === 'join' && <MyCardDialog card={card} onClose={close} onSaved={close} />}
       {dialog?.type === 'rule' && (
         <RuleDialog
           card={toInput(card)}

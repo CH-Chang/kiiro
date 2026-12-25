@@ -1,0 +1,47 @@
+# 架構
+
+| 位置 | 內容 |
+|---|---|
+| `packages/core/src/domain` | 回饋計算、帳單週期、到期日、輸入驗證 |
+| `packages/core/src/usecases` | 帳本、卡片、交易、通路的操作與權限 |
+| `packages/core/src/ports` | Repository 介面 |
+| `packages/storage/src` | `memory`、`sql`(D1、SQLite、PostgreSQL)、`google-sheets` |
+| `apps/api` | Hono API,`node.ts` 與 `worker.ts` 共用 `app.ts` |
+| `apps/web/src/features` | 依功能劃分的畫面 |
+| `apps/web/src/stores` | Zustand:登入、外觀、目前帳本 |
+| `apps/web/src/platform` | 網頁與 Android 的差異 |
+| `apps/web/android` | Capacitor 專案與 Keystore、Google 登入外掛 |
+
+畫面只呼叫 `Gateway`。連線到伺服器時由 API 執行 usecase,使用 Google Drive 時則直接在瀏覽器執行同一套 usecase。
+
+```text
+畫面 → Gateway ─┬─ API → usecases → Store(D1、SQLite、PostgreSQL、Google Sheets)
+                └─ 瀏覽器 → usecases → Store(Google Drive 的試算表)
+```
+
+新增儲存方式時,實作 `packages/core/src/ports/store.ts` 的 `Store`,並加入 `packages/storage/test/stores.ts`,即可套用同一組測試。
+
+資料表定義在 `packages/storage/src/schema.ts` 與 `sql/migrations.ts`。修改後先建置 `packages/storage`,再到 `apps/api` 執行 `node scripts/write-migrations.mjs` 更新 D1 的 migration。
+
+銀行與卡片資料放在 `apps/web/catalog-source`,建置網頁時會產生 `catalog.json`;銀行圖示放在 `apps/web/public/bank-logos/<銀行代碼>.jpg`。
+
+## API 驗證
+
+登入後,每個 API 請求都要同時通過登入憑證與 HMAC-SHA256 簽章。
+
+| 標頭 | 內容 |
+|---|---|
+| `X-Date` | UTC 時間(ISO 8601),與伺服器相差 5 分鐘內有效 |
+| `X-Nonce` | 每次請求不同的識別碼,重複即拒絕 |
+| `X-Signature` | 以下字串的 HMAC-SHA256,小寫十六進位 |
+
+```text
+KIIRO-HMAC-SHA256
+POST
+/api/ledgers/list
+<X-Date>
+<X-Nonce>
+<請求內容的 SHA-256>
+```
+
+每次登入都有獨立的簽章金鑰。瀏覽器以不可匯出的 `CryptoKey` 保存,Android 以 Keystore 加密保存。網站必須使用 HTTPS;`localhost` 除外。

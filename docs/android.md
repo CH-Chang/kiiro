@@ -1,0 +1,22 @@
+# Android
+
+```sh
+pnpm --filter @kiiro/web build
+cd apps/web && npx cap sync android && npx cap open android
+```
+
+支援 Android 8 以上。
+
+正式簽章的 APK 由 GitHub Actions 發佈到 [Releases](https://github.com/CH-Chang/kiiro/releases)。
+
+## 連線方式
+
+第一次開啟時選擇「連線到伺服器」並填入網址,或選擇「Google Drive」。伺服器必須使用 HTTPS。之後可在「設定 → 連線方式」更換。建置時設定 `VITE_API_URL` 可預先填入網址。
+
+## 付款通知
+
+在 App 的「設定 → 付款通知」開啟通知存取權,再啟用要監聽的規則。收到付款通知時會詢問是否記錄,確認後才儲存。每條規則有條件、排除、金額、項目四個正則;括號圈起的部分就是抓到的內容。網頁版的同一處可以貼上通知內容測試。比對只在裝置上進行;未啟用規則的 App 不會處理。
+
+## Google 登入
+
+Google Cloud 需另外建立 Android 類型的 OAuth 用戶端,填入 `app.kiiro.ledger` 與簽章的 SHA-1。伺服器的 `GOOGLE_CLIENT_ID` 仍使用網頁類型的用戶端 ID。

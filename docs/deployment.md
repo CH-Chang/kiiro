@@ -1,0 +1,66 @@
+# 部署
+
+## Google Cloud
+
+1. 啟用 Google Drive API 與 Google Sheets API。
+2. 在 OAuth 同意畫面加入 `drive.file` 範圍。停在「測試中」時,只有測試使用者能連接 Google Drive,授權 7 天後過期。
+3. 建立網頁應用程式用戶端,「已授權的 JavaScript 來源」填入每個網站的網址,不含路徑。本機開發需同時加入 `http://localhost` 與 `http://localhost:5173`。
+4. 要發佈 Android App 時,依 [Android](android.md) 建立另一個用戶端。
+
+只需要用戶端 ID,不需要 Client Secret。
+
+## Cloudflare Worker + D1
+
+```sh
+cd apps/api
+npx wrangler d1 create kiiro
+npx wrangler d1 migrations apply kiiro --remote
+npx wrangler secret put SESSION_SECRET
+pnpm deploy:worker
+```
+
+先把 `d1 create` 顯示的 `database_id` 填入 `wrangler.jsonc`。
+
+更換 `GOOGLE_CLIENT_ID` 或 `WEB_ORIGINS` 時,修改 `wrangler.jsonc` 後重新部署。
+
+## Docker
+
+設定 `GOOGLE_CLIENT_ID` 與 `SESSION_SECRET` 後執行 `docker compose up`。預設使用 SQLite;設定 `DATABASE_URL` 則使用 PostgreSQL。
+
+## 以 Google Sheets 儲存
+
+Worker 與 Docker 都支援;Worker 仍需要 D1 防止請求重送。把試算表共用給服務帳戶(編輯者),再設定 `SPREADSHEET_ID` 與 `GOOGLE_SERVICE_ACCOUNT`(金鑰 JSON 全文)。適合少量使用者;同時寫入時,回饋上限可能短暫不準。
+
+## 純前端 + Google Drive
+
+建置時設定 `VITE_STANDALONE=true` 與 `VITE_GOOGLE_CLIENT_ID`,將 `apps/web/dist` 放到任何靜態空間。
+
+帳目存在使用者「我的雲端硬碟」的「KIIRO 帳本」試算表,可以改名或移動。
+
+## GitHub Actions
+
+| 流程 | 觸發 | 結果 |
+|---|---|---|
+| `pages.yml` | 推送 `master` 的網頁改動,或手動 | 發佈到 GitHub Pages |
+| `apk.yml` | 推送 `v*` 標籤,或手動 | 正式簽章的 APK,發佈到 Releases;手動執行時版本為 `v1.0.<執行編號>` |
+
+先在 repo 的 Settings → Pages 把來源設為 GitHub Actions。
+
+| 名稱 | 類型 | 內容 |
+|---|---|---|
+| `ANDROID_KEYSTORE_BASE64` | Secret | PKCS12 金鑰的 Base64,別名 `kiiro` |
+| `ANDROID_KEYSTORE_PASSWORD` | Secret | 金鑰密碼 |
+| `GOOGLE_CLIENT_ID` | Variable | 網頁類型的 OAuth 用戶端 ID |
+| `API_URL` | Variable | 預先填入的伺服器網址,可省略 |
+
+Pages 版開啟後選擇連線到伺服器或 Google Drive。伺服器需以 `WEB_ORIGINS` 列出允許的網站,多個以逗號分隔,例如 `https://ch-chang.github.io`。
+
+## Google 地圖
+
+選用。設定後,附近沒有去過的地方時會查詢 Google 地圖。
+
+1. 啟用 Places API (New) 並建立 API 金鑰。應用程式限制選「無」,API 限制只選 Places API (New)。
+2. 將配額 `SearchNearbyRequest per day` 調低,例如 150。
+3. 在 `apps/api` 執行 `npx wrangler secret put GOOGLE_PLACES_KEY`。
+
+金鑰只由伺服器使用,不要放進網頁、App 或 GitHub。對外開放前,網站需有公開的使用條款與隱私權政策。

@@ -15,6 +15,14 @@ export interface RewardMatcher {
   region?: Region;
 }
 
+export interface SpendTarget {
+  amount: number;
+  count?: number;
+  minPurchase?: number;
+  scope?: 'rule';
+  period: RewardPeriod;
+}
+
 export interface RewardRule {
   id: string;
   name: string;
@@ -26,8 +34,8 @@ export interface RewardRule {
   capId?: string;
   planId?: string;
   minAmount?: number;
-  spendTarget?: { amount: number; period: Exclude<RewardPeriod, 'campaign'> };
-  requirement?: { period: RewardPeriod; metIn: string[] };
+  spendTarget?: SpendTarget;
+  requirement?: { period: RewardPeriod; metIn: string[]; url?: string };
   startDate?: IsoDate;
   endDate?: IsoDate;
 }
@@ -84,7 +92,7 @@ const acceptsPlace = (match: RewardMatcher, channelId?: string, categoryId?: str
   return includes(match.channelIds, channelId) || includes(match.categoryIds, categoryId);
 };
 
-const activePlan = (card: RewardCard, date: IsoDate) => {
+export const activePlan = (card: RewardCard, date: IsoDate) => {
   const month = monthKey(date);
   let active: PlanSwitch | undefined;
   for (const change of card.planSwitches) {
@@ -102,10 +110,18 @@ export const rewardPeriodKey = (period: RewardPeriod, statementDay: number, date
 export const isRequirementMet = ({ requirement }: RewardRule, statementDay: number, date: IsoDate) =>
   !requirement || requirement.metIn.includes(rewardPeriodKey(requirement.period, statementDay, date));
 
+const isInSeason = (rule: RewardRule, date: IsoDate) =>
+  (!rule.startDate || date >= rule.startDate) && (!rule.endDate || date <= rule.endDate);
+
 const isRunning = (rule: RewardRule, card: RewardCard, date: IsoDate) =>
-  isRequirementMet(rule, card.statementDay, date) &&
-  (!rule.startDate || date >= rule.startDate) &&
-  (!rule.endDate || date <= rule.endDate);
+  isRequirementMet(rule, card.statementDay, date) && isInSeason(rule, date);
+
+const accepts = ({ match }: RewardRule, purchase: Purchase) =>
+  (!match.region || match.region === (purchase.overseas ? 'overseas' : 'domestic')) &&
+  (!match.weekdays?.length || match.weekdays.includes(weekdayOf(purchase.date))) &&
+  (!match.paymentToolIds?.length || match.paymentToolIds.includes(purchase.paymentToolId)) &&
+  !includes(match.excludedPaymentToolIds, purchase.paymentToolId) &&
+  acceptsPlace(match, purchase.channelId, purchase.categoryId);
 
 export const rulesForChannel = (
   card: RewardCard,
@@ -117,16 +133,38 @@ export const rulesForChannel = (
     .sort((a, b) => b.rate * b.unitValue - a.rate * a.unitValue);
 
 const capKey = (capId: string, period: string) => `cap:${capId}:${period}`;
-const spendKey = (period: RewardPeriod, key: string) => `spend:${period}:${key}`;
-const spendPeriods = ['month', 'statement'] as const;
+const targetKey = (kind: 'amount' | 'count', ruleId: string, period: string) => `target:${kind}:${ruleId}:${period}`;
 
 const add = (usage: RewardUsage, key: string, value: number) => usage.set(key, (usage.get(key) ?? 0) + value);
 
-export function trackSpend(usage: RewardUsage, card: RewardCard, purchase: Pick<Purchase, 'amount' | 'date'>) {
-  for (const period of spendPeriods) {
-    add(usage, spendKey(period, rewardPeriodKey(period, card.statementDay, purchase.date)), purchase.amount);
+const countsToward = (card: RewardCard, rule: RewardRule, purchase: Purchase) => {
+  const { period, scope, minPurchase = 0 } = rule.spendTarget!;
+  if (purchase.amount < minPurchase) return false;
+  if ((period === 'campaign' || scope === 'rule') && !isInSeason(rule, purchase.date)) return false;
+  if (scope !== 'rule') return true;
+  return (
+    purchase.amount >= (rule.minAmount ?? 0) &&
+    (!rule.planId || rule.planId === activePlan(card, purchase.date)) &&
+    accepts(rule, purchase)
+  );
+};
+
+export function trackSpend(usage: RewardUsage, card: RewardCard, purchase: Purchase, sign: 1 | -1 = 1) {
+  for (const rule of card.rules) {
+    if (!rule.spendTarget || !countsToward(card, rule, purchase)) continue;
+    const period = rewardPeriodKey(rule.spendTarget.period, card.statementDay, purchase.date);
+    add(usage, targetKey('amount', rule.id, period), sign * purchase.amount);
+    add(usage, targetKey('count', rule.id, period), sign);
   }
 }
+
+export const targetProgressOn = (usage: RewardUsage, rule: RewardRule, card: RewardCard, date: IsoDate) => {
+  const period = rewardPeriodKey(rule.spendTarget!.period, card.statementDay, date);
+  return {
+    amount: toCents(usage.get(targetKey('amount', rule.id, period)) ?? 0),
+    count: usage.get(targetKey('count', rule.id, period)) ?? 0,
+  };
+};
 
 export function trackCaps(usage: RewardUsage, lines: readonly RewardLine[]) {
   for (const { capId, capPeriod, capUsed = 0 } of lines) {
@@ -142,27 +180,25 @@ export function calculateRewards(card: RewardCard, purchase: Purchase, usage: Re
   if (!Number.isFinite(amount) || amount <= 0) throw new RangeError('Amount must be positive');
 
   const planId = activePlan(card, date);
-  const weekday = weekdayOf(date);
-  const region: Region = purchase.overseas ? 'overseas' : 'domestic';
   const caps = new Map(card.caps.map((cap) => [cap.id, cap]));
   const used = new Map<string, number>();
   const groups = new Map<string, RewardRule[]>();
 
-  const reachesTarget = ({ spendTarget }: RewardRule) => {
-    if (!spendTarget) return true;
-    const key = spendKey(spendTarget.period, rewardPeriodKey(spendTarget.period, card.statementDay, date));
-    return (usage.get(key) ?? 0) + amount >= spendTarget.amount;
+  const reachesTarget = (rule: RewardRule) => {
+    const target = rule.spendTarget;
+    if (!target) return true;
+    const progress = targetProgressOn(usage, rule, card, date);
+    const counts = countsToward(card, rule, purchase);
+    return (
+      progress.amount + (counts ? amount : 0) >= target.amount && progress.count + (counts ? 1 : 0) >= (target.count ?? 0)
+    );
   };
 
   const qualifies = (rule: RewardRule) =>
     isRunning(rule, card, date) &&
     (!rule.planId || rule.planId === planId) &&
     amount >= (rule.minAmount ?? 0) &&
-    (!rule.match.region || rule.match.region === region) &&
-    (!rule.match.weekdays?.length || rule.match.weekdays.includes(weekday)) &&
-    (!rule.match.paymentToolIds?.length || rule.match.paymentToolIds.includes(purchase.paymentToolId)) &&
-    !includes(rule.match.excludedPaymentToolIds, purchase.paymentToolId) &&
-    acceptsPlace(rule.match, purchase.channelId, purchase.categoryId) &&
+    accepts(rule, purchase) &&
     reachesTarget(rule);
 
   for (const rule of card.rules) {

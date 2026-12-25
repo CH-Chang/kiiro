@@ -1,5 +1,6 @@
 import {
   calculateRewards,
+  isRequirementMet,
   todayInTaipei,
   type CardInput,
   type RewardCap,
@@ -7,6 +8,7 @@ import {
   type RewardPeriod,
   type RewardRule,
   type RewardUnit,
+  type SpendTarget,
 } from '@kiiro/core';
 import { useState, type ReactNode } from 'react';
 import { formatAmount } from '../../shared/format.js';
@@ -36,10 +38,6 @@ const defaultUnitValues: Record<RewardUnit, number> = { cash: 1, point: 1, mile:
 const unitLabels: Record<RewardUnit, string> = { cash: '現金', point: '點數', mile: '哩程' };
 const units = (Object.keys(unitLabels) as RewardUnit[]).map((value) => ({ value, label: unitLabels[value] }));
 const periods = (Object.keys(periodNames) as RewardPeriod[]).map((value) => ({ value, label: periodNames[value] }));
-const spendPeriods = [
-  { value: 'month' as const, label: '每月' },
-  { value: 'statement' as const, label: '每期帳單' },
-];
 const currentPeriodNames: Record<RewardPeriod, string> = { month: '本月', statement: '本期帳單', campaign: '這次活動' };
 
 const createRule = (): RewardRule => ({
@@ -71,7 +69,7 @@ const optionalParts: { part: Part; label: string }[] = [
   { part: 'dates', label: '活動期間' },
   { part: 'region', label: '國內或海外' },
   { part: 'minimum', label: '單筆門檻' },
-  { part: 'target', label: '累積消費' },
+  { part: 'target', label: '累積金額或筆數' },
   { part: 'requirement', label: '登錄等條件' },
   { part: 'exclude', label: '排除項目' },
   { part: 'plan', label: '切換方案' },
@@ -87,7 +85,10 @@ export function RuleDialog({ card, rule, names, busy, error, onClose, onSave }: 
   const [active, setActive] = useState<Part | null>(null);
   const [planPolicy, setPlanPolicy] = useState(card.planPolicy);
   const update = (changes: Partial<RewardRule>) => setDraft((value) => ({ ...value, ...changes }));
-  const { match } = draft;
+  const { match, spendTarget, requirement } = draft;
+  const updateTarget = (changes: Partial<SpendTarget>) => {
+    update({ spendTarget: { amount: 0, period: 'month', ...spendTarget, ...changes } });
+  };
   const updateMatch = (changes: Partial<RewardMatcher>) => update({ match: { ...match, ...changes } });
   const choice = (field: Exclude<keyof RewardMatcher, 'weekdays' | 'region'>) => ({
     multiple: true,
@@ -104,7 +105,7 @@ export function RuleDialog({ card, rule, names, busy, error, onClose, onSave }: 
     );
   };
 
-  const result = { ...draft, rate: Number(rate) || 0, unitValue: Number(unitValue) || 0, capId: cap?.id };
+  const result = { ...draft, rate: Number(rate) || 0, unitValue: Number(unitValue) || 0, capId: cap?.id, spendTarget: spendTarget?.amount || spendTarget?.count ? spendTarget : undefined };
   const phrases = describeParts(result, names);
   const stackName = { base: '算基本回饋', bonus: '和其他加碼取最高' }[draft.stackGroup] ?? '和其他回饋相加';
   const missing = optionalParts.filter(({ part }) => !phrases[part] && part !== active);
@@ -213,42 +214,69 @@ export function RuleDialog({ card, rule, names, busy, error, onClose, onSave }: 
           label="登錄、自動扣繳等條件"
           value={draft.requirement?.period ?? ''}
           options={[{ value: '', label: '不需要' }, ...periods.map(({ value, label }) => ({ value, label: `${label}確認一次` }))]}
-          onChange={(period) => update({ requirement: period ? { period, metIn: [] } : undefined })}
+          onChange={(period) => update({ requirement: period ? { ...requirement, period, metIn: [] } : undefined })}
         />
-        {draft.requirement && (
-          <CheckField
-            label={`${currentPeriodNames[draft.requirement.period]}已達成`}
-            checked={setRequirementMet(draft, card.statementDay, today, true).requirement!.metIn.length === draft.requirement.metIn.length}
-            onChange={(e) => update(setRequirementMet(draft, card.statementDay, today, e.target.checked))}
-          />
+        {requirement && (
+          <>
+            <TextField
+              label="登錄網址"
+              type="url"
+              pattern="https?://.+"
+              maxLength={500}
+              value={requirement.url ?? ''}
+              onChange={(e) => update({ requirement: { ...requirement, url: e.target.value || undefined } })}
+            />
+            <CheckField
+              label={`${currentPeriodNames[requirement.period]}已達成`}
+              checked={isRequirementMet(draft, card.statementDay, today)}
+              onChange={(e) => update(setRequirementMet(draft, card.statementDay, today, e.target.checked))}
+            />
+          </>
         )}
       </>
     ),
     target: (
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          label="累積消費滿(元)"
-          hint="以這張卡的總消費計算,達標後整期都有回饋"
-          type="number"
-          min={1}
-          value={draft.spendTarget?.amount ?? ''}
-          onChange={(e) =>
-            update({
-              spendTarget: e.target.value
-                ? { amount: Number(e.target.value), period: draft.spendTarget?.period ?? 'month' }
-                : undefined,
-            })
-          }
-        />
-        {draft.spendTarget && (
-          <SelectField
-            label="累積週期"
-            options={spendPeriods}
-            value={draft.spendTarget.period}
-            onChange={(period) => update({ spendTarget: { amount: draft.spendTarget!.amount, period } })}
+      <>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField
+            label="累積消費滿(元)"
+            type="number"
+            min={1}
+            value={spendTarget?.amount || ''}
+            onChange={(e) => updateTarget({ amount: Number(e.target.value) })}
           />
-        )}
-      </div>
+          <TextField
+            label="累積筆數滿(筆)"
+            type="number"
+            min={1}
+            max={1000}
+            value={spendTarget?.count ?? ''}
+            onChange={(e) => updateTarget({ count: Number(e.target.value) || undefined })}
+          />
+          {spendTarget && (
+            <>
+              <TextField
+                label="每筆至少(元)"
+                type="number"
+                min={1}
+                value={spendTarget.minPurchase ?? ''}
+                onChange={(e) => updateTarget({ minPurchase: Number(e.target.value) || undefined })}
+              />
+              <SelectField label="累積週期" options={periods} value={spendTarget.period} onChange={(period) => updateTarget({ period })} />
+              <SelectField
+                label="計算範圍"
+                options={[
+                  { value: 'card', label: '這張卡的所有消費' },
+                  { value: 'rule', label: '只算符合這條規則的消費' },
+                ]}
+                value={spendTarget.scope ?? 'card'}
+                onChange={(scope) => updateTarget({ scope: scope === 'rule' ? scope : undefined })}
+              />
+            </>
+          )}
+        </div>
+        <p className="text-xs text-muted">金額和筆數都有填時,兩項都要達成。達標後整期都有回饋。</p>
+      </>
     ),
     minimum: (
       <TextField

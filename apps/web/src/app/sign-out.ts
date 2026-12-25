@@ -22,6 +22,7 @@ export async function signOut() {
 
 export async function changeConnection() {
   if (useSession.getState().session.status === 'signed-in') await signOut();
+  if (isNative) await (await import('../features/registration/schedule-reminders.js')).scheduleReminders([]);
   await Promise.all([sessionCredentials.clear(), driveCredentials.clear()]);
   useConnection.getState().setDriveOpened(false);
   useConnection.getState().disconnect();

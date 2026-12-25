@@ -7,7 +7,7 @@ import { FormDialog } from '../../shared/ui/Dialog.js';
 import { EmptyState } from '../../shared/ui/Feedback.js';
 import { Pencil, Plus, Trash2 } from '../../shared/ui/icons.js';
 import { Panel } from '../../shared/ui/Page.js';
-import { toInput } from './card-input.js';
+import { keepsConditions, toInput } from './card-input.js';
 import { CardFormDialog } from './CardFormDialog.js';
 import { MyCardDialog } from './MyCardDialog.js';
 import { PlanChoice } from './PlanChoice.js';
@@ -25,7 +25,10 @@ export function CardRules({ card }: { card: Card }) {
   const { data: categories = [] } = useCategories();
   const { data: tools = [] } = usePaymentTools();
   const close = () => setDialog(null);
-  const saving = useAction((api, input: CardInput) => api.cards.update(card.id, input), close);
+  const saving = useAction(async (api, input: CardInput) => {
+    const saved = await api.cards.update(card.id, input);
+    if (!keepsConditions(input.rules, saved.rules)) throw new Error('伺服器版本過舊,部分條件沒有儲存。請更新伺服器。');
+  }, close);
   const removing = useAction((api) => api.cards.delete(card.id));
 
   return (

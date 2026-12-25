@@ -4,6 +4,7 @@ import { expiryStatus } from '../src/domain/expiry.js';
 import {
   calculateRewards,
   rulesForChannel,
+  targetProgressOn,
   trackCaps,
   trackSpend,
   type Purchase,
@@ -177,6 +178,38 @@ describe('Taiwanese card campaigns', () => {
     const usage = usageOf(target, [{ spent: purchase({ amount: 2000 }) }]);
     expect(total(calculateRewards(target, purchase(), usage))).toBe(50);
     expect(calculateRewards(target, purchase({ date: '2026-11-05' }), usage)).toEqual([]);
+  });
+
+  it('requires both the amount and the number of qualifying purchases', () => {
+    const spendTarget = { amount: 2500, count: 3, minPurchase: 100, scope: 'rule', period: 'month' } as const;
+    const target = card({ rules: [rule({ id: 'r', rate: 5, match: { categoryIds: ['dining'] }, spendTarget })] });
+    const dining = purchase({ categoryId: 'dining' });
+    const ignored = [{ spent: purchase({ amount: 9000 }) }, { spent: { ...dining, amount: 99 } }];
+    const twice = usageOf(target, [...ignored, { spent: dining }]);
+    expect(calculateRewards(target, dining, twice)).toEqual([]);
+    const enough = usageOf(target, [...ignored, { spent: dining }, { spent: dining }]);
+    expect(targetProgressOn(enough, target.rules[0], target, dining.date)).toEqual({ amount: 2000, count: 2 });
+    expect(total(calculateRewards(target, dining, enough))).toBe(50);
+  });
+
+  it('counts only purchases the rule would reward when the target is scoped to it', () => {
+    const spendTarget = { amount: 0, count: 2, scope: 'rule', period: 'month' } as const;
+    const target = card({
+      planSwitches: [{ planId: 'A', from: '2026-10-03' }],
+      rules: [rule({ id: 'r', rate: 5, minAmount: 500, planId: 'A', spendTarget })],
+    });
+    const rejected = usageOf(target, [{ spent: purchase({ amount: 50 }) }, { spent: purchase({ date: '2026-10-02' }) }]);
+    expect(calculateRewards(target, purchase(), rejected)).toEqual([]);
+    expect(total(calculateRewards(target, purchase(), usageOf(target, [{ spent: purchase() }])))).toBe(50);
+  });
+
+  it('accumulates a campaign target only between its dates', () => {
+    const rules = [rule({ id: 'r', rate: 5, startDate: '2026-09-15', endDate: '2026-10-31', spendTarget: { amount: 2000, period: 'campaign' } })];
+    const campaign = card({ rules });
+    const before = usageOf(campaign, [{ spent: purchase({ date: '2026-09-14' }) }]);
+    expect(calculateRewards(campaign, purchase(), before)).toEqual([]);
+    const during = usageOf(campaign, [{ spent: purchase({ date: '2026-09-15' }) }]);
+    expect(total(calculateRewards(campaign, purchase(), during))).toBe(50);
   });
 
   it('values points and miles, compares them with cash and caps them in units', () => {

@@ -55,8 +55,16 @@ const card = z.object({
         capId: id.optional(),
         planId: id.optional(),
         minAmount: z.number().min(0).optional(),
-        spendTarget: z.object({ amount: positive, period: z.enum(['statement', 'month']) }).optional(),
-        requirement: z.object({ period, metIn: z.array(z.string().max(10)).max(500) }).optional(),
+        spendTarget: z
+          .object({
+            amount: z.number().min(0),
+            count: z.number().optional(),
+            minPurchase: positive.optional(),
+            scope: z.literal('rule').optional(),
+            period,
+          })
+          .optional(),
+        requirement: z.object({ period, metIn: z.array(z.string().max(10)).max(500), url: z.string().max(510).optional() }).optional(),
         startDate: date.optional(),
         endDate: date.optional(),
       }),
@@ -121,6 +129,7 @@ export const procedures: Schemas = {
     recalculate: z.tuple([id, date]),
     suggest: z.tuple([]),
     capUsage: z.tuple([id, date]),
+    targetProgress: z.tuple([id, date]),
     removeFromLedger: z.tuple([id, id]),
     get: z.tuple([id]),
     listLedger: z.tuple([id, z.object({ from: date.optional(), to: date.optional() }).optional()]),

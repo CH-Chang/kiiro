@@ -55,7 +55,7 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
   "rules": [
     { "id": "base", "name": "國內一般消費", "rate": 1, "unit": "cash", "unitValue": 1, "stackGroup": "base", "match": { "region": "domestic" } },
     { "id": "summer-dining", "name": "夏季餐飲加碼", "rate": 4, "unit": "point", "unitValue": 1, "stackGroup": "bonus", "match": { "categoryIds": ["dining"] },
-      "capId": "summer", "minAmount": 100, "requirement": { "period": "campaign", "metIn": [] }, "startDate": "2026-07-01", "endDate": "2026-09-30" }
+      "capId": "summer", "minAmount": 100, "requirement": { "period": "campaign", "metIn": [], "url": "https://bank.example/register" }, "startDate": "2026-07-01", "endDate": "2026-09-30" }
   ],
   "caps": [{ "id": "summer", "limit": 300, "basis": "reward", "period": "month" }]
 }]
@@ -71,9 +71,9 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 | `match` | `channelIds` 與 `categoryIds` 符合其中一個即可;`paymentToolIds`、`weekdays`(0 是星期日)與 `region`(`domestic`、`overseas`)每項都要符合;`excludedChannelIds`、`excludedCategoryIds`、`excludedPaymentToolIds` 優先排除。省略代表不限制 |
 | `capId` | 套用的上限;多條規則可共用同一個上限 |
 | `minAmount` | 單筆最低消費 |
-| `spendTarget` | `{"amount","period"}`;整張卡在 `statement` 或 `month` 內累積達到金額才有回饋 |
-| `requirement` | 需要登錄等條件;`period` 為 `statement`、`month` 或 `campaign`。`metIn` 新規則填空陣列,由使用者完成後在 App 勾選;既有規則保留原值 |
-| `planId` | 可切換方案的卡片,只在該方案啟用時套用 |
+| `spendTarget` | `{"amount","count","minPurchase","scope","period"}`;在 `period` 內累積達標才有回饋。`amount` 是金額,只看筆數時填 `0`;`count` 是筆數,填 1 到 1000 的整數;兩者都有時都要達成。`minPurchase` 是每筆至少多少元才算。`scope` 填 `rule` 只累積符合這條規則的消費,省略則累積整張卡的消費。`period` 為 `campaign` 時必須填 `startDate` |
+| `requirement` | 需要登錄等條件;`period` 為 `statement`、`month` 或 `campaign`。`metIn` 新規則填空陣列,由使用者完成後在 App 勾選;既有規則保留原值。`url` 填銀行的登錄網址,App 會提醒使用者登錄 |
+| `planId` | 可切換方案的卡片填方案名稱,只在該方案啟用時套用;不分方案都有的回饋則省略 |
 | `startDate`、`endDate` | 活動期間,包含當天 |
 
 | 上限欄位 | 說明 |
@@ -82,11 +82,49 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 | `basis` | `reward` 依回饋計算(點數與哩程以點、哩計);`spend` 依消費金額計算 |
 | `period` | `statement` 每期帳單、`month` 每月或 `campaign` 整個活動 |
 
+### 常見活動的寫法
+
+以下範例只列出相關欄位,其他必要欄位仍要填寫。
+
+每月登錄,且當月刷滿 5 筆、每筆至少 100 元,才有 3%:
+
+```json
+{ "rate": 3, "requirement": { "period": "month", "metIn": [], "url": "https://bank.example/register" },
+  "spendTarget": { "amount": 0, "count": 5, "minPurchase": 100, "period": "month" } }
+```
+
+活動期間在百貨累積滿 5,000 元,百貨消費才有 5%:
+
+```json
+{ "rate": 5, "match": { "categoryIds": ["類別 id"] }, "startDate": "2026-10-01", "endDate": "2026-12-31",
+  "spendTarget": { "amount": 5000, "scope": "rule", "period": "campaign" } }
+```
+
+消費 5,000 元以內 10%:用 `capId` 指向 `{ "limit": 5000, "basis": "spend", "period": "month" }`。最多回饋 300 點則是 `{ "limit": 300, "basis": "reward", "period": "month" }`。
+
+可切換方案的卡片,例如「玩數位」與「樂饗購」擇一,為每個方案各寫一條規則:
+
+```json
+["卡片 id", {
+  "planPolicy": "daily",
+  "rules": [
+    { "id": "base", "name": "一般消費", "rate": 0.3, "stackGroup": "base" },
+    { "id": "digital", "name": "玩數位", "rate": 3, "planId": "玩數位", "match": { "channelIds": ["通路 id"] } },
+    { "id": "dining", "name": "樂饗購", "rate": 3, "planId": "樂饗購", "match": { "categoryIds": ["dining"] } }
+  ]
+}]
+```
+
+- `planPolicy` 填 `daily` 表示依消費當天的方案,填 `month-end` 表示整個月都依當月最後一次設定的方案。
+- `planSwitches` 是切換紀錄,例如 `[{ "planId": "玩數位", "from": "2026-10-01" }]`。先問使用者目前使用哪個方案、從哪天開始;沒有紀錄時,所有方案的規則都不會套用。加入新的切換時保留舊紀錄,並依日期排序。
+
+無法用這些欄位表示的活動,例如滿額送固定金額、抽獎、新戶禮或分級回饋率,不要勉強換算成規則,直接告訴使用者。
+
 使用者把「我有的卡」和「回饋規則」分開管理:`owned` 為 `true` 是手上有的卡,為 `false` 則不能拿來記帳。`compareCards` 只計算手上有的卡;要評估其他卡,請依 `cards list` 的規則自行計算。新卡先填 `false` 並設定規則;使用者說手上有那張卡時,設好規則後再改成 `true`。
 
 新增卡片時,還要提供 `owned`、`catalogId`、`bankCode`、`bankName`、`name`、`imageUrl`(填 `null`)、`note`、`overseasFeeRate`(百分比)、`statementDay`(結帳日)、`rounding`(`floor` 或 `round`)、`planPolicy`(`daily` 或 `month-end`)與 `planSwitches`(`[]`)。銀行代碼與 `catalogId` 可從 `<網址>/catalog/catalog.json` 查到,查不到時 `catalogId` 填 `null`。結帳日要問使用者。
 
-修改規則不會改變已記錄的回饋;使用者可在「卡片 → 回饋規則」執行「重新計算」。
+修改規則不會立即改變已記錄的回饋,但有上限或累積門檻的卡片在下次記帳時會重算受影響的消費;使用者可在「卡片 → 回饋規則」執行「重新計算」。
 
 ## 規則
 

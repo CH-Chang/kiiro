@@ -6,6 +6,7 @@ import { paymentTools } from '../domain/presets.js';
 import {
   calculateRewards,
   capUsageOn,
+  targetProgressOn,
   trackCaps,
   trackSpend,
   type Purchase,
@@ -40,6 +41,11 @@ export interface LedgerEntry {
   categoryId: string | null;
   paymentName: string;
   note: string;
+}
+
+export interface TargetProgress {
+  amount: number;
+  count: number;
 }
 
 export interface RewardQuote {
@@ -87,8 +93,9 @@ const toPurchase = (transaction: Transaction): Purchase => ({
 const isCumulative = (card: Card) => card.caps.length > 0 || card.rules.some((rule) => rule.spendTarget);
 
 const replayStart = (card: Card, date: IsoDate) =>
-  card.rules.reduce((start, { spendTarget }) => {
+  card.rules.reduce((start, { spendTarget, startDate = date, endDate = date }) => {
     if (!spendTarget) return start;
+    if (spendTarget.period === 'campaign') return endDate >= date && startDate < start ? startDate : start;
     const statementDay = spendTarget.period === 'month' ? null : card.statementDay;
     const { from } = periodRange(periodKey(date, statementDay), statementDay);
     return from < start ? from : start;
@@ -97,7 +104,7 @@ const replayStart = (card: Card, date: IsoDate) =>
 const usageOf = (card: Card, transactions: Transaction[], before: (item: Transaction) => boolean) => {
   const usage: RewardUsage = new Map();
   for (const transaction of transactions) {
-    trackSpend(usage, card, transaction);
+    trackSpend(usage, card, toPurchase(transaction));
     if (before(transaction)) trackCaps(usage, transaction.rewards);
   }
   return usage;
@@ -110,9 +117,10 @@ function replay(card: Card, transactions: Transaction[], changedOn: IsoDate) {
     .filter((item) => item.date >= from)
     .sort(chronological)
     .map((transaction) => {
-      trackSpend(usage, card, { ...transaction, amount: -transaction.amount });
-      const rewards = calculateRewards(card, toPurchase(transaction), usage);
-      trackSpend(usage, card, transaction);
+      const purchase = toPurchase(transaction);
+      trackSpend(usage, card, purchase, -1);
+      const rewards = calculateRewards(card, purchase, usage);
+      trackSpend(usage, card, purchase);
       trackCaps(usage, rewards);
       return { ...transaction, rewards };
     });
@@ -296,6 +304,16 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
       const usage: RewardUsage = new Map();
       for (const { rewards } of await store.transactions.find({ where: { cardId } })) trackCaps(usage, rewards);
       return Object.fromEntries(card.caps.map((cap) => [cap.id, capUsageOn(usage, cap, card, date)]));
+    },
+
+    async targetProgress(userId: string, cardId: string, date: IsoDate): Promise<Record<string, TargetProgress>> {
+      const card = requireOwned(await store.cards.get(cardId), userId, '卡片');
+      requireDate(date);
+      const usage: RewardUsage = new Map();
+      for (const transaction of await store.transactions.find({ where: { cardId } })) trackSpend(usage, card, toPurchase(transaction));
+      return Object.fromEntries(
+        card.rules.filter((rule) => rule.spendTarget).map((rule) => [rule.id, targetProgressOn(usage, rule, card, date)]),
+      );
     },
 
     async recalculate(userId: string, cardId: string, from: IsoDate): Promise<number> {

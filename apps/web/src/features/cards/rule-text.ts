@@ -1,4 +1,4 @@
-import type { Category, Channel, PaymentTool, RewardCap, RewardPeriod, RewardRule, RewardUnit } from '@kiiro/core';
+import type { Category, Channel, PaymentTool, RewardCap, RewardPeriod, RewardRule, RewardUnit, SpendTarget } from '@kiiro/core';
 import { formatAmount } from '../../shared/format.js';
 import { weekdays } from '../../shared/months.js';
 
@@ -19,6 +19,12 @@ export const describeCap = (cap: RewardCap, unit: RewardUnit) =>
     ? `${periodNames[cap.period]}前 ${formatAmount(cap.limit)} 元消費`
     : `${periodNames[cap.period]}最多 ${formatAmount(cap.limit)} ${unitNames[unit]}`;
 
+export function describeTarget({ amount, count, minPurchase, scope, period }: SpendTarget) {
+  const goals = [amount > 0 && `${formatAmount(amount)} 元`, count && `${count} 筆`].filter(Boolean).join('、');
+  const limits = [minPurchase && `每筆滿 ${formatAmount(minPurchase)} 元才算`, scope === 'rule' && '只算符合條件的消費'];
+  return [`${periodNames[period]}刷滿 ${goals}`, ...limits].filter(Boolean).join(',');
+}
+
 export function describeParts(rule: RewardRule, { channels, categories, tools }: RuleNames) {
   const { match, planId, minAmount, spendTarget, requirement, startDate, endDate } = rule;
   const excluded = [
@@ -33,7 +39,7 @@ export function describeParts(rule: RewardRule, { channels, categories, tools }:
     weekdays: match.weekdays?.length ? `每週${match.weekdays.map((day) => weekdays[day]).join('、')}` : '',
     dates: startDate || endDate ? `${startDate ?? '即日起'} 至 ${endDate ?? '無期限'}` : '',
     minimum: minAmount && `單筆滿 ${formatAmount(minAmount)} 元`,
-    target: spendTarget && `${periodNames[spendTarget.period]}刷滿 ${formatAmount(spendTarget.amount)} 元`,
+    target: spendTarget && describeTarget(spendTarget),
     requirement: requirement && `${periodNames[requirement.period]}達成登錄等條件`,
     exclude: excluded && `不含${excluded}`,
     plan: planId && `切換到「${planId}」`,

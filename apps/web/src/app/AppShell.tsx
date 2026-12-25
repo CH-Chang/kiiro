@@ -33,6 +33,7 @@ function LedgerSwitcher() {
   );
 }
 
+const RegistrationReminders = lazy(() => import('../features/registration/RegistrationReminders.js'));
 const PaymentPrompt = lazy(() => import('../features/payment-notifications/PaymentPrompt.js'));
 
 export function AppShell() {
@@ -76,6 +77,7 @@ export function AppShell() {
       {isNative && (
         <Suspense>
           <PaymentPrompt />
+          <RegistrationReminders />
         </Suspense>
       )}
     </div>

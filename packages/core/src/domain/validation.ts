@@ -80,10 +80,15 @@ export function validateRewards(card: Pick<Card, 'rules' | 'caps' | 'planSwitche
     if (!['cash', 'point', 'mile'].includes(rule.unit)) throw invalid('回饋類型不正確');
     requireAmount(rule.unitValue, '每單位價值');
     if (rule.spendTarget) {
-      requireAmount(rule.spendTarget.amount, '累積消費門檻');
-      if (!['statement', 'month'].includes(rule.spendTarget.period)) throw invalid('累積消費週期不正確');
+      const { amount, count, minPurchase, period } = rule.spendTarget;
+      if (amount || !count) requireAmount(amount, '累積消費門檻');
+      if (count !== undefined && (!Number.isInteger(count) || count < 1 || count > 1000)) throw invalid('筆數門檻必須介於 1 到 1000');
+      if (minPurchase !== undefined) requireAmount(minPurchase, '每筆金額');
+      if (period === 'campaign' && !rule.startDate) throw invalid('累積整個活動期間時,請設定活動開始日');
+      if (!periods.includes(period)) throw invalid('累積消費週期不正確');
     }
     if (rule.requirement && !periods.includes(rule.requirement.period)) throw invalid('達成條件週期不正確');
+    if (rule.requirement?.url && !/^https?:\/\/\S{1,500}$/.test(rule.requirement.url)) throw invalid('登錄網址格式不正確');
     if (rule.match.weekdays?.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) throw invalid('星期不正確');
     if (rule.capId && !capIds.has(rule.capId)) throw invalid('找不到規則使用的回饋上限');
     if (rule.startDate) requireDate(rule.startDate, '開始日');

@@ -148,6 +148,37 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
       expect(await rewards()).toEqual({ tx: 50 });
     });
 
+    it('rewards the whole month once enough purchases are saved', async () => {
+      const spendTarget = { amount: 0, count: 3, minPurchase: 100, period: 'month' } as const;
+      const card = await app.cards.create(alice, cardInput({ rules: [cashRule({ spendTarget })] }));
+      const spend = (id: string, amount: number) =>
+        app.transactions.save(alice, purchase({ id, amount, cardId: card.id, paymentToolId: 'line-pay' }));
+      await spend('a', 1000);
+      await spend('small', 50);
+      await spend('b', 1000);
+      expect(await app.transactions.targetProgress(alice, card.id, '2026-10-31')).toEqual({ [card.rules[0].id]: { amount: 2000, count: 2 } });
+      expect((await rewards()).a).toBe(0);
+      await spend('c', 1000);
+      expect(await rewards()).toMatchObject({ a: 50, b: 50, c: 50 });
+      await app.transactions.delete(alice, 'b');
+      expect((await rewards()).a).toBe(0);
+      await expect(app.transactions.targetProgress(bob, card.id, '2026-10-31')).rejects.toMatchObject({ code: 'not-found' });
+    });
+
+    it('leaves the rewards of an ended campaign alone', async () => {
+      const spendTarget = { amount: 1000, period: 'campaign' } as const;
+      const campaign = cashRule({ spendTarget, startDate: '2026-10-01', endDate: '2026-10-31' });
+      const card = await app.cards.create(alice, cardInput({ rules: [campaign] }));
+      const spend = (id: string, date: string) =>
+        app.transactions.save(alice, purchase({ id, date, cardId: card.id, paymentToolId: 'line-pay' }));
+      await spend('a', '2026-10-05');
+      await app.cards.update(alice, card.id, cardInput({ rules: [{ ...campaign, rate: 1 }] }));
+      await spend('b', '2026-11-05');
+      expect(await rewards()).toEqual({ a: 50, b: 0 });
+      const undated = cardInput({ rules: [cashRule({ spendTarget })] });
+      await expect(app.cards.update(alice, card.id, undated)).rejects.toMatchObject({ code: 'invalid' });
+    });
+
     it('reports cap usage per period and only to the card owner', async () => {
       const rule: RewardRule = { id: 'bonus', name: '加碼', rate: 5, stackGroup: 'bonus', match: {}, unit: 'cash', unitValue: 1, capId: 'cap' };
       const card = await app.cards.create(alice, cardInput({ rules: [rule], caps: [{ id: 'cap', limit: 80, basis: 'reward', period: 'month' }] }));

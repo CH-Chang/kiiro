@@ -1,4 +1,4 @@
-import { periodKey, periodRange, todayInTaipei, type Card, type CardInput, type RewardRule } from '@kiiro/core';
+import { todayInTaipei, type Card, type CardInput } from '@kiiro/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -10,15 +10,15 @@ import { EmptyState, ErrorNote } from '../../shared/ui/Feedback.js';
 import { CheckField } from '../../shared/ui/Field.js';
 import { Pencil, Trash2 } from '../../shared/ui/icons.js';
 import { Panel } from '../../shared/ui/Page.js';
+import { useConfirmRequirement } from '../registration/use-confirm-requirement.js';
 import { useSignedIn } from '../../stores/session.js';
-import { applyRule } from './apply-rule.js';
 import { toInput } from './card-input.js';
 import type { CardSecrets } from './card-secrets.js';
 import { MyCardDialog } from './MyCardDialog.js';
 import { PlanChoice } from './PlanChoice.js';
-import { setRequirementMet } from './requirement.js';
 import { describeCap, periodNames } from './rule-text.js';
 import { RuleList } from './RuleList.js';
+import { TargetProgress } from './TargetProgress.js';
 
 export function MyCard({ card, secret }: { card: Card; secret?: CardSecrets }) {
   const navigate = useNavigate();
@@ -30,17 +30,15 @@ export function MyCard({ card, secret }: { card: Card; secret?: CardSecrets }) {
     queryFn: () => gateway.transactions.capUsage(card.id, today),
     enabled: card.caps.length > 0,
   });
+  const { data: progress } = useQuery({
+    queryKey: ['target-progress', card.id, today],
+    queryFn: () => gateway.transactions.targetProgress(card.id, today),
+    enabled: card.rules.some((rule) => rule.spendTarget),
+  });
   const close = () => setDialog(null);
 
   const saving = useAction((api, input: CardInput) => api.cards.update(card.id, input));
-  const confirming = useAction(async (api, { rule, met }: { rule: RewardRule; met: boolean }) => {
-    const { period } = rule.requirement!;
-    const statementDay = period === 'month' ? null : card.statementDay;
-    const from = period === 'campaign' ? (rule.startDate ?? '2000-01-01') : periodRange(periodKey(today, statementDay), statementDay).from;
-    const updated = setRequirementMet(rule, card.statementDay, today, met);
-    await api.cards.update(card.id, applyRule(toInput(card), updated, rule.id, card.caps.find((cap) => cap.id === rule.capId)));
-    await api.transactions.recalculate(card.id, from);
-  });
+  const confirming = useConfirmRequirement();
 
   const rules = card.rules.filter((rule) => !rule.endDate || rule.endDate >= today);
 
@@ -80,16 +78,26 @@ export function MyCard({ card, secret }: { card: Card; secret?: CardSecrets }) {
           <RuleList
             card={card}
             rules={rules}
-            renderDetail={(rule, met) =>
-              rule.requirement && (
-                <CheckField
-                  label={`${periodNames[rule.requirement.period]}條件已達成`}
-                  checked={met}
-                  disabled={confirming.isPending}
-                  onChange={(event) => confirming.mutate({ rule, met: event.target.checked })}
-                />
-              )
-            }
+            renderDetail={(rule, met) => (
+              <>
+                {rule.requirement && (
+                  <div className="flex flex-wrap items-center gap-x-4">
+                    <CheckField
+                      label={`${periodNames[rule.requirement.period]}條件已達成`}
+                      checked={met}
+                      disabled={confirming.isPending}
+                      onChange={(event) => confirming.mutate({ card, rule, met: event.target.checked })}
+                    />
+                    {rule.requirement.url && (
+                      <a href={rule.requirement.url} target="_blank" rel="noreferrer" className="text-sm underline underline-offset-4">
+                        前往登錄
+                      </a>
+                    )}
+                  </div>
+                )}
+                {rule.spendTarget && progress?.[rule.id] && <TargetProgress target={rule.spendTarget} progress={progress[rule.id]} />}
+              </>
+            )}
             renderCap={(cap, rule) => {
               const used = usage?.[cap.id] ?? 0;
               return (

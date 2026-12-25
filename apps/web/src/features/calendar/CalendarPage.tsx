@@ -12,6 +12,7 @@ import { FlapAmount } from '../../shared/ui/FlapAmount.js';
 import { Page, Panel } from '../../shared/ui/Page.js';
 import { useSignedIn } from '../../stores/session.js';
 import { ExpiryNotice } from '../cards/ExpiryNotice.js';
+import { RegistrationNotice } from '../registration/RegistrationNotice.js';
 import { MonthSkyline, type DayTotal } from './MonthSkyline.js';
 
 function groupByDay(entries: LedgerEntry[]) {
@@ -57,6 +58,7 @@ export function CalendarPage() {
       }
     >
       <ExpiryNotice />
+      <RegistrationNotice />
       <QueryView query={query}>
         {(entries) => <Month entries={entries} month={month} today={today} selected={selected} onSelect={setSelected} />}
       </QueryView>

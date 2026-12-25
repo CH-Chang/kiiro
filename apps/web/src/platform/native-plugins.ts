@@ -1,0 +1,61 @@
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+
+interface SecureStoragePlugin {
+  get(options: { key: string }): Promise<{ value: string | null }>;
+  set(options: { key: string; value: string }): Promise<void>;
+  remove(options: { key: string }): Promise<void>;
+  clear(options: { prefix: string }): Promise<void>;
+}
+
+interface GoogleAuthPlugin {
+  signIn(options: { clientId: string }): Promise<{ credential: string }>;
+  authorizeDrive(): Promise<{ accessToken: string }>;
+  signOut(): Promise<void>;
+}
+
+export interface PaymentPatterns {
+  includePattern: string;
+  excludePattern: string;
+  amountPattern: string;
+  itemPattern: string;
+}
+
+export type PaymentMatch =
+  | { status: 'matched'; amount: number; item: string }
+  | { status: 'not-included' | 'excluded' | 'no-amount' };
+
+export interface PaymentRule extends PaymentPatterns {
+  id: string;
+  name: string;
+  packageName: string;
+  paymentToolId: string;
+  enabled: boolean;
+}
+
+export interface DetectedPayment {
+  amount: number;
+  item: string;
+  text: string;
+  paymentToolId: string;
+  postedAt: number;
+}
+
+export interface PaymentNotificationsPlugin {
+  addListener(event: 'payment', listener: (payment: DetectedPayment) => void): Promise<PluginListenerHandle>;
+  takePending(): Promise<{ payment?: DetectedPayment }>;
+  status(): Promise<{ listening: boolean; canPrompt: boolean }>;
+  openListenerSettings(): Promise<void>;
+  allowPrompts(): Promise<void>;
+  getRules(): Promise<{ rules?: PaymentRule[] }>;
+  setRules(options: { rules: PaymentRule[] }): Promise<void>;
+  match(options: PaymentPatterns & { text: string }): Promise<PaymentMatch>;
+  samples(): Promise<{ samples: { packageName: string; text: string }[] }>;
+  apps(): Promise<{ apps: { packageName: string; name: string }[] }>;
+}
+
+export const isNative = Capacitor.isNativePlatform();
+export const SecureStorage = registerPlugin<SecureStoragePlugin>('SecureStorage');
+export const GoogleAuth = registerPlugin<GoogleAuthPlugin>('GoogleAuth');
+export const PaymentNotifications = registerPlugin<PaymentNotificationsPlugin>('PaymentNotifications', {
+  web: () => import('./payment-notifications-web.js').then((module) => module.webPaymentNotifications),
+});

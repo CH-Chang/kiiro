@@ -1,0 +1,57 @@
+import { useState, type CSSProperties, type PointerEvent } from 'react';
+
+function tilt({ currentTarget, clientX, clientY }: PointerEvent<HTMLElement>) {
+  const { left, top, width, height } = currentTarget.getBoundingClientRect();
+  currentTarget.dataset.active = '';
+  currentTarget.style.setProperty('--tilt-x', String(((clientX - left) / width) * 2 - 1));
+  currentTarget.style.setProperty('--tilt-y', String(((clientY - top) / height) * 2 - 1));
+}
+
+function settle({ currentTarget }: PointerEvent<HTMLElement>) {
+  delete currentTarget.dataset.active;
+  currentTarget.style.setProperty('--tilt-x', '0');
+  currentTarget.style.setProperty('--tilt-y', '0');
+}
+
+const hueOf = (text: string) => [...text].reduce((hash, character) => (hash * 31 + character.codePointAt(0)!) % 360, 7);
+
+interface CardFaceProps {
+  bankName: string;
+  name: string;
+  imageUrl: string | null;
+  lastFour?: string;
+}
+
+export function CardFace({ bankName, name, imageUrl, lastFour }: CardFaceProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showImage = imageUrl && failedUrl !== imageUrl;
+  return (
+    <div
+      onPointerMove={tilt}
+      onPointerLeave={settle}
+      onPointerCancel={settle}
+      className="tilt relative aspect-[1.586] overflow-hidden rounded-[10px] bg-[#1b1b1d] text-[#f6f5f1]"
+    >
+      {showImage ? (
+        <img
+          src={imageUrl}
+          alt=""
+          draggable={false}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailedUrl(imageUrl)}
+          className="size-full object-contain"
+        />
+      ) : (
+        <div className="card-print flex size-full flex-col justify-between p-[8%]" style={{ '--hue': hueOf(bankName + name) } as CSSProperties}>
+          <span className="truncate text-sm">{bankName}</span>
+          <span className="card-chip" />
+          <span className="line-clamp-2 font-bold">{name}</span>
+        </div>
+      )}
+      {lastFour && (
+        <span className="absolute bottom-2 right-2 rounded bg-black/75 px-2 py-0.5 text-sm text-white">•••• {lastFour}</span>
+      )}
+    </div>
+  );
+}

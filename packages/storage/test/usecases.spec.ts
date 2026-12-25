@@ -1,0 +1,305 @@
+import { createUsecases, personalLedgerId, type CardInput, type RewardRule, type Store, type TransactionInput, type Usecases } from '@kiiro/core';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { storeFactories } from './stores.js';
+
+const cardInput = (overrides: Partial<CardInput> = {}): CardInput => ({
+  catalogId: null,
+  bankCode: '013',
+  bankName: '測試銀行',
+  name: '測試卡',
+  imageUrl: null,
+  note: '',
+  overseasFeeRate: 1.5,
+  statementDay: 10,
+  rounding: 'floor',
+  planPolicy: 'daily',
+  planSwitches: [],
+  rules: [{ id: 'base', name: '基本', rate: 1, stackGroup: 'base', match: {}, unit: 'cash', unitValue: 1 }],
+  caps: [],
+  ...overrides,
+});
+
+describe.each(storeFactories)('usecases on %s', (_, createStore) => {
+  let store: Store;
+  let app: Usecases;
+  let alice: string;
+  let bob: string;
+
+  const signIn = async (name: string) =>
+    (
+      await app.users.signIn({
+        subject: name,
+        email: `${name}@example.com`,
+        emailVerified: true,
+        name,
+        photoUrl: null,
+      })
+    ).id;
+
+  const purchase = (overrides: Partial<TransactionInput> = {}): TransactionInput => ({
+    id: 'tx',
+    cardId: null,
+    paymentToolId: 'cash',
+    channelId: null,
+    amount: 1000,
+    overseas: false,
+    date: '2026-10-05',
+    note: '',
+    ledgerIds: [personalLedgerId(alice)],
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    let sequence = 0;
+    store = await createStore();
+    app = createUsecases({
+      store,
+      createId: () => `id-${++sequence}`,
+      createInviteCode: () => `INVITE${++sequence}`,
+      now: () => new Date(Date.UTC(2026, 9, 5, 0, 0, ++sequence)),
+    });
+    alice = await signIn('alice');
+    bob = await signIn('bob');
+  });
+
+  const shareLedger = async (role: 'editor' | 'viewer' = 'editor') => {
+    const ledger = await app.ledgers.create(alice, { name: '家庭', shared: true, statementDay: null });
+    await app.ledgers.join(bob, ledger.inviteCode!);
+    if (role === 'viewer') await app.ledgers.changeRole(alice, ledger.id, bob, role);
+    return ledger;
+  };
+
+  describe('transactions', () => {
+    const cashRule = (overrides: Partial<RewardRule>): RewardRule => ({
+      id: 'r', name: '加碼', rate: 5, unit: 'cash', unitValue: 1, stackGroup: 'bonus', match: {}, ...overrides,
+    });
+    const rewards = async () =>
+      Object.fromEntries((await app.transactions.listLedger(alice, personalLedgerId(alice))).map((item) => [item.id, item.reward]));
+
+    it('applies a spend target to the whole period, forwards and backwards', async () => {
+      const rules = [cashRule({ spendTarget: { amount: 2500, period: 'month' } })];
+      const card = await app.cards.create(alice, cardInput({ rules }));
+      const spend = (id: string, date: string) =>
+        app.transactions.save(alice, purchase({ id, date, cardId: card.id, paymentToolId: 'line-pay' }));
+      await spend('sep', '2026-09-30');
+      await spend('a', '2026-10-05');
+      await spend('b', '2026-10-06');
+      expect(await rewards()).toEqual({ sep: 0, a: 0, b: 0 });
+      await spend('c', '2026-10-20');
+      expect(await rewards()).toEqual({ sep: 0, a: 50, b: 50, c: 50 });
+      await app.transactions.delete(alice, 'b');
+      expect(await rewards()).toEqual({ sep: 0, a: 0, c: 0 });
+    });
+
+    it('recalculates saved purchases after a rule changes', async () => {
+      const card = await app.cards.create(alice, cardInput({ rules: [cashRule({ rate: 1 })] }));
+      for (const [id, date] of [['old', '2026-09-05'], ['new', '2026-10-05']]) {
+        await app.transactions.save(alice, purchase({ id, date, cardId: card.id, paymentToolId: 'line-pay' }));
+      }
+      await app.cards.update(alice, card.id, cardInput({ rules: [cashRule({ rate: 3 })] }));
+      expect(await rewards()).toEqual({ old: 10, new: 10 });
+      expect(await app.transactions.recalculate(alice, card.id, '2026-10-01')).toBe(1);
+      expect(await rewards()).toEqual({ old: 10, new: 30 });
+      await expect(app.transactions.recalculate(bob, card.id, '2026-10-01')).rejects.toMatchObject({ code: 'not-found' });
+    });
+
+    it('adds the overseas fee to the net amount', async () => {
+      const card = await app.cards.create(alice, cardInput({ rules: [cashRule({ rate: 3, match: { region: 'overseas' } })] }));
+      const input = purchase({ cardId: card.id, paymentToolId: 'physical-card', overseas: true });
+      expect(await app.transactions.compareCards(alice, input)).toMatchObject([{ cardId: card.id, fee: 15, net: 985 }]);
+      expect(await app.transactions.save(alice, input)).toMatchObject({ fee: 15, reward: 30, net: 985 });
+      expect(await app.transactions.get(alice, 'tx')).toMatchObject({ overseas: true });
+    });
+
+    it('supports custom payment tools and drops rules that only covered a deleted one', async () => {
+      const tool = await app.paymentTools.save(alice, { name: '校園卡', needsCard: true });
+      expect((await app.paymentTools.list(bob)).some((item) => item.id === tool.id)).toBe(false);
+      const card = await app.cards.create(alice, cardInput({ rules: [cashRule({ match: { paymentToolIds: [tool.id] } })] }));
+      const input = purchase({ cardId: card.id, paymentToolId: tool.id });
+      expect((await app.transactions.save(alice, input)).reward).toBe(50);
+      await expect(app.transactions.save(bob, { ...input, id: 'other' })).rejects.toMatchObject({ code: 'not-found' });
+      await expect(app.paymentTools.delete(alice, 'line-pay')).rejects.toMatchObject({ code: 'invalid' });
+      await app.paymentTools.delete(alice, tool.id);
+      expect((await app.cards.list(alice))[0].rules).toEqual([]);
+      expect(await rewards()).toEqual({ tx: 50 });
+    });
+
+    it('reports cap usage per period and only to the card owner', async () => {
+      const rule: RewardRule = { id: 'bonus', name: '加碼', rate: 5, stackGroup: 'bonus', match: {}, unit: 'cash', unitValue: 1, capId: 'cap' };
+      const card = await app.cards.create(alice, cardInput({ rules: [rule], caps: [{ id: 'cap', limit: 80, basis: 'reward', period: 'month' }] }));
+      const spend = (id: string, date: string) =>
+        app.transactions.save(alice, purchase({ id, date, cardId: card.id, paymentToolId: 'line-pay' }));
+      await spend('a', '2026-10-05');
+      await spend('b', '2026-10-06');
+      await spend('c', '2026-11-01');
+      expect(await app.transactions.capUsage(alice, card.id, '2026-10-31')).toEqual({ cap: 80 });
+      expect(await app.transactions.capUsage(alice, card.id, '2026-11-30')).toEqual({ cap: 50 });
+      await app.transactions.delete(alice, 'a');
+      expect(await app.transactions.capUsage(alice, card.id, '2026-10-31')).toEqual({ cap: 50 });
+      await expect(app.transactions.capUsage(bob, card.id, '2026-10-31')).rejects.toMatchObject({ code: 'not-found' });
+    });
+
+    it('records cash without any channel on a fresh account', async () => {
+      await expect(app.transactions.save(alice, purchase())).resolves.toMatchObject({ net: 1000, reward: 0 });
+    });
+
+    it('stores exactly what the comparison promised, including used caps', async () => {
+      const card = await app.cards.create(
+        alice,
+        cardInput({
+          rules: [{ id: 'r', name: '加碼', rate: 5, stackGroup: 'bonus', capId: 'cap', match: {}, unit: 'cash', unitValue: 1 }],
+          caps: [{ id: 'cap', limit: 70, basis: 'reward', period: 'month' }],
+        }),
+      );
+      const onCard = { cardId: card.id, paymentToolId: 'line-pay' };
+      await app.transactions.save(alice, purchase({ id: 'first', ...onCard }));
+      const second = purchase({ id: 'second', ...onCard });
+      const other = await app.cards.create(alice, cardInput({ rules: [cashRule({ rate: 3 })] }));
+      const quotes = await app.transactions.compareCards(alice, second);
+      expect(new Map(quotes.map((quote) => [quote.cardId, quote.net]))).toEqual(new Map([[card.id, 980], [other.id, 970]]));
+      expect(await app.transactions.compareCards(alice, { ...second, paymentToolId: 'cash' })).toEqual([]);
+      expect(await app.transactions.compareCards(bob, { ...second, id: 'bob' })).toEqual([]);
+      expect((await app.transactions.save(alice, second)).reward).toBe(20);
+
+      await app.transactions.delete(alice, 'first');
+      const [entry] = await app.transactions.listLedger(alice, personalLedgerId(alice));
+      expect(entry).toMatchObject({ id: 'second', reward: 50 });
+    });
+
+    it('is idempotent and supports moving a purchase between ledgers', async () => {
+      const other = await app.ledgers.create(alice, { name: '旅行', shared: false, statementDay: null });
+      await app.transactions.save(alice, purchase());
+      await app.transactions.save(alice, purchase());
+      expect(await app.transactions.listLedger(alice, personalLedgerId(alice))).toHaveLength(1);
+      await app.transactions.save(alice, purchase({ ledgerIds: [other.id] }));
+      expect(await app.transactions.listLedger(alice, personalLedgerId(alice))).toEqual([]);
+      expect(await app.transactions.listLedger(alice, other.id)).toHaveLength(1);
+    });
+
+    it("rejects other people's cards, transactions and ledgers", async () => {
+      const card = await app.cards.create(alice, cardInput());
+      await app.transactions.save(alice, purchase());
+      const ledgerIds = [personalLedgerId(bob)];
+      await expect(
+        app.transactions.save(bob, purchase({ id: 'x', cardId: card.id, paymentToolId: 'line-pay', ledgerIds })),
+      ).rejects.toMatchObject({ code: 'not-found' });
+      await expect(app.transactions.save(bob, purchase({ ledgerIds }))).rejects.toMatchObject({ code: 'not-found' });
+      await expect(app.transactions.delete(bob, 'tx')).rejects.toMatchObject({ code: 'not-found' });
+      await expect(app.transactions.listLedger(bob, personalLedgerId(alice))).rejects.toMatchObject({
+        code: 'not-found',
+      });
+    });
+  });
+
+  it('suggests a purchase the user records at this time every day', async () => {
+    const [{ id: categoryId }] = await app.channels.listCategories(alice);
+    const channel = await app.channels.save(alice, { name: '街角超商', categoryId });
+    for (const date of ['2026-09-30', '2026-10-01', '2026-10-02']) {
+      const id = `habit-${date}`;
+      await app.transactions.save(alice, purchase({ id, date, amount: 45, channelId: channel.id }));
+      const saved = (await store.transactions.get(id))!;
+      const createdAt = `${date}T00:10:00.000Z`;
+      await store.commit([{ type: 'save', collection: 'transactions', entity: { ...saved, createdAt } }]);
+    }
+    expect(await app.transactions.suggest(alice)).toMatchObject([{ channelId: channel.id, amount: 45, days: 3 }]);
+    expect(await app.transactions.suggest(bob)).toEqual([]);
+  });
+
+  describe('shared ledgers', () => {
+    it('shows members the entry without private card or ledger details', async () => {
+      const ledger = await shareLedger();
+      const card = await app.cards.create(alice, cardInput({ note: 'secret' }));
+      await app.transactions.save(
+        alice,
+        purchase({ cardId: card.id, paymentToolId: 'line-pay', ledgerIds: [ledger.id, personalLedgerId(alice)] }),
+      );
+      const [entry] = await app.transactions.listLedger(bob, ledger.id);
+      expect(Object.keys(entry).sort()).toEqual(
+        ['amount', 'categoryId', 'channelName', 'date', 'fee', 'id', 'net', 'note', 'paymentName', 'reward', 'userId'].sort(),
+      );
+    });
+
+    it('lets viewers read but not write or manage', async () => {
+      const ledger = await shareLedger('viewer');
+      const forbidden = { code: 'forbidden' };
+      await expect(app.transactions.listLedger(bob, ledger.id)).resolves.toEqual([]);
+      await expect(app.transactions.save(bob, purchase({ ledgerIds: [ledger.id] }))).rejects.toMatchObject(forbidden);
+      await expect(app.ledgers.delete(bob, ledger.id)).rejects.toMatchObject(forbidden);
+      await expect(app.ledgers.changeRole(bob, ledger.id, bob, 'editor')).rejects.toMatchObject(forbidden);
+      expect((await app.ledgers.list(bob)).find((item) => item.id === ledger.id)?.inviteCode).toBeNull();
+    });
+
+    it('invalidates the old invite after rotation', async () => {
+      const ledger = await app.ledgers.create(alice, { name: '家庭', shared: true, statementDay: null });
+      await app.ledgers.rotateInvite(alice, ledger.id);
+      await expect(app.ledgers.join(bob, ledger.inviteCode!)).rejects.toMatchObject({ code: 'not-found' });
+    });
+
+    it('requires a transfer before the owner leaves', async () => {
+      const ledger = await shareLedger();
+      await expect(app.ledgers.removeMember(alice, ledger.id, alice)).rejects.toMatchObject({ code: 'invalid' });
+      await app.ledgers.transferOwnership(alice, ledger.id, bob);
+      await app.ledgers.removeMember(alice, ledger.id, alice);
+      expect(await app.ledgers.members(bob, ledger.id)).toMatchObject([{ userId: bob, role: 'owner' }]);
+    });
+
+    it("moves otherwise orphaned purchases to their author's personal ledger on delete", async () => {
+      const ledger = await shareLedger();
+      await app.transactions.save(bob, purchase({ ledgerIds: [ledger.id] }));
+      await app.ledgers.delete(alice, ledger.id);
+      expect(await app.transactions.listLedger(bob, personalLedgerId(bob))).toHaveLength(1);
+      expect(await app.ledgers.list(bob)).toHaveLength(1);
+    });
+
+    it('replaces the invite code when a member is removed', async () => {
+      const ledger = await shareLedger('viewer');
+      expect((await app.ledgers.members(bob, ledger.id)).every((member) => member.email === null)).toBe(true);
+      await app.ledgers.removeMember(alice, ledger.id, bob);
+      await expect(app.ledgers.join(bob, ledger.inviteCode!)).rejects.toMatchObject({ code: 'not-found' });
+    });
+
+    it("lets the owner drop a member's purchase without deleting it", async () => {
+      const ledger = await shareLedger();
+      await app.transactions.save(bob, purchase({ ledgerIds: [ledger.id] }));
+      await expect(app.transactions.removeFromLedger(bob, ledger.id, 'tx')).rejects.toMatchObject({ code: 'forbidden' });
+      await app.transactions.removeFromLedger(alice, ledger.id, 'tx');
+      expect(await app.transactions.listLedger(alice, ledger.id)).toEqual([]);
+      expect(await app.transactions.listLedger(bob, personalLedgerId(bob))).toHaveLength(1);
+    });
+
+    it('links an invited email to its Google account on first sign-in', async () => {
+      const ledger = await shareLedger();
+      await app.ledgers.addMember(alice, ledger.id, { name: 'Carol', email: 'Carol@example.com', role: 'viewer' });
+      const carol = await signIn('carol');
+      expect((await app.ledgers.list(carol)).map((item) => item.id)).toContain(ledger.id);
+    });
+  });
+
+  it('never widens a channel rule when its channel is deleted', async () => {
+    const store = await app.channels.save(alice, { name: 'A 店', categoryId: 'shopping' });
+    const match = { channelIds: [store.id] };
+    const card = await app.cards.create(
+      alice,
+      cardInput({ rules: [{ id: 'r', name: 'A 店', rate: 10, stackGroup: 'bonus', match, unit: 'cash', unitValue: 1 }] }),
+    );
+    await app.channels.delete(alice, store.id);
+    const quotes = await app.transactions.compareCards(alice, purchase({ paymentToolId: 'line-pay' }));
+    expect(quotes).toMatchObject([{ cardId: card.id, lines: [] }]);
+  });
+
+  it('archives used cards and deletes unused ones', async () => {
+    const used = await app.cards.create(alice, cardInput());
+    const unused = await app.cards.create(alice, cardInput());
+    await app.transactions.save(alice, purchase({ cardId: used.id, paymentToolId: 'line-pay' }));
+    await app.cards.delete(alice, used.id);
+    await app.cards.delete(alice, unused.id);
+    expect(await app.cards.list(alice)).toEqual([]);
+    expect((await store.cards.get(used.id))?.archived).toBe(true);
+    expect(await store.cards.get(unused.id)).toBeNull();
+  });
+
+  it('rejects unverified Google emails', async () => {
+    const identity = { subject: 'x', email: 'alice@example.com', emailVerified: false, name: 'x', photoUrl: null };
+    await expect(app.users.signIn(identity)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});

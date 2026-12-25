@@ -1,0 +1,208 @@
+import type { LedgerInput, LedgerView } from '@kiiro/core';
+import { Check, Copy, FileText, Pencil, Plus, RefreshCw, Trash2 } from '../../shared/ui/icons.js';
+import { useState } from 'react';
+import { useAction, useCurrentLedger, useLedgers } from '../../shared/queries.js';
+import { Button, IconButton } from '../../shared/ui/Button.js';
+import { FormDialog } from '../../shared/ui/Dialog.js';
+import { ErrorNote, QueryView } from '../../shared/ui/Feedback.js';
+import { CheckField, TextField } from '../../shared/ui/Field.js';
+import { Page, Panel } from '../../shared/ui/Page.js';
+import { usePreferences } from '../../stores/preferences.js';
+import { useSignedIn } from '../../stores/session.js';
+import { MembersPanel } from './MembersPanel.js';
+import { StatementDialog } from './StatementDialog.js';
+
+type OpenDialog = 'create' | 'edit' | 'join' | 'delete' | 'statement' | null;
+
+export function LedgersPage() {
+  const { source } = useSignedIn();
+  const ledgers = useLedgers();
+  const current = useCurrentLedger();
+  const selectLedger = usePreferences((state) => state.selectLedger);
+  const [dialog, setDialog] = useState<OpenDialog>(null);
+  const [code, setCode] = useState('');
+  const close = () => setDialog(null);
+  const select = (ledger: LedgerView) => {
+    selectLedger(ledger.id);
+    close();
+  };
+
+  const creating = useAction((api, input: LedgerInput) => api.ledgers.create(input), select);
+  const updating = useAction((api, input: LedgerInput) => api.ledgers.update(current!.id, input), close);
+  const joining = useAction((api) => api.ledgers.join(code), select);
+  const removing = useAction((api) => api.ledgers.delete(current!.id), close);
+
+  return (
+    <Page
+      title="帳本"
+      actions={
+        <>
+          {source === 'server' && <Button onClick={() => setDialog('join')}>輸入邀請碼</Button>}
+          <Button variant="primary" onClick={() => setDialog('create')}>
+            <Plus size={18} aria-hidden />
+            新增帳本
+          </Button>
+        </>
+      }
+    >
+      <QueryView query={ledgers}>
+        {(list) => (
+          <div className="grid gap-5 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:items-start">
+            <ul className="overflow-hidden rounded-xl border border-line bg-surface">
+              {list.map((ledger) => (
+                <li key={ledger.id} className="border-b border-line last:border-0">
+                  <button
+                    type="button"
+                    aria-pressed={ledger.id === current?.id}
+                    onClick={() => selectLedger(ledger.id)}
+                    className="flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left hover:bg-sunken aria-pressed:font-bold"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate">{ledger.name}</span>
+                      <span className="text-sm font-normal text-muted">{ledger.shared ? '共用' : '個人'}</span>
+                    </span>
+                    {ledger.id === current?.id && (
+                      <span className="rounded-full bg-ink p-1 text-marker">
+                        <Check size={16} aria-hidden />
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {current && (
+              <div className="min-w-0 space-y-5">
+                <Panel title={current.name}>
+                  <p className="text-sm text-muted">
+                    {current.statementDay ? `每月 ${current.statementDay} 日結算` : '每月月底結算'}
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button onClick={() => setDialog('statement')}>
+                      <FileText size={16} aria-hidden />
+                      查看報表
+                    </Button>
+                    {current.role === 'owner' && (
+                      <Button onClick={() => setDialog('edit')}>
+                        <Pencil size={16} aria-hidden />
+                        編輯
+                      </Button>
+                    )}
+                    {current.role === 'owner' && !current.personal && (
+                      <IconButton label="刪除帳本" onClick={() => setDialog('delete')}>
+                        <Trash2 size={18} />
+                      </IconButton>
+                    )}
+                  </div>
+                </Panel>
+                {current.inviteCode && <InvitePanel key={current.id} ledger={current} />}
+                {current.shared && <MembersPanel key={`members-${current.id}`} ledger={current} />}
+              </div>
+            )}
+          </div>
+        )}
+      </QueryView>
+
+      {dialog === 'create' && (
+        <LedgerDialog busy={creating.isPending} error={creating.error} onClose={close} onSave={creating.mutate} />
+      )}
+      {dialog === 'edit' && current && (
+        <LedgerDialog ledger={current} busy={updating.isPending} error={updating.error} onClose={close} onSave={updating.mutate} />
+      )}
+      {dialog === 'statement' && current && <StatementDialog ledger={current} onClose={close} />}
+      {dialog === 'join' && (
+        <FormDialog
+          title="加入共用帳本"
+          submitLabel="加入"
+          busy={joining.isPending}
+          error={joining.error}
+          onClose={close}
+          onSubmit={() => joining.mutate()}
+        >
+          <TextField label="邀請碼" required autoComplete="off" value={code} onChange={(event) => setCode(event.target.value)} />
+        </FormDialog>
+      )}
+      {dialog === 'delete' && current && (
+        <FormDialog
+          title={`刪除「${current.name}」`}
+          submitLabel="刪除帳本"
+          danger
+          busy={removing.isPending}
+          error={removing.error}
+          onClose={close}
+          onSubmit={() => removing.mutate()}
+        >
+          <p>所有成員都會失去這本帳本。只記在這裡的支出,會移到記錄者的個人帳本。</p>
+        </FormDialog>
+      )}
+    </Page>
+  );
+}
+
+interface LedgerDialogProps {
+  ledger?: LedgerView;
+  busy: boolean;
+  error: Error | null;
+  onClose: () => void;
+  onSave: (input: LedgerInput) => void;
+}
+
+function LedgerDialog({ ledger, busy, error, onClose, onSave }: LedgerDialogProps) {
+  const { source } = useSignedIn();
+  const [name, setName] = useState(ledger?.name ?? '');
+  const [shared, setShared] = useState(ledger?.shared ?? false);
+  const [statementDay, setStatementDay] = useState(ledger?.statementDay ? String(ledger.statementDay) : '');
+  return (
+    <FormDialog
+      title={ledger ? '編輯帳本' : '新增帳本'}
+      submitLabel="儲存"
+      busy={busy}
+      error={error}
+      onClose={onClose}
+      onSubmit={() => onSave({ name, shared, statementDay: statementDay ? Number(statementDay) : null })}
+    >
+      <TextField label="帳本名稱" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
+      <TextField
+        label="每月結算日"
+        hint="留空則以月底結算"
+        type="number"
+        min={1}
+        max={31}
+        value={statementDay}
+        onChange={(event) => setStatementDay(event.target.value)}
+      />
+      {source === 'server' && !ledger?.personal && (
+        <CheckField label="和其他人共用" checked={shared} onChange={(event) => setShared(event.target.checked)} />
+      )}
+    </FormDialog>
+  );
+}
+
+function InvitePanel({ ledger }: { ledger: LedgerView }) {
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<Error | null>(null);
+  const rotating = useAction((api) => api.ledgers.rotateInvite(ledger.id), () => setCopied(false));
+  const copy = () =>
+    navigator.clipboard.writeText(ledger.inviteCode!).then(
+      () => setCopied(true),
+      () => setCopyError(new Error('無法複製,請手動選取邀請碼')),
+    );
+  return (
+    <Panel title="邀請碼">
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="min-w-0 flex-1 select-all break-all rounded-lg bg-sunken px-3 py-2.5 font-sans font-bold tracking-wider">
+          {ledger.inviteCode}
+        </code>
+        <Button onClick={copy}>
+          {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+          {copied ? '已複製' : '複製'}
+        </Button>
+        <Button onClick={() => rotating.mutate()} busy={rotating.isPending}>
+          <RefreshCw size={16} aria-hidden />
+          更換
+        </Button>
+      </div>
+      <p className="my-3 text-sm text-muted">知道邀請碼的人可以加入並記帳。更換後,舊的邀請碼會立即失效。</p>
+      <ErrorNote error={rotating.error ?? copyError} />
+    </Panel>
+  );
+}

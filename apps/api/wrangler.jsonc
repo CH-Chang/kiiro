@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kiiro",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-09-01",
+  "vars": {
+    "GOOGLE_CLIENT_ID": "503795136913-qtboj48f54lhf02g177fsv76v69uuer6.apps.googleusercontent.com",
+    "WEB_ORIGINS": "https://ch-chang.github.io"
+  },
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kiiro",
+      "database_id": "a3600d0c-6d44-48ec-b19f-63cdba8fbbd3",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

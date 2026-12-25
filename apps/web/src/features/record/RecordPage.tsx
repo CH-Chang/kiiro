@@ -1,0 +1,313 @@
+import { todayInTaipei, type Card, type Channel, type LedgerView, type PaymentTool, type TransactionInput } from '@kiiro/core';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
+import { Trash2 } from '../../shared/ui/icons.js';
+import { useDeferredValue, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { formatAmount } from '../../shared/format.js';
+import { useAction, useCards, useChannels, useCurrentLedger, useLedgers, usePaymentTools } from '../../shared/queries.js';
+import { Button } from '../../shared/ui/Button.js';
+import { celebrate } from '../../shared/ui/celebrate.js';
+import { Choice } from '../../shared/ui/Choice.js';
+import { DateInput } from '../../shared/ui/DateInput.js';
+import { FormDialog } from '../../shared/ui/Dialog.js';
+import { ErrorNote, Loading, QueryView } from '../../shared/ui/Feedback.js';
+import { CheckField } from '../../shared/ui/Field.js';
+import { FlapAmount } from '../../shared/ui/FlapAmount.js';
+import { Page, Panel } from '../../shared/ui/Page.js';
+import { usePreferences } from '../../stores/preferences.js';
+import { useSignedIn } from '../../stores/session.js';
+import { rememberVisit } from '../nearby/remember-visit.js';
+import { CardRanking } from './CardRanking.js';
+
+const route = getRouteApi('/record');
+
+export function RecordPage() {
+  const search = route.useSearch();
+  const { id } = search;
+  const { gateway } = useSignedIn();
+  const cards = useCards();
+  const channels = useChannels();
+  const tools = usePaymentTools();
+  const ledgers = useLedgers();
+  const current = useCurrentLedger();
+  const existing = useQuery({
+    queryKey: ['transaction', id],
+    queryFn: () => gateway.transactions.get(id!),
+    enabled: Boolean(id),
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const remembered = usePreferences();
+
+  const initial = useMemo((): TransactionInput | undefined => {
+    if (id) return existing.data;
+    if (!cards.data || !ledgers.data) return undefined;
+    const cardId = search.cardId ?? remembered.cardId;
+    const card = cards.data.find((item) => item.id === cardId) ?? cards.data[0];
+    const writable = ledgers.data.filter((ledger) => ledger.role !== 'viewer');
+    const ledger = writable.find((item) => item.id === current?.id) ?? writable[0];
+    return {
+      id: crypto.randomUUID(),
+      amount: search.amount ?? 0,
+      overseas: false,
+      date: search.date ?? todayInTaipei(),
+      note: search.note ?? '',
+      channelId: search.channelId ?? null,
+      cardId: card?.id ?? null,
+      paymentToolId: search.paymentToolId ?? (card ? remembered.paymentToolId : 'cash'),
+      ledgerIds: ledger ? [ledger.id] : [],
+    };
+  }, [search, existing.data, cards.data, ledgers.data]);
+
+  return (
+    <Page title={id ? '編輯支出' : '記一筆'}>
+      {id && existing.error ? (
+        <ErrorNote error={existing.error} />
+      ) : (
+        <QueryView query={cards}>
+          {(cardList) => (
+            <QueryView query={channels}>
+              {(channelList) => (
+                <QueryView query={tools}>
+                  {(toolList) => (
+                    <QueryView query={ledgers}>
+                      {(ledgerList) =>
+                        initial ? (
+                          <RecordForm
+                            key={initial.id}
+                            initial={initial}
+                            editing={Boolean(id)}
+                            cards={cardList}
+                            channels={channelList}
+                            tools={toolList}
+                            ledgers={ledgerList}
+                          />
+                        ) : (
+                          <Loading />
+                        )
+                      }
+                    </QueryView>
+                  )}
+                </QueryView>
+              )}
+            </QueryView>
+          )}
+        </QueryView>
+      )}
+    </Page>
+  );
+}
+
+const Row = ({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) => (
+  <div className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-3 py-2.5 sm:grid-cols-[4rem_minmax(0,1fr)]">
+    {htmlFor ? (
+      <label htmlFor={htmlFor} className="flex h-11 items-center text-sm text-muted">
+        {label}
+      </label>
+    ) : (
+      <span aria-hidden className="flex h-11 items-center text-sm text-muted">
+        {label}
+      </span>
+    )}
+    <div className="min-w-0">{children}</div>
+  </div>
+);
+
+interface RecordFormProps {
+  initial: TransactionInput;
+  editing: boolean;
+  cards: Card[];
+  channels: Channel[];
+  tools: PaymentTool[];
+  ledgers: LedgerView[];
+}
+
+function RecordForm({ initial, editing, cards, channels, tools, ledgers }: RecordFormProps) {
+  const { gateway } = useSignedIn();
+  const navigate = useNavigate();
+  const rememberPayment = usePreferences((state) => state.rememberPayment);
+  const [form, setForm] = useState(initial);
+  const [amount, setAmount] = useState(initial.amount ? String(initial.amount) : '');
+  const [search, setSearch] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const amountId = useId();
+  const dateId = useId();
+  const noteId = useId();
+  const update = (changes: Partial<TransactionInput>) => setForm((value) => ({ ...value, ...changes }));
+  const backToCalendar = () => navigate({ to: '/calendar' });
+
+  const tool = tools.find((item) => item.id === form.paymentToolId);
+  const needsCard = tool ? tool.needsCard : form.cardId !== null;
+  const input = { ...form, amount: Number(amount), cardId: needsCard ? form.cardId : null };
+  const { note: _, ledgerIds: __, cardId: ___, ...purchase } = input;
+  const deferred = useDeferredValue(JSON.stringify(purchase));
+  const quoted: typeof purchase = useMemo(() => JSON.parse(deferred), [deferred]);
+  const comparison = useQuery({
+    queryKey: ['comparison', deferred],
+    queryFn: () => gateway.transactions.compareCards(quoted),
+    enabled: quoted.amount > 0 && needsCard && cards.length > 0,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+  const quotes = quoted.amount > 0 && needsCard ? (comparison.data ?? []) : [];
+  const net = quotes.find((quote) => quote.cardId === input.cardId)?.net ?? input.amount;
+
+  const saving = useAction((api, value: TransactionInput) => api.transactions.save(value), (saved, value) => {
+    if (!editing && saved.reward > 0) void celebrate(saved.reward);
+    if (!editing && value.channelId && value.date === todayInTaipei()) void rememberVisit(value.channelId);
+    rememberPayment(form.paymentToolId, form.cardId);
+    backToCalendar();
+  });
+  const removing = useAction((api) => api.transactions.delete(form.id), backToCalendar);
+
+  const visibleChannels = channels.filter(
+    (channel) => channel.id === form.channelId || channel.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const writable = ledgers.filter((ledger) => ledger.role !== 'viewer' || form.ledgerIds.includes(ledger.id));
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    saving.mutate(input);
+  };
+
+  return (
+    <>
+      <form onSubmit={submit} className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-11">
+        <div className="min-w-0 divide-y divide-line border-t-2 border-ink">
+          <Row label="金額" htmlFor={amountId}>
+            <span className="flex items-baseline gap-2 transition-shadow duration-300 focus-within:shadow-[0_3px_0_rgb(var(--marker))]">
+              <span className="text-xl text-muted">$</span>
+              <input
+                id={amountId}
+                type="number"
+                inputMode="decimal"
+                min="0.01"
+                step="0.01"
+                required
+                autoFocus={!editing}
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                className="w-full min-w-0 bg-transparent font-figure text-4xl font-bold outline-none"
+              />
+            </span>
+          </Row>
+          <Row label="日期" htmlFor={dateId}>
+            <DateInput id={dateId} value={form.date} onChange={(date) => update({ date })} />
+          </Row>
+          <Row label="備註" htmlFor={noteId}>
+            <input
+              id={noteId}
+              className="control"
+              maxLength={200}
+              placeholder="可以不填"
+              value={form.note}
+              onChange={(event) => update({ note: event.target.value })}
+            />
+          </Row>
+          <Row label="通路">
+            <div className="space-y-2">
+              {channels.length > 8 && (
+                <input
+                  type="search"
+                  aria-label="搜尋通路"
+                  placeholder="搜尋通路"
+                  className="control"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              )}
+              <Choice
+                legend="通路"
+                hideLegend
+                options={[{ id: '', name: '未分類' }, ...visibleChannels]}
+                value={[form.channelId ?? '']}
+                onChange={([channelId]) => update({ channelId: channelId || null })}
+              />
+              <Link to="/channels" className="inline-block py-1 text-xs text-muted underline">
+                管理通路
+              </Link>
+            </div>
+          </Row>
+          <Row label="付款">
+            <Choice
+              legend="付款方式"
+              hideLegend
+              options={tools}
+              value={[form.paymentToolId]}
+              onChange={([paymentToolId]) => update({ paymentToolId })}
+            />
+            {needsCard && (
+              <CheckField label="海外消費" checked={form.overseas} onChange={(event) => update({ overseas: event.target.checked })} />
+            )}
+          </Row>
+          <Row label="帳本">
+            <Choice
+              legend="記到哪些帳本"
+              hideLegend
+              multiple
+              options={writable}
+              value={form.ledgerIds}
+              onChange={(ledgerIds) => update({ ledgerIds })}
+            />
+            {writable.length > 1 && (
+              <p className="mt-2 text-xs text-muted">可以選多本。每本都會出現這筆支出,卡片回饋只算一次。</p>
+            )}
+          </Row>
+        </div>
+
+        <div className="min-w-0 space-y-5 lg:sticky lg:top-20">
+          {needsCard && (
+            <Panel title="這筆刷哪張">
+              {cards.length || form.cardId ? (
+                <CardRanking cards={cards} quotes={quotes} selectedId={form.cardId} onSelect={(cardId) => update({ cardId })} />
+              ) : (
+                <p className="text-sm">
+                  還沒有卡片。
+                  <Link to="/cards" className="font-medium underline">
+                    先新增一張
+                  </Link>
+                </p>
+              )}
+            </Panel>
+          )}
+          <ErrorNote error={saving.error ?? comparison.error} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-3xl font-bold">
+              <span className="mr-2 text-sm font-normal text-muted">實付</span>$<FlapAmount value={net} />
+            </p>
+            <div className="flex gap-2">
+              {editing && (
+                <Button variant="danger" onClick={() => setDeleting(true)}>
+                  <Trash2 size={16} aria-hidden />
+                  刪除
+                </Button>
+              )}
+              <Button
+                type="submit"
+                variant="primary"
+                busy={saving.isPending}
+                disabled={!form.ledgerIds.length || !tool || (needsCard && !form.cardId)}
+                className="min-w-28"
+              >
+                儲存
+              </Button>
+            </div>
+          </div>
+        </div>
+      </form>
+      {deleting && (
+        <FormDialog
+          title="刪除這筆支出"
+          submitLabel="刪除"
+          danger
+          busy={removing.isPending}
+          error={removing.error}
+          onClose={() => setDeleting(false)}
+          onSubmit={() => removing.mutate()}
+        >
+          <p>會從所有帳本移除,並重新計算之後的卡片回饋。此操作無法復原。</p>
+        </FormDialog>
+      )}
+    </>
+  );
+}

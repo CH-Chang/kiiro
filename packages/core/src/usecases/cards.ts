@@ -1,0 +1,49 @@
+import type { Card } from '../domain/entities.js';
+import { optionalImage, optionalText, requireFeeRate, requireStatementDay, requireText, validateRewards } from '../domain/validation.js';
+import { remove, save } from '../ports/store.js';
+import { requireOwned, type Dependencies } from './context.js';
+
+export type CardInput = Omit<Card, 'id' | 'userId' | 'archived'>;
+
+const validate = (input: CardInput): CardInput => {
+  validateRewards(input);
+  return {
+    catalogId: input.catalogId,
+    bankCode: optionalText(input.bankCode, '銀行代碼', 10),
+    bankName: requireText(input.bankName, '銀行名稱', 50),
+    name: requireText(input.name, '卡片名稱', 100),
+    imageUrl: optionalImage(input.imageUrl),
+    note: optionalText(input.note, '備註', 200),
+    overseasFeeRate: requireFeeRate(input.overseasFeeRate),
+    statementDay: requireStatementDay(input.statementDay),
+    rounding: input.rounding,
+    planPolicy: input.planPolicy,
+    planSwitches: input.planSwitches,
+    rules: input.rules,
+    caps: input.caps,
+  };
+};
+
+export const createCardUsecases = ({ store, createId }: Dependencies) => ({
+  list: (userId: string): Promise<Card[]> =>
+    store.cards.find({ where: { userId, archived: false }, orderBy: { field: 'bankName', direction: 'asc' } }),
+
+  async create(userId: string, input: CardInput): Promise<Card> {
+    const card: Card = { id: createId(), userId, archived: false, ...validate(input) };
+    await store.commit([save('cards', card)]);
+    return card;
+  },
+
+  async update(userId: string, cardId: string, input: CardInput): Promise<Card> {
+    const current = requireOwned(await store.cards.get(cardId), userId, '卡片');
+    const card: Card = { ...current, ...validate(input) };
+    await store.commit([save('cards', card)]);
+    return card;
+  },
+
+  async delete(userId: string, cardId: string): Promise<void> {
+    const card = requireOwned(await store.cards.get(cardId), userId, '卡片');
+    const used = await store.transactions.find({ where: { cardId }, limit: 1 });
+    await store.commit([used.length ? save('cards', { ...card, archived: true }) : remove('cards', cardId)]);
+  },
+});

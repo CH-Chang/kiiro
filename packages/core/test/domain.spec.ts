@@ -1,0 +1,257 @@
+import { describe, expect, it } from 'vitest';
+import { periodRange, statementKey, todayInTaipei } from '../src/domain/calendar.js';
+import { expiryStatus } from '../src/domain/expiry.js';
+import {
+  calculateRewards,
+  rulesForChannel,
+  trackCaps,
+  trackSpend,
+  type Purchase,
+  type RewardCard,
+  type RewardLine,
+  type RewardRule,
+  type RewardUsage,
+} from '../src/domain/rewards.js';
+
+const rule = (overrides: Partial<RewardRule> & Pick<RewardRule, 'id' | 'rate'>): RewardRule => ({
+  name: overrides.id,
+  stackGroup: 'bonus',
+  match: {},
+  unit: 'cash',
+  unitValue: 1,
+  ...overrides,
+});
+
+const card = (overrides: Partial<RewardCard> = {}): RewardCard => ({
+  statementDay: 10,
+  rounding: 'floor',
+  planPolicy: 'daily',
+  planSwitches: [],
+  rules: [],
+  caps: [],
+  ...overrides,
+});
+
+const purchase = (overrides: Partial<Purchase> = {}): Purchase => ({
+  amount: 1000,
+  date: '2026-10-05',
+  channelId: 'store',
+  categoryId: 'shopping',
+  paymentToolId: 'line-pay',
+  overseas: false,
+  ...overrides,
+});
+
+const total = (lines: RewardLine[]) => lines.reduce((sum, line) => sum + line.amount, 0);
+
+const usageOf = (target: RewardCard, purchases: { spent: Purchase; lines?: RewardLine[] }[]) => {
+  const usage: RewardUsage = new Map();
+  for (const { spent, lines = [] } of purchases) {
+    trackSpend(usage, target, spent);
+    trackCaps(usage, lines);
+  }
+  return usage;
+};
+
+describe('calculateRewards', () => {
+  const base = rule({ id: 'base', rate: 1, stackGroup: 'base' });
+
+  it('adds groups and keeps only the best rule within a group', () => {
+    const rules = [
+      base,
+      rule({ id: 'channel', rate: 2, match: { channelIds: ['store'] } }),
+      rule({ id: 'tool', rate: 3, match: { paymentToolIds: ['line-pay'] } }),
+    ];
+    const lines = calculateRewards(card({ rules }), purchase());
+    expect(lines.map((line) => line.ruleId)).toEqual(['base', 'tool']);
+    expect(total(lines)).toBe(40);
+  });
+
+  it('requires every specified dimension to match', () => {
+    const rules = [rule({ id: 'both', rate: 5, match: { channelIds: ['store'], paymentToolIds: ['line-pay'] } })];
+    expect(total(calculateRewards(card({ rules }), purchase()))).toBe(50);
+    expect(total(calculateRewards(card({ rules }), purchase({ paymentToolId: 'physical' })))).toBe(0);
+    expect(total(calculateRewards(card({ rules }), purchase({ channelId: undefined })))).toBe(0);
+  });
+
+  it('honours exclusions and unmet requirements', () => {
+    const rules = [
+      rule({ id: 'excluded', rate: 5, match: { excludedChannelIds: ['store'] } }),
+      rule({ id: 'unregistered', rate: 9, requirement: { period: 'campaign', metIn: [] } }),
+    ];
+    expect(total(calculateRewards(card({ rules }), purchase()))).toBe(0);
+  });
+
+  it('shares one cap across rules and earlier purchases in the same period', () => {
+    const shared = card({
+      rules: [
+        rule({ id: 'a', rate: 5, stackGroup: 'a', capId: 'cap' }),
+        rule({ id: 'b', rate: 5, stackGroup: 'b', capId: 'cap' }),
+      ],
+      caps: [{ id: 'cap', limit: 100, basis: 'reward', period: 'month' }],
+    });
+    const used = (capPeriod: string, capUsed: number): RewardLine => ({ ruleId: 'a', unit: 'cash', units: capUsed, amount: capUsed, capId: 'cap', capPeriod, capUsed });
+    const usage = usageOf(shared, [{ spent: purchase(), lines: [used('2026-10', 30), used('2026-09', 90)] }]);
+    expect(calculateRewards(shared, purchase(), usage).map((line) => line.amount)).toEqual([50, 20]);
+  });
+
+  it('falls back to a lower uncapped rule once the better one is exhausted', () => {
+    const result = calculateRewards(
+      card({
+        rules: [rule({ id: 'high', rate: 10, capId: 'cap' }), rule({ id: 'low', rate: 2 })],
+        caps: [{ id: 'cap', limit: 5, basis: 'reward', period: 'statement' }],
+      }),
+      purchase(),
+    );
+    expect(result).toEqual([{ ruleId: 'low', unit: 'cash', units: 20, amount: 20 }]);
+  });
+
+  it('resolves switchable plans daily or by the last choice of the month', () => {
+    const plans = {
+      rules: [rule({ id: 'x', rate: 1, planId: 'x' }), rule({ id: 'y', rate: 3, planId: 'y' })],
+      planSwitches: [
+        { planId: 'y', from: '2026-10-20' },
+        { planId: 'x', from: '2026-10-01' },
+      ],
+    };
+    expect(total(calculateRewards(card(plans), purchase()))).toBe(10);
+    expect(total(calculateRewards(card({ ...plans, planPolicy: 'month-end' }), purchase()))).toBe(30);
+  });
+
+  it('applies the configured rounding without floating point drift', () => {
+    const rules = [rule({ id: 'r', rate: 1.1 })];
+    expect(total(calculateRewards(card({ rules }), purchase({ amount: 100 })))).toBe(1);
+    expect(total(calculateRewards(card({ rules }), purchase({ amount: 3000 })))).toBe(33);
+    expect(total(calculateRewards(card({ rules, rounding: 'round' }), purchase({ amount: 150 })))).toBe(2);
+  });
+
+  it('rejects invalid amounts', () => {
+    expect(() => calculateRewards(card(), purchase({ amount: 0 }))).toThrow(RangeError);
+    expect(() => calculateRewards(card(), purchase({ amount: Number.NaN }))).toThrow(RangeError);
+  });
+});
+
+describe('Taiwanese card campaigns', () => {
+  it('matches a listed channel or category, while exclusions always win', () => {
+    const either = card({ rules: [rule({ id: 'r', rate: 5, match: { channelIds: ['store'], categoryIds: ['dining'] } })] });
+    expect(total(calculateRewards(either, purchase()))).toBe(50);
+    expect(total(calculateRewards(either, purchase({ channelId: 'cafe', categoryId: 'dining' })))).toBe(50);
+    expect(total(calculateRewards(either, purchase({ channelId: 'cafe', categoryId: 'travel' })))).toBe(0);
+    either.rules[0].match.excludedChannelIds = ['cafe'];
+    expect(total(calculateRewards(either, purchase({ channelId: 'cafe', categoryId: 'dining' })))).toBe(0);
+  });
+
+  it('limits rules to weekdays and regions', () => {
+    const rules = [
+      rule({ id: 'monday', rate: 5, stackGroup: 'a', match: { weekdays: [1] } }),
+      rule({ id: 'overseas', rate: 3, stackGroup: 'b', match: { region: 'overseas' } }),
+    ];
+    expect(total(calculateRewards(card({ rules }), purchase()))).toBe(50);
+    expect(total(calculateRewards(card({ rules }), purchase({ date: '2026-10-06', overseas: true })))).toBe(30);
+  });
+
+  it('counts a requirement only in the periods where it was met', () => {
+    const rules = [rule({ id: 'r', rate: 5, requirement: { period: 'month', metIn: ['2026-10'] } })];
+    expect(total(calculateRewards(card({ rules }), purchase()))).toBe(50);
+    expect(total(calculateRewards(card({ rules }), purchase({ date: '2026-11-05' })))).toBe(0);
+  });
+
+  it('counts a purchase once against a spend cap shared by several rules', () => {
+    const capped = card({
+      rules: [
+        rule({ id: 'a', rate: 5, stackGroup: 'a', capId: 'cap' }),
+        rule({ id: 'b', rate: 2, stackGroup: 'b', capId: 'cap' }),
+      ],
+      caps: [{ id: 'cap', limit: 1500, basis: 'spend', period: 'month' }],
+    });
+    const first = calculateRewards(capped, purchase());
+    expect(total(first)).toBe(70);
+    expect(first.map((line) => line.capUsed)).toEqual([1000, 0]);
+    const usage = usageOf(capped, [{ spent: purchase(), lines: first }]);
+    expect(total(calculateRewards(capped, purchase(), usage))).toBe(35);
+  });
+
+  it('unlocks a rule once spending in the period reaches the target', () => {
+    const target = card({ rules: [rule({ id: 'r', rate: 5, spendTarget: { amount: 3000, period: 'month' } })] });
+    expect(calculateRewards(target, purchase())).toEqual([]);
+    const usage = usageOf(target, [{ spent: purchase({ amount: 2000 }) }]);
+    expect(total(calculateRewards(target, purchase(), usage))).toBe(50);
+    expect(calculateRewards(target, purchase({ date: '2026-11-05' }), usage)).toEqual([]);
+  });
+
+  it('values points and miles, compares them with cash and caps them in units', () => {
+    const rules = [
+      rule({ id: 'cash', rate: 1.5 }),
+      rule({ id: 'miles', rate: 5, unit: 'mile', unitValue: 0.4, capId: 'cap' }),
+    ];
+    const travel = card({ rules, caps: [{ id: 'cap', limit: 45, basis: 'reward', period: 'month' }] });
+    expect(calculateRewards(travel, purchase())).toMatchObject([{ ruleId: 'miles', units: 45, amount: 18, capUsed: 45 }]);
+    expect(calculateRewards(travel, purchase({ amount: 2000 }))).toMatchObject([{ ruleId: 'cash', amount: 30 }]);
+  });
+});
+
+describe('statementKey', () => {
+  it.each([
+    ['2026-10-10', 10, '2026-10-10'],
+    ['2026-12-11', 10, '2027-01-10'],
+    ['2026-02-28', 31, '2026-02-28'],
+    ['2026-01-31', 30, '2026-02-28'],
+    ['2026-03-01', 31, '2026-03-31'],
+  ])('maps %s with statement day %i to %s', (date, day, expected) => {
+    expect(statementKey(date, day)).toBe(expected);
+  });
+
+  it('rejects impossible dates', () => {
+    expect(() => statementKey('2026-02-30', 10)).toThrow(RangeError);
+  });
+});
+
+describe('periodRange', () => {
+  it.each([
+    ['2026-10-10', 10, '2026-09-11', '2026-10-10'],
+    ['2027-01-10', 10, '2026-12-11', '2027-01-10'],
+    ['2027-02-28', 31, '2027-02-01', '2027-02-28'],
+    ['2027-03-31', 31, '2027-03-01', '2027-03-31'],
+    ['2027-03-30', 30, '2027-03-01', '2027-03-30'],
+    ['2026-02', null, '2026-02-01', '2026-02-28'],
+  ])('%s with statement day %s spans %s to %s', (key, day, from, to) => {
+    expect(periodRange(key, day)).toEqual({ from, to });
+  });
+
+  it('uses the Taipei calendar day', () => {
+    expect(todayInTaipei(new Date('2026-12-31T21:00:00Z'))).toBe('2027-01-01');
+  });
+});
+
+describe('expiryStatus', () => {
+  it.each([
+    ['2026-12-31', 0, 'urgent'],
+    ['2027-01-01', -1, 'expired'],
+    ['2026-12-01', 30, 'warning'],
+    ['2026-11-01', 60, 'notice'],
+    ['2026-10-31', 61, 'valid'],
+  ])('on %s has %i days left and is %s', (today, daysLeft, level) => {
+    expect(expiryStatus('12/26', today)).toEqual({ validThrough: '2026-12-31', daysLeft, level });
+  });
+
+  it('rejects malformed input', () => {
+    expect(() => expiryStatus('13/26', '2026-01-01')).toThrow(RangeError);
+  });
+});
+
+describe('rulesForChannel', () => {
+  it('lists active rules for the channel or its category, best first', () => {
+    const rules = [
+      rule({ id: 'anywhere', rate: 1 }),
+      rule({ id: 'category', rate: 5, match: { categoryIds: ['shopping'] } }),
+      rule({ id: 'channel', rate: 3, match: { channelIds: ['store'] } }),
+      rule({ id: 'elsewhere', rate: 9, match: { channelIds: ['other'] } }),
+      rule({ id: 'excluded', rate: 9, match: { excludedCategoryIds: ['shopping'] } }),
+      rule({ id: 'ended', rate: 9, endDate: '2026-10-04' }),
+      rule({ id: 'future', rate: 9, startDate: '2026-10-06' }),
+      rule({ id: 'unmet', rate: 9, requirement: { period: 'campaign', metIn: [] } }),
+    ];
+    const found = rulesForChannel(card({ rules }), { id: 'store', categoryId: 'shopping' }, '2026-10-05');
+    expect(found.map(({ id }) => id)).toEqual(['category', 'channel', 'anywhere']);
+  });
+});

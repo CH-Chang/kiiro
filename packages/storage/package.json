@@ -1,0 +1,38 @@
+{
+  "name": "@kiiro/storage",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./memory": {
+      "types": "./dist/memory/memory-store.d.ts",
+      "default": "./dist/memory/memory-store.js"
+    },
+    "./memory/nonce-guard": {
+      "types": "./dist/memory/nonce-guard.d.ts",
+      "default": "./dist/memory/nonce-guard.js"
+    },
+    "./sql": {
+      "types": "./dist/sql/index.d.ts",
+      "default": "./dist/sql/index.js"
+    },
+    "./google-sheets": {
+      "types": "./dist/google-sheets/index.d.ts",
+      "default": "./dist/google-sheets/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run --pool=threads",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "@kiiro/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}

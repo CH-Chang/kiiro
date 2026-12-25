@@ -1,0 +1,221 @@
+import { membershipId, postingId, type Ledger, type LedgerRole, type Membership, type User } from '../domain/entities.js';
+import { DomainError } from '../domain/errors.js';
+import { requireEmail, requireStatementDay, requireText } from '../domain/validation.js';
+import { remove, save, type Change } from '../ports/store.js';
+import { personalLedgerId, requireLedger, requireRole, type Dependencies } from './context.js';
+
+export interface LedgerInput {
+  name: string;
+  shared: boolean;
+  statementDay: number | null;
+}
+
+export interface LedgerView extends Ledger {
+  role: LedgerRole;
+  personal: boolean;
+}
+
+export interface MemberView {
+  userId: string;
+  name: string;
+  email: string | null;
+  photoUrl: string | null;
+  role: LedgerRole;
+}
+
+type AssignableRole = Exclude<LedgerRole, 'owner'>;
+
+const requireAssignableRole = (role: string): AssignableRole => {
+  if (role !== 'editor' && role !== 'viewer') throw new DomainError('invalid', '角色不正確');
+  return role;
+};
+
+const toView = (ledger: Ledger, { role, userId }: Membership): LedgerView => ({
+  ...ledger,
+  inviteCode: role === 'owner' ? ledger.inviteCode : null,
+  role,
+  personal: ledger.id === personalLedgerId(userId),
+});
+
+const validate = ({ name, shared, statementDay }: LedgerInput) => ({
+  name: requireText(name, '帳本名稱', 100),
+  shared: Boolean(shared),
+  statementDay: statementDay === null ? null : requireStatementDay(statementDay),
+});
+
+export function createLedgerUsecases({ store, createId, createInviteCode }: Dependencies) {
+  const requireMember = async (ledgerId: string, userId: string) => {
+    const member = await store.memberships.get(membershipId(ledgerId, userId));
+    if (!member) throw new DomainError('not-found', '找不到此成員');
+    return member;
+  };
+
+  const membersOf = async (ledgerId: string, viewerRole: LedgerRole): Promise<MemberView[]> => {
+    const members = await store.memberships.find({ where: { ledgerId } });
+    const users = await store.users.find({ where: { id: members.map((member) => member.userId) } });
+    const byId = new Map(users.map((user) => [user.id, user]));
+    return members.flatMap(({ userId, role }) => {
+      const user = byId.get(userId);
+      return user ? [{ userId, role, name: user.name, email: viewerRole === 'viewer' ? null : user.email, photoUrl: user.photoUrl }] : [];
+    });
+  };
+
+  return {
+    async list(userId: string): Promise<LedgerView[]> {
+      const memberships = await store.memberships.find({ where: { userId } });
+      const ledgers = await store.ledgers.find({ where: { id: memberships.map((item) => item.ledgerId) } });
+      const byLedger = new Map(memberships.map((item) => [item.ledgerId, item]));
+      return ledgers
+        .map((ledger) => toView(ledger, byLedger.get(ledger.id)!))
+        .sort((a, b) => Number(b.personal) - Number(a.personal) || a.name.localeCompare(b.name, 'zh-Hant'));
+    },
+
+    async create(userId: string, input: LedgerInput): Promise<LedgerView> {
+      const fields = validate(input);
+      const ledger: Ledger = { id: createId(), ...fields, inviteCode: fields.shared ? createInviteCode() : null };
+      const membership: Membership = {
+        id: membershipId(ledger.id, userId),
+        ledgerId: ledger.id,
+        userId,
+        role: 'owner',
+      };
+      await store.commit([save('ledgers', ledger), save('memberships', membership)]);
+      return toView(ledger, membership);
+    },
+
+    async update(userId: string, ledgerId: string, input: LedgerInput): Promise<LedgerView> {
+      const membership = await requireRole(store, userId, ledgerId, 'owner');
+      const current = await requireLedger(store, ledgerId);
+      const fields = validate(input);
+      if (fields.shared && ledgerId === personalLedgerId(userId)) {
+        throw new DomainError('invalid', '個人帳本無法改為共用,請另外建立共用帳本');
+      }
+      if (!fields.shared && (await store.memberships.find({ where: { ledgerId }, limit: 2 })).length > 1) {
+        throw new DomainError('conflict', '請先移除其他成員,再改為個人帳本');
+      }
+      const inviteCode = fields.shared ? (current.inviteCode ?? createInviteCode()) : null;
+      const ledger = { ...current, ...fields, inviteCode };
+      await store.commit([save('ledgers', ledger)]);
+      return toView(ledger, membership);
+    },
+
+    async delete(userId: string, ledgerId: string): Promise<void> {
+      await requireRole(store, userId, ledgerId, 'owner');
+      if (ledgerId === personalLedgerId(userId)) throw new DomainError('invalid', '個人帳本無法刪除');
+
+      const [memberships, postings] = await Promise.all([
+        store.memberships.find({ where: { ledgerId } }),
+        store.postings.find({ where: { ledgerId } }),
+      ]);
+      const transactionIds = postings.map((posting) => posting.transactionId);
+      const [transactions, related] = await Promise.all([
+        store.transactions.find({ where: { id: transactionIds } }),
+        store.postings.find({ where: { transactionId: transactionIds } }),
+      ]);
+      const postedElsewhere = new Set(
+        related.filter((posting) => posting.ledgerId !== ledgerId).map((posting) => posting.transactionId),
+      );
+      const rehomed = transactions
+        .filter((transaction) => !postedElsewhere.has(transaction.id))
+        .map((transaction): Change => {
+          const target = personalLedgerId(transaction.userId);
+          return save('postings', {
+            id: postingId(target, transaction.id),
+            ledgerId: target,
+            transactionId: transaction.id,
+            date: transaction.date,
+          });
+        });
+
+      await store.commit([
+        ...rehomed,
+        ...postings.map((posting) => remove('postings', posting.id)),
+        ...memberships.map((membership) => remove('memberships', membership.id)),
+        remove('ledgers', ledgerId),
+      ]);
+    },
+
+    async rotateInvite(userId: string, ledgerId: string): Promise<string> {
+      await requireRole(store, userId, ledgerId, 'owner');
+      const ledger = await requireLedger(store, ledgerId);
+      if (!ledger.shared) throw new DomainError('invalid', '只有共用帳本可以邀請成員');
+      const inviteCode = createInviteCode();
+      await store.commit([save('ledgers', { ...ledger, inviteCode })]);
+      return inviteCode;
+    },
+
+    async join(userId: string, code: string): Promise<LedgerView> {
+      const inviteCode = requireText(code, '邀請碼', 32).toUpperCase();
+      const [ledger] = await store.ledgers.find({ where: { inviteCode, shared: true }, limit: 1 });
+      if (!ledger) throw new DomainError('not-found', '邀請碼無效或已更換');
+      const id = membershipId(ledger.id, userId);
+      const existing = await store.memberships.get(id);
+      if (existing) return toView(ledger, existing);
+      const membership: Membership = { id, ledgerId: ledger.id, userId, role: 'editor' };
+      await store.commit([save('memberships', membership)]);
+      return toView(ledger, membership);
+    },
+
+    async members(userId: string, ledgerId: string): Promise<MemberView[]> {
+      const { role } = await requireRole(store, userId, ledgerId, 'viewer');
+      return membersOf(ledgerId, role);
+    },
+
+    async addMember(
+      userId: string,
+      ledgerId: string,
+      input: { name: string; email: string; role: AssignableRole },
+    ): Promise<MemberView[]> {
+      await requireRole(store, userId, ledgerId, 'owner');
+      if (!(await requireLedger(store, ledgerId)).shared) {
+        throw new DomainError('invalid', '只有共用帳本可以新增成員');
+      }
+      const role = requireAssignableRole(input.role);
+      const email = requireEmail(input.email);
+      const [existing] = await store.users.find({ where: { email } });
+      const user: User = existing ?? {
+        id: createId(),
+        googleSubject: null,
+        email,
+        name: requireText(input.name, '成員名稱', 100),
+        photoUrl: null,
+      };
+      const id = membershipId(ledgerId, user.id);
+      if (await store.memberships.get(id)) throw new DomainError('conflict', '此成員已在帳本中');
+      await store.commit([
+        ...(existing ? [] : [save('users', user)]),
+        save('memberships', { id, ledgerId, userId: user.id, role }),
+      ]);
+      return membersOf(ledgerId, 'owner');
+    },
+
+    async changeRole(userId: string, ledgerId: string, memberId: string, role: AssignableRole): Promise<void> {
+      await requireRole(store, userId, ledgerId, 'owner');
+      const member = await requireMember(ledgerId, memberId);
+      if (member.role === 'owner') throw new DomainError('invalid', '請使用轉移擁有權');
+      await store.commit([save('memberships', { ...member, role: requireAssignableRole(role) })]);
+    },
+
+    async transferOwnership(userId: string, ledgerId: string, memberId: string): Promise<void> {
+      const owner = await requireRole(store, userId, ledgerId, 'owner');
+      if (ledgerId === personalLedgerId(userId)) throw new DomainError('invalid', '個人帳本無法轉移');
+      if (memberId === userId) throw new DomainError('invalid', '你已是此帳本的擁有者');
+      const member = await requireMember(ledgerId, memberId);
+      await store.commit([
+        save('memberships', { ...owner, role: 'editor' }),
+        save('memberships', { ...member, role: 'owner' }),
+      ]);
+    },
+
+    async removeMember(userId: string, ledgerId: string, memberId: string): Promise<void> {
+      await requireRole(store, userId, ledgerId, memberId === userId ? 'viewer' : 'owner');
+      const member = await requireMember(ledgerId, memberId);
+      if (member.role === 'owner') throw new DomainError('invalid', '擁有者需先轉移擁有權才能離開');
+      const ledger = await requireLedger(store, ledgerId);
+      await store.commit([
+        remove('memberships', member.id),
+        ...(memberId === userId ? [] : [save('ledgers', { ...ledger, inviteCode: createInviteCode() })]),
+      ]);
+    },
+  };
+}

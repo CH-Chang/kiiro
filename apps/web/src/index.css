@@ -1,87 +1,195 @@
+@import './styles/motion.css';
+@import './styles/idle.css';
+@import './styles/scrollbar.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: light;
+    --texture: url('/paper.svg');
+    --control: 2.375rem;
+    --paper: 253 253 251;
+    --surface: 255 255 255;
+    --sunken: 243 243 240;
+    --line: 221 221 217;
+    --ink: 25 26 28;
+    --muted: 93 95 99;
+    --marker: 255 210 31;
+    --danger: 176 38 30;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --texture: url('/paper-dark.svg');
+    --paper: 25 25 27;
+    --surface: 31 31 34;
+    --sunken: 42 42 46;
+    --line: 58 58 64;
+    --ink: 240 239 235;
+    --muted: 168 167 163;
+    --marker: 255 210 31;
+    --danger: 255 138 128;
+  }
+
   body {
-    -webkit-tap-highlight-color: transparent;
+    @apply bg-paper font-sans text-base text-ink antialiased;
+    background-image: var(--texture);
+    background-size: 240px;
+    background-blend-mode: multiply;
+    font-variant-numeric: tabular-nums;
   }
-  input, select, textarea, button {
-    outline: none;
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-ink;
+    animation: focus 260ms var(--glide);
   }
-  input:focus, select:focus, textarea:focus, button:focus,
-  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
-    outline: none !important;
+
+  h1,
+  h2 {
+    letter-spacing: -0.01em;
   }
-}
 
-/* Custom subtle scrollbar */
-::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(150, 150, 150, 0.2);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(150, 150, 150, 0.4);
-}
-
-/* 頂級 iOS 晶透毛玻璃 (True Frosted Glass) */
-.ios-glass {
-  background: rgba(255, 255, 255, 0.45);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  backdrop-filter: blur(28px) saturate(200%);
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.08), inset 0 1px 2px rgba(255, 255, 255, 0.9);
-}
-
-.dark .ios-glass {
-  background: rgba(15, 15, 18, 0.52);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  backdrop-filter: blur(28px) saturate(200%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.2);
-}
-
-/* Google Material Design Circular Progress with easing & acceleration */
-@keyframes material-spinner-rotate {
-  0% {
-    transform: rotate(0deg);
+  input::-webkit-inner-spin-button,
+  input::-webkit-search-cancel-button {
+    appearance: none;
   }
-  100% {
-    transform: rotate(360deg);
+
+  input[type='number'] {
+    appearance: textfield;
+  }
+
+  @media (pointer: coarse) {
+    :root {
+      --control: 2.75rem;
+    }
+  }
+
+  @supports (-webkit-touch-callout: none) {
+    input {
+      font-size: 16px !important;
+    }
+  }
+
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.45);
+    backdrop-filter: blur(6px);
   }
 }
 
-@keyframes material-spinner-dash {
-  0% {
-    stroke-dasharray: 1, 200;
-    stroke-dashoffset: 0;
+@layer components {
+  .control {
+    @apply min-h-11 w-full rounded bg-ink/5 px-3 text-base text-ink placeholder:text-muted outline-none transition-[background-color,box-shadow] duration-300 hover:bg-ink/[0.08] focus:shadow-[inset_0_-3px_0_rgb(var(--marker))] aria-expanded:shadow-[inset_0_-3px_0_rgb(var(--marker))] disabled:opacity-60;
   }
-  50% {
-    stroke-dasharray: 95, 200;
-    stroke-dashoffset: -30px;
+
+  .popover {
+    @apply fixed inset-auto m-0 rounded-xl border border-line bg-surface text-ink shadow-[0_24px_60px_-20px_rgb(0_0_0/0.4)];
   }
-  100% {
-    stroke-dasharray: 95, 200;
-    stroke-dashoffset: -125px;
+
+  .popover:popover-open {
+    animation: unfold 260ms var(--glide);
+  }
+
+  .checkbox {
+    @apply grid size-[1.125rem] shrink-0 cursor-pointer appearance-none place-items-center rounded border border-ink/40 bg-surface transition-colors duration-200 checked:border-ink checked:bg-ink;
+  }
+
+  .checkbox::before {
+    content: '';
+    width: 0.6rem;
+    height: 0.6rem;
+    background: rgb(var(--paper));
+    clip-path: polygon(14% 47%, 0 62%, 40% 100%, 100% 20%, 85% 7%, 38% 72%);
+    transform: scale(0) rotate(-20deg);
+    transition: transform 350ms var(--spring);
+  }
+
+  .checkbox:checked::before {
+    transform: none;
+  }
+
+  .dropzone {
+    @apply transition-colors duration-300 hover:border-ink/50 hover:bg-sunken/60;
+  }
+
+  .dropzone:has(:focus-visible) {
+    @apply outline outline-2 outline-offset-2 outline-ink;
+  }
+
+  .card-print {
+    background:
+      linear-gradient(104deg, transparent 62%, rgb(var(--marker) / 0.9) 62.2%, rgb(var(--marker) / 0.9) 65%, transparent 65.2%),
+      radial-gradient(120% 140% at 100% 0%, hsl(calc(var(--hue) + 50) 70% 46% / 0.75), transparent 60%),
+      linear-gradient(135deg, hsl(var(--hue) 45% 30%), hsl(calc(var(--hue) + 30) 50% 13%));
+  }
+
+  .card-chip {
+    @apply aspect-[1.3] w-[13%] rounded-[18%];
+    background:
+      linear-gradient(90deg, transparent 32%, rgb(0 0 0 / 0.35) 32% 35%, transparent 35% 65%, rgb(0 0 0 / 0.35) 65% 68%, transparent 68%),
+      linear-gradient(135deg, #f3e2a4, #b8964a);
+  }
+
+  .meter {
+    @apply appearance-none;
+    mask: repeating-linear-gradient(90deg, #000 0 calc(5% - 2px), transparent calc(5% - 2px) 5%);
+  }
+
+  .meter::-webkit-progress-bar {
+    @apply bg-line;
+  }
+
+  .meter::-webkit-progress-value {
+    @apply bg-ink;
+  }
+
+  .meter::-moz-progress-bar {
+    @apply bg-ink;
+  }
+
+  .meter[data-full]::-webkit-progress-value {
+    @apply bg-danger;
+  }
+
+  .meter[data-full]::-moz-progress-bar {
+    @apply bg-danger;
+  }
+
+  .flap {
+    @apply inline-block min-w-[0.6em] px-[0.06em] text-center;
+    background: linear-gradient(rgb(var(--ink) / 0.09) 49%, transparent 49% 52%, rgb(var(--ink) / 0.05) 52%);
+  }
+
+  .marked {
+    background: linear-gradient(transparent 48%, rgb(var(--marker)) 48%, rgb(var(--marker)) 92%, transparent 92%) 0 0 / 100% 100% no-repeat;
+  }
+
+  .dark .marked {
+    @apply text-marker;
+    background: none;
   }
 }
 
-.material-spinner {
-  animation: material-spinner-rotate 1.4s linear infinite;
-  transform-origin: center center;
-}
+@media print {
+  body * {
+    visibility: hidden;
+  }
 
-.material-spinner-circle {
-  stroke-dasharray: 1, 200;
-  stroke-dashoffset: 0;
-  animation: material-spinner-dash 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  stroke-linecap: round;
-}
+  [data-print],
+  [data-print] * {
+    visibility: visible;
+  }
 
+  [data-print] {
+    position: absolute;
+    inset: 0 0 auto;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  [data-print] button {
+    display: none;
+  }
+}

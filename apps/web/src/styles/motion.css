@@ -1,0 +1,353 @@
+@property --glow {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  --direction: 1;
+  --spring: linear(0, 0.36 9%, 0.78 19%, 1.02 29%, 1.08 37%, 1.05 48%, 0.99 66%, 1);
+  --glide: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.press {
+  transition:
+    transform 450ms var(--spring),
+    background-size 420ms var(--glide),
+    color 200ms,
+    background-color 200ms,
+    border-color 200ms,
+    box-shadow 300ms;
+}
+
+.press:active:not(:disabled) {
+  transform: scale(0.94);
+  transition-duration: 80ms;
+}
+
+.sweep {
+  background-image: linear-gradient(rgb(var(--marker)), rgb(var(--marker)));
+  background-repeat: no-repeat;
+  background-position: 100% 0;
+  background-size: 0% 100%;
+}
+
+.press svg {
+  transition: transform 450ms var(--spring);
+}
+
+@media (hover: hover) {
+  .press:hover:not(:disabled):not(:active) {
+    transform: translateY(-2px);
+  }
+
+  .sweep:hover:not(:disabled) {
+    color: #191a1c;
+    background-position: 0 0;
+    background-size: 100% 100%;
+  }
+
+  .press:hover:not(:disabled) svg {
+    transform: scale(1.14) rotate(-6deg);
+  }
+
+  .press:hover .lucide-plus {
+    transform: rotate(90deg) !important;
+  }
+
+  .press:hover .lucide-chevron-left,
+  .press:hover .lucide-arrow-left {
+    transform: translateX(-4px) !important;
+  }
+
+  .press:hover .lucide-chevron-right {
+    transform: translateX(4px) !important;
+  }
+
+  .press:hover .lucide-settings,
+  .press:hover .lucide-x {
+    transform: rotate(90deg) !important;
+  }
+
+}
+
+.nav-indicator {
+  transition:
+    transform 480ms var(--spring),
+    opacity 200ms;
+}
+
+.marked {
+  animation: draw 700ms 150ms var(--glide) backwards;
+}
+
+.rise > * {
+  animation: rise 520ms calc(var(--index) * 45ms) var(--glide) backwards;
+}
+
+.rise > :nth-child(1) { --index: 0; }
+.rise > :nth-child(2) { --index: 1; }
+.rise > :nth-child(3) { --index: 2; }
+.rise > :nth-child(4) { --index: 3; }
+.rise > :nth-child(5) { --index: 4; }
+.rise > :nth-child(n + 6) { --index: 5; }
+
+.grow {
+  transform-origin: left;
+  animation: grow 900ms 200ms var(--glide) backwards;
+}
+
+.skeleton {
+  background: linear-gradient(100deg, transparent 30%, rgb(var(--surface)) 50%, transparent 70%) rgb(var(--sunken));
+  background-size: 250% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.tilt {
+  --glow: 0;
+  transform: perspective(900px) rotateX(calc(var(--tilt-y, 0) * -11deg)) rotateY(calc(var(--tilt-x, 0) * 13deg))
+    scale(calc(1 + var(--glow) * 0.025));
+  box-shadow: calc(var(--tilt-x, 0) * -16px) calc(10px + var(--glow) * 14px) calc(24px + var(--glow) * 26px) -18px rgb(0 0 0 / 0.55);
+  transition:
+    transform 700ms var(--spring),
+    box-shadow 500ms var(--glide),
+    --glow 400ms;
+}
+
+.tilt[data-active] {
+  --glow: 1;
+  transition-duration: 120ms, 300ms, 400ms;
+}
+
+.tilt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: calc(var(--glow) * 0.55);
+  background:
+    radial-gradient(circle at calc(50% + var(--tilt-x, 0) * 50%) calc(50% + var(--tilt-y, 0) * 50%), rgb(255 255 255 / 0.55), transparent 45%),
+    linear-gradient(calc(115deg + var(--tilt-x, 0) * 40deg), transparent 35%, rgb(var(--marker) / 0.4) 48%, rgb(120 220 255 / 0.3) 56%, transparent 68%);
+  mix-blend-mode: hard-light;
+  pointer-events: none;
+}
+
+dialog[open] {
+  animation: sheet 520ms var(--glide);
+}
+
+dialog[open]::backdrop {
+  animation: fade 300ms;
+}
+
+@media (min-width: 640px) {
+  dialog[open] {
+    animation-name: pop;
+  }
+}
+
+.topbar {
+  animation: topbar linear both;
+  animation-timeline: scroll();
+  animation-range: 0 80px;
+  view-transition-name: topbar;
+}
+
+.quickbar {
+  view-transition-name: quickbar;
+}
+
+.page {
+  view-transition-name: page;
+}
+
+.bar {
+  transform-origin: bottom;
+}
+
+.day::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3rem;
+  background: rgb(var(--marker));
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 400ms var(--glide);
+}
+
+.day[aria-pressed='true']::before {
+  transform: none;
+}
+
+@media (hover: hover) {
+  .day:not([aria-pressed='true']):hover::before {
+    transform: scaleY(0.12);
+  }
+}
+
+.phrase {
+  background: linear-gradient(rgb(var(--marker)), rgb(var(--marker))) 0 100% / 100% 3px no-repeat rgb(var(--ink) / 0.05);
+  transition:
+    background-size 350ms var(--glide),
+    color 200ms;
+}
+
+.phrase[data-empty]:not([aria-expanded='true']) {
+  background-image: linear-gradient(rgb(var(--line)), rgb(var(--line)));
+  font-weight: 400;
+}
+
+.phrase[aria-expanded='true'] {
+  color: #191a1c;
+  background-size: 100% 100%;
+}
+
+@media (hover: hover) {
+  .phrase:not([data-empty]):hover {
+    color: #191a1c;
+    background-size: 100% 100%;
+  }
+}
+
+.wheel-track {
+  background: repeating-conic-gradient(rgb(var(--ink) / 0.5) 0 0.5deg, transparent 0.5deg 6deg);
+  mask: radial-gradient(closest-side, transparent 88%, #000 88.5%);
+}
+
+::view-transition-group(*) {
+  animation-duration: 380ms;
+  animation-timing-function: var(--glide);
+}
+
+::view-transition-old(quickbar),
+::view-transition-old(topbar) {
+  display: none;
+}
+
+::view-transition-new(quickbar),
+::view-transition-new(topbar) {
+  animation: none;
+}
+
+::view-transition-old(page) {
+  animation: 160ms ease-in both leave;
+}
+
+::view-transition-new(page) {
+  animation: 440ms var(--glide) both enter;
+}
+
+:root:active-view-transition-type(back) {
+  --direction: -1;
+}
+
+@keyframes draw {
+  from {
+    background-size: 0% 100%;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--direction) * 56px));
+  }
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--direction) * -36px));
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes flap {
+  from {
+    transform: perspective(120px) rotateX(-92deg);
+  }
+  60% {
+    transform: perspective(120px) rotateX(18deg);
+  }
+}
+
+@keyframes bar {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 140% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+@keyframes sheet {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.95);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes topbar {
+  to {
+    box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+@keyframes focus {
+  from {
+    outline-offset: 10px;
+    outline-color: transparent;
+  }
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(0.94);
+  }
+}

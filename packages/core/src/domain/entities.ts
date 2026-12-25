@@ -1,0 +1,90 @@
+import type { IsoDate } from './calendar.js';
+import type { RewardCard, RewardLine } from './rewards.js';
+
+export interface User {
+  id: string;
+  googleSubject: string | null;
+  email: string;
+  name: string;
+  photoUrl: string | null;
+}
+
+export type LedgerRole = 'owner' | 'editor' | 'viewer';
+
+export interface Ledger {
+  id: string;
+  name: string;
+  shared: boolean;
+  statementDay: number | null;
+  inviteCode: string | null;
+}
+
+export interface Membership {
+  id: string;
+  ledgerId: string;
+  userId: string;
+  role: LedgerRole;
+}
+
+export interface Card extends RewardCard {
+  id: string;
+  userId: string;
+  catalogId: string | null;
+  bankCode: string;
+  bankName: string;
+  name: string;
+  imageUrl: string | null;
+  note: string;
+  overseasFeeRate: number;
+  archived: boolean;
+}
+
+export interface Category {
+  id: string;
+  userId: string;
+  name: string;
+  icon: string;
+  color: string;
+}
+
+export interface Channel {
+  id: string;
+  userId: string;
+  categoryId: string;
+  name: string;
+}
+
+export interface PaymentTool {
+  id: string;
+  userId: string;
+  name: string;
+  needsCard: boolean;
+}
+
+export interface Transaction {
+  id: string;
+  userId: string;
+  cardId: string | null;
+  paymentToolId: string;
+  channelId: string | null;
+  categoryId: string | null;
+  channelName: string;
+  paymentName: string;
+  amount: number;
+  overseas: boolean;
+  fee: number;
+  date: IsoDate;
+  note: string;
+  rewards: RewardLine[];
+  createdAt: string;
+}
+
+export interface Posting {
+  id: string;
+  ledgerId: string;
+  transactionId: string;
+  date: IsoDate;
+}
+
+export const membershipId = (ledgerId: string, userId: string) => `${ledgerId}:${userId}`;
+export const postingId = (ledgerId: string, transactionId: string) => `${ledgerId}:${transactionId}`;

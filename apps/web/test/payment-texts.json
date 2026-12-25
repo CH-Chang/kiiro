@@ -1,0 +1,13 @@
+[
+  { "text": "付款完成\n店家\uFF1A巷口食堂\n金額\uFF1A90元", "status": "matched", "amount": 90, "item": "巷口食堂" },
+  { "text": "LINE Pay\n付款完成 NT$185", "status": "matched", "amount": 185, "item": "" },
+  { "text": "付款完成\n商店名稱:街角超商\n金額:1,280", "status": "matched", "amount": 1280, "item": "街角超商" },
+  { "text": "您已消費 60 元", "status": "matched", "amount": 60, "item": "" },
+  { "text": "末四碼1234 於 10/05 刷卡消費 NT$ 500", "status": "matched", "amount": 500, "item": "" },
+  { "text": "卡號末四碼 1234 刷卡 2,350元", "status": "matched", "amount": 2350, "item": "" },
+  { "text": "交易通知 TWD 99.5", "status": "matched", "amount": 99.5, "item": "" },
+  { "text": "優惠券 $50 快來領取", "status": "not-included" },
+  { "text": "退款完成 NT$185 原付款已取消", "status": "excluded" },
+  { "text": "交易失敗 NT$300", "status": "excluded" },
+  { "text": "付款完成", "status": "no-amount" }
+]

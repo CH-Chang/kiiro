@@ -1,10 +1,10 @@
-const config = {
+import type { CapacitorConfig } from '@capacitor/cli';
+
+const config: CapacitorConfig = {
   appId: 'app.kiiro.ledger',
   appName: 'KIIRO',
   webDir: 'dist',
-  server: {
-    androidScheme: 'https',
-  },
+  android: { adjustMarginsForEdgeToEdge: 'auto' },
 };
 
 export default config;

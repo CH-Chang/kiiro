@@ -1,33 +1,44 @@
 {
   "name": "@kiiro/web",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
+    "catalog": "node scripts/build-catalog.mjs",
+    "dev": "pnpm catalog && vite",
+    "build": "pnpm catalog && tsc && vite build",
+    "build:standalone": "node scripts/build-standalone.mjs",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test": "vitest run --pool=threads",
+    "test:e2e": "pnpm build:standalone && playwright test"
   },
   "dependencies": {
-    "@kiiro/shared": "workspace:*",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/share": "^7.0.4",
+    "@kiiro/core": "workspace:*",
+    "@kiiro/storage": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "^1.170.39",
-    "clsx": "^2.1.1",
-    "framer-motion": "^12.4.7",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "tailwind-merge": "^3.0.1"
+    "three": "0.188.0",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@playwright/test": "^1.50.1",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
+    "@types/three": "0.188.0",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.5.1",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.7.3",
-    "vite": "^6.1.0"
+    "vite": "^6.1.0",
+    "vitest": "^3.2.7"
   }
 }

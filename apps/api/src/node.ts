@@ -1,0 +1,69 @@
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { serve } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { createGoogleRequest, createSheetsStore, prepareSpreadsheet } from '@kiiro/storage/google-sheets';
+import { createMemoryNonceGuard } from '@kiiro/storage/memory/nonce-guard';
+import { createPostgresDriver, createSqliteDriver, createSqlNonceGuard, createSqlStore, migrate } from '@kiiro/storage/sql';
+import { Hono } from 'hono';
+import { createApp, parseOrigins } from './app.js';
+import { createGoogleVerifier } from './auth.js';
+import { createPlacesFinder } from './nearby-places.js';
+import { createServiceAccountToken } from './service-account.js';
+
+const {
+  DATABASE_URL,
+  SQLITE_PATH = 'data/kiiro.db',
+  GOOGLE_CLIENT_ID,
+  WEB_ORIGINS,
+  SESSION_SECRET,
+  GOOGLE_SERVICE_ACCOUNT,
+  SPREADSHEET_ID,
+  GOOGLE_PLACES_KEY,
+  WEB_ROOT = '../web/dist',
+  NODE_ENV,
+  PORT = '3001',
+} = process.env;
+
+if (!GOOGLE_CLIENT_ID || !SESSION_SECRET) throw new Error('GOOGLE_CLIENT_ID and SESSION_SECRET are required');
+
+async function createDriver() {
+  if (DATABASE_URL) {
+    const { default: pg } = await import('pg');
+    return createPostgresDriver(new pg.Pool({ connectionString: DATABASE_URL }));
+  }
+  const { DatabaseSync } = await import('node:sqlite');
+  mkdirSync(dirname(SQLITE_PATH), { recursive: true });
+  const database = new DatabaseSync(SQLITE_PATH);
+  database.exec('PRAGMA journal_mode = WAL');
+  return createSqliteDriver(database);
+}
+
+async function createPersistence() {
+  if (GOOGLE_SERVICE_ACCOUNT && SPREADSHEET_ID) {
+    const request = createGoogleRequest(createServiceAccountToken(GOOGLE_SERVICE_ACCOUNT));
+    await prepareSpreadsheet(request, SPREADSHEET_ID);
+    return { store: createSheetsStore(request, SPREADSHEET_ID), claimNonce: createMemoryNonceGuard() };
+  }
+  const driver = await createDriver();
+  await migrate(driver);
+  return { store: createSqlStore(driver), claimNonce: createSqlNonceGuard(driver) };
+}
+
+const server = new Hono();
+server.route(
+  '/',
+  createApp({
+    ...(await createPersistence()),
+    verifyIdentity: createGoogleVerifier([GOOGLE_CLIENT_ID]),
+    sessionSecret: SESSION_SECRET,
+    googleClientId: GOOGLE_CLIENT_ID,
+    secureCookies: NODE_ENV === 'production',
+    webOrigins: parseOrigins(WEB_ORIGINS),
+    findNearbyPlaces: GOOGLE_PLACES_KEY ? createPlacesFinder(GOOGLE_PLACES_KEY) : undefined,
+  }),
+);
+server.use(serveStatic({ root: WEB_ROOT }));
+server.get('*', serveStatic({ root: WEB_ROOT, path: 'index.html' }));
+
+serve({ fetch: server.fetch, port: Number(PORT) }, ({ port }) => console.log(`KIIRO listening on ${port}`));

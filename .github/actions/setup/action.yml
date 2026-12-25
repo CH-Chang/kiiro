@@ -1,0 +1,14 @@
+name: Setup
+description: Install the web app's dependencies from cache
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile --prefer-offline --filter "@kiiro/web..."
+      shell: bash
+    - run: echo "pnpm_config_verify_deps_before_run=false" >> "$GITHUB_ENV"
+      shell: bash

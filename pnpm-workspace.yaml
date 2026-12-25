@@ -2,6 +2,6 @@ packages:
   - 'packages/*'
   - 'apps/*'
 allowBuilds:
-  '@nestjs/core': true
   esbuild: true
-  sqlite3: true
+  workerd: true
+  sharp: false

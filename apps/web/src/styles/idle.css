@@ -1,0 +1,165 @@
+.drift-path {
+  position: absolute;
+  top: 0;
+  width: var(--size);
+  animation: float-up var(--time) var(--start) linear infinite;
+}
+
+.drift-slip {
+  display: block;
+  height: calc(var(--size) * 1.45);
+  border: 1px solid rgb(var(--ink) / 0.16);
+  background:
+    linear-gradient(rgb(var(--ink) / 0.2) 0 0) 22% 24% / 56% 1px no-repeat,
+    linear-gradient(rgb(var(--ink) / 0.14) 0 0) 22% 42% / 36% 1px no-repeat,
+    linear-gradient(rgb(var(--marker) / 0.9) 0 0) 22% 76% / 44% 4px no-repeat,
+    rgb(var(--surface) / 0.8);
+  animation: tumble calc(var(--time) / 3) var(--start) ease-in-out infinite alternate;
+}
+
+.drift-marked {
+  height: 5px;
+  border: 0;
+  background: rgb(var(--marker) / 0.75);
+}
+
+.wheel-track {
+  animation: turn 160s linear infinite;
+}
+
+[data-card][aria-pressed='true'] {
+  animation: hover-card 5.5s 1.5s ease-in-out infinite;
+}
+
+[data-card][aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: linear-gradient(110deg, transparent 42%, rgb(255 255 255 / 0.5) 50%, transparent 58%) 180% 0 / 260% 100% no-repeat;
+  animation: gleam 7s 2.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.bar {
+  animation:
+    bar 600ms calc(var(--index) * 14ms) var(--glide) backwards,
+    ripple 8s calc(3s + var(--index) * 55ms) ease-in-out infinite;
+}
+
+.flap {
+  animation:
+    flap 420ms calc(var(--index) * 45ms) cubic-bezier(0.3, 0, 0.3, 1) backwards,
+    refresh-flap 13s calc(5s + var(--index) * 120ms) ease-in-out infinite;
+}
+
+.quickbar > svg {
+  animation: scribble 9s 3s ease-in-out infinite;
+}
+
+.still :is(.wheel-track, .bar, .flap, .quickbar > svg, [data-card]),
+.still [data-card]::after {
+  animation: none;
+}
+
+.still .drift {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drift {
+    display: none;
+  }
+}
+
+.slip-in {
+  animation: slip-in 700ms 500ms var(--spring) backwards;
+}
+
+@keyframes float-up {
+  from {
+    transform: translate(0, 110vh);
+  }
+  50% {
+    transform: translate(var(--sway), 45vh);
+  }
+  to {
+    transform: translate(0, -20vh);
+  }
+}
+
+@keyframes tumble {
+  from {
+    transform: perspective(300px) rotate3d(1, 0.4, 0.2, -55deg) rotate(-14deg);
+  }
+  to {
+    transform: perspective(300px) rotate3d(0.3, 1, 0.1, 60deg) rotate(22deg);
+  }
+}
+
+@keyframes turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes hover-card {
+  50% {
+    translate: 0 -7px;
+    rotate: 0.6deg;
+  }
+}
+
+@keyframes gleam {
+  30%,
+  to {
+    background-position: -80% 0;
+  }
+}
+
+@keyframes ripple {
+  0%,
+  8%,
+  to {
+    translate: none;
+  }
+  4% {
+    translate: 0 -6px;
+  }
+}
+
+@keyframes refresh-flap {
+  0%,
+  5%,
+  to {
+    transform: none;
+  }
+  2.5% {
+    transform: perspective(120px) rotateX(-88deg);
+  }
+}
+
+@keyframes scribble {
+  0%,
+  12%,
+  to {
+    rotate: 0deg;
+    translate: none;
+  }
+  3%,
+  9% {
+    rotate: -14deg;
+    translate: 2px -1px;
+  }
+  6% {
+    rotate: 10deg;
+    translate: 4px 1px;
+  }
+}
+
+@keyframes slip-in {
+  from {
+    opacity: 0;
+    transform: translateY(40px) rotate(-3deg);
+  }
+}

@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KIIRO</string>
+    <string name="title_activity_main">KIIRO</string>
+    <string name="package_name">app.kiiro.ledger</string>
+    <string name="custom_url_scheme">app.kiiro.ledger</string>
+    <string name="payment_channel">付款記帳提醒</string>
+    <string name="payment_listener">KIIRO 付款通知</string>
+    <string name="payment_prompt">付款 %1$s 元,要記錄嗎?</string>
+    <string name="payment_record">記錄</string>
+    <string name="payment_dismiss">不用</string>
+</resources>

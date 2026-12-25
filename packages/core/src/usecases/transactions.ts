@@ -1,0 +1,316 @@
+import { addDays, periodKey, periodRange, todayInTaipei, type IsoDate } from '../domain/calendar.js';
+import { postingId, type Card, type Transaction } from '../domain/entities.js';
+import { DomainError } from '../domain/errors.js';
+import { habitWindow, suggestPurchases, type PurchaseSuggestion } from '../domain/habits.js';
+import { paymentTools } from '../domain/presets.js';
+import {
+  calculateRewards,
+  capUsageOn,
+  trackCaps,
+  trackSpend,
+  type Purchase,
+  type RewardLine,
+  type RewardUsage,
+} from '../domain/rewards.js';
+import { optionalText, requireAmount, requireDate } from '../domain/validation.js';
+import { remove, save, type Change } from '../ports/store.js';
+import { personalLedgerId, requireOwned, requireRole, type Dependencies } from './context.js';
+
+export interface TransactionInput {
+  id: string;
+  cardId: string | null;
+  paymentToolId: string;
+  channelId: string | null;
+  amount: number;
+  overseas: boolean;
+  date: IsoDate;
+  note: string;
+  ledgerIds: string[];
+}
+
+export interface LedgerEntry {
+  id: string;
+  userId: string;
+  date: IsoDate;
+  amount: number;
+  fee: number;
+  reward: number;
+  net: number;
+  channelName: string;
+  categoryId: string | null;
+  paymentName: string;
+  note: string;
+}
+
+export interface RewardQuote {
+  cardId: string;
+  lines: RewardLine[];
+  fee: number;
+  net: number;
+}
+
+const chronological = (a: Transaction, b: Transaction) =>
+  a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
+
+const toCents = (value: number) => Math.round(value * 100) / 100;
+
+const rewardTotal = (transaction: Transaction) => toCents(transaction.rewards.reduce((sum, line) => sum + line.amount, 0));
+
+const toEntry = (transaction: Transaction): LedgerEntry => {
+  const reward = rewardTotal(transaction);
+  return {
+    id: transaction.id,
+    userId: transaction.userId,
+    date: transaction.date,
+    amount: transaction.amount,
+    reward,
+    fee: transaction.fee,
+    net: toCents(transaction.amount + transaction.fee - reward),
+    channelName: transaction.channelName,
+    categoryId: transaction.categoryId,
+    paymentName: transaction.paymentName,
+    note: transaction.note,
+  };
+};
+
+const overseasFee = (card: Card, amount: number) => Math.round((amount * card.overseasFeeRate) / 100);
+
+const toPurchase = (transaction: Transaction): Purchase => ({
+  amount: transaction.amount,
+  date: transaction.date,
+  overseas: transaction.overseas,
+  paymentToolId: transaction.paymentToolId,
+  channelId: transaction.channelId ?? undefined,
+  categoryId: transaction.categoryId ?? undefined,
+});
+
+const replayStart = (card: Card, date: IsoDate) =>
+  card.rules.reduce((start, { spendTarget }) => {
+    if (!spendTarget) return start;
+    const statementDay = spendTarget.period === 'month' ? null : card.statementDay;
+    const { from } = periodRange(periodKey(date, statementDay), statementDay);
+    return from < start ? from : start;
+  }, date);
+
+const usageOf = (card: Card, transactions: Transaction[], before: (item: Transaction) => boolean) => {
+  const usage: RewardUsage = new Map();
+  for (const transaction of transactions) {
+    trackSpend(usage, card, transaction);
+    if (before(transaction)) trackCaps(usage, transaction.rewards);
+  }
+  return usage;
+};
+
+function replay(card: Card, transactions: Transaction[], changedOn: IsoDate) {
+  const from = replayStart(card, changedOn);
+  const usage = usageOf(card, transactions, (item) => item.date < from);
+  return transactions
+    .filter((item) => item.date >= from)
+    .sort(chronological)
+    .map((transaction) => {
+      trackSpend(usage, card, { ...transaction, amount: -transaction.amount });
+      const rewards = calculateRewards(card, toPurchase(transaction), usage);
+      trackSpend(usage, card, transaction);
+      trackCaps(usage, rewards);
+      return { ...transaction, rewards };
+    });
+}
+
+export function createTransactionUsecases({ store, now }: Dependencies) {
+  const build = async (
+    userId: string,
+    input: Omit<TransactionInput, 'ledgerIds'>,
+    current: Transaction | null,
+  ): Promise<{ transaction: Transaction; card: Card | null }> => {
+    const tool =
+      paymentTools.find((item) => item.id === input.paymentToolId) ??
+      requireOwned(await store.paymentTools.get(input.paymentToolId), userId, '付款方式');
+    if (tool.needsCard && !input.cardId) throw new DomainError('invalid', `${tool.name}需要選擇信用卡`);
+
+    const card = tool.needsCard ? requireOwned(await store.cards.get(input.cardId!), userId, '卡片') : null;
+    if (card?.archived && current?.cardId !== card.id) throw new DomainError('invalid', '此卡片已移除');
+    const channel = input.channelId
+      ? requireOwned(await store.channels.get(input.channelId), userId, '通路')
+      : null;
+
+    const amount = requireAmount(input.amount);
+    const overseas = Boolean(card && input.overseas);
+    return {
+      card,
+      transaction: {
+        id: input.id,
+        userId,
+        cardId: card?.id ?? null,
+        paymentToolId: tool.id,
+        channelId: channel?.id ?? null,
+        categoryId: channel?.categoryId ?? null,
+        channelName: channel?.name ?? '未分類',
+        paymentName: card ? `${tool.name} · ${card.bankName} ${card.name}` : tool.name,
+        amount,
+        overseas,
+        fee: overseas ? overseasFee(card!, amount) : 0,
+        date: requireDate(input.date),
+        note: optionalText(input.note, '備註', 200),
+        rewards: [],
+        createdAt: current?.createdAt ?? now().toISOString(),
+      },
+    };
+  };
+
+  const othersOnCard = async (cardId: string, excludedId: string) =>
+    (await store.transactions.find({ where: { cardId } })).filter((item) => item.id !== excludedId);
+
+  const recalculate = async (card: Card, excludedId: string, from: IsoDate, added?: Transaction) => {
+    const others = await othersOnCard(card.id, excludedId);
+    return replay(card, added ? [...others, added] : others, from).map((item) => save('transactions', item));
+  };
+
+  const releaseCard = async (transaction: Transaction): Promise<Change[]> => {
+    const card = transaction.cardId ? await store.cards.get(transaction.cardId) : null;
+    return card ? recalculate(card, transaction.id, transaction.date) : [];
+  };
+
+  return {
+    async compareCards(userId: string, input: Omit<TransactionInput, 'ledgerIds' | 'note' | 'cardId'>): Promise<RewardQuote[]> {
+      const [existing, owned] = await Promise.all([
+        store.transactions.get(input.id),
+        store.cards.find({ where: { userId } }),
+      ]);
+      const current = existing && requireOwned(existing, userId, '交易');
+      const cards = owned.filter((card) => !card.archived || card.id === current?.cardId);
+      if (!cards.length) return [];
+
+      const cardIds = cards.map((card) => card.id);
+      const [{ transaction, card: accepted }, history] = await Promise.all([
+        build(userId, { ...input, cardId: current?.cardId ?? cardIds[0], note: '' }, current),
+        store.transactions.find({ where: { cardId: cardIds } }),
+      ]);
+      if (!accepted) return [];
+
+      return cards.map((card) => {
+        const others = history.filter((item) => item.cardId === card.id && item.id !== transaction.id);
+        const usage = usageOf(card, others, (item) => chronological(item, transaction) < 0);
+        const rewards = calculateRewards(card, toPurchase(transaction), usage);
+        const { fee, net } = toEntry({
+          ...transaction,
+          rewards,
+          fee: transaction.overseas ? overseasFee(card, transaction.amount) : 0,
+        });
+        return { cardId: card.id, lines: rewards, fee, net };
+      });
+    },
+
+    async save(userId: string, input: TransactionInput): Promise<LedgerEntry> {
+      const existing = await store.transactions.get(input.id);
+      const current = existing && requireOwned(existing, userId, '交易');
+      const ledgerIds = [...new Set(input.ledgerIds)];
+      if (!ledgerIds.length) throw new DomainError('invalid', '請至少選擇一個帳本');
+
+      const postings = current ? await store.postings.find({ where: { transactionId: current.id } }) : [];
+      const posted = new Set(postings.map((posting) => posting.ledgerId));
+      await Promise.all(
+        ledgerIds
+          .filter((ledgerId) => !posted.has(ledgerId))
+          .map((ledgerId) => requireRole(store, userId, ledgerId, 'editor')),
+      );
+
+      const { transaction, card } = await build(userId, input, current);
+      const changes: Change[] = [];
+      if (current?.cardId && current.cardId !== card?.id) changes.push(...(await releaseCard(current)));
+      if (card) {
+        const from =
+          current?.cardId === card.id && current.date < transaction.date ? current.date : transaction.date;
+        changes.push(...(await recalculate(card, transaction.id, from, transaction)));
+      } else {
+        changes.push(save('transactions', transaction));
+      }
+      changes.push(
+        ...postings
+          .filter((posting) => !ledgerIds.includes(posting.ledgerId))
+          .map((posting) => remove('postings', posting.id)),
+        ...ledgerIds.map((ledgerId) =>
+          save('postings', {
+            id: postingId(ledgerId, transaction.id),
+            ledgerId,
+            transactionId: transaction.id,
+            date: transaction.date,
+          }),
+        ),
+      );
+      await store.commit(changes);
+      return toEntry((await store.transactions.get(transaction.id))!);
+    },
+
+    async delete(userId: string, transactionId: string): Promise<void> {
+      const transaction = requireOwned(await store.transactions.get(transactionId), userId, '交易');
+      const postings = await store.postings.find({ where: { transactionId } });
+      await store.commit([
+        ...(await releaseCard(transaction)),
+        ...postings.map((posting) => remove('postings', posting.id)),
+        remove('transactions', transactionId),
+      ]);
+    },
+
+    async suggest(userId: string): Promise<PurchaseSuggestion[]> {
+      const at = now();
+      const from = addDays(todayInTaipei(at), -habitWindow);
+      return suggestPurchases(await store.transactions.find({ where: { userId }, range: { field: 'date', from } }), at);
+    },
+
+    async capUsage(userId: string, cardId: string, date: IsoDate): Promise<Record<string, number>> {
+      const card = requireOwned(await store.cards.get(cardId), userId, '卡片');
+      requireDate(date);
+      const usage: RewardUsage = new Map();
+      for (const { rewards } of await store.transactions.find({ where: { cardId } })) trackCaps(usage, rewards);
+      return Object.fromEntries(card.caps.map((cap) => [cap.id, capUsageOn(usage, cap, card, date)]));
+    },
+
+    async recalculate(userId: string, cardId: string, from: IsoDate): Promise<number> {
+      const card = requireOwned(await store.cards.get(cardId), userId, '卡片');
+      const updated = replay(card, await store.transactions.find({ where: { cardId } }), requireDate(from));
+      await store.commit(updated.map((item) => save('transactions', item)));
+      return updated.length;
+    },
+
+    async removeFromLedger(userId: string, ledgerId: string, transactionId: string): Promise<void> {
+      await requireRole(store, userId, ledgerId, 'owner');
+      const [transaction, postings] = await Promise.all([
+        store.transactions.get(transactionId),
+        store.postings.find({ where: { transactionId } }),
+      ]);
+      const id = postingId(ledgerId, transactionId);
+      if (!transaction || !postings.some((posting) => posting.id === id)) {
+        throw new DomainError('not-found', '找不到此交易');
+      }
+      const home = personalLedgerId(transaction.userId);
+      if (home === ledgerId) throw new DomainError('invalid', '請直接刪除此交易');
+      const changes = [remove('postings', id)];
+      if (postings.length === 1) {
+        const posting = { id: postingId(home, transactionId), ledgerId: home, transactionId, date: transaction.date };
+        changes.push(save('postings', posting));
+      }
+      await store.commit(changes);
+    },
+
+    async get(userId: string, transactionId: string): Promise<TransactionInput> {
+      const transaction = requireOwned(await store.transactions.get(transactionId), userId, '交易');
+      const postings = await store.postings.find({ where: { transactionId } });
+      const { id, cardId, paymentToolId, channelId, amount, overseas, date, note } = transaction;
+      const ledgerIds = postings.map((posting) => posting.ledgerId);
+      return { id, cardId, paymentToolId, channelId, amount, overseas, date, note, ledgerIds };
+    },
+
+    async listLedger(
+      userId: string,
+      ledgerId: string,
+      period: { from?: IsoDate; to?: IsoDate } = {},
+    ): Promise<LedgerEntry[]> {
+      await requireRole(store, userId, ledgerId, 'viewer');
+      const postings = await store.postings.find({ where: { ledgerId }, range: { field: 'date', ...period } });
+      const transactions = await store.transactions.find({
+        where: { id: postings.map((posting) => posting.transactionId) },
+      });
+      return transactions.sort((a, b) => chronological(b, a)).map(toEntry);
+    },
+  };
+}

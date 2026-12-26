@@ -4,6 +4,7 @@ import { Button } from '../../shared/ui/Button.js';
 import { ErrorNote } from '../../shared/ui/Feedback.js';
 import { RefreshCw } from '../../shared/ui/icons.js';
 import { checkForAppUpdate, formatVersion, getCurrentVersion } from '../app-update/app-update.js';
+import { LegalLink } from '../legal/LegalLink.js';
 import { useAppUpdate } from '../app-update/update-store.js';
 
 export function AboutPanel() {
@@ -29,6 +30,10 @@ export function AboutPanel() {
         </div>
       )}
       <ErrorNote error={checking.error} />
+      <div className="flex gap-6 border-t border-line pt-2">
+        <LegalLink id="terms" />
+        <LegalLink id="privacy" />
+      </div>
     </div>
   );
 }

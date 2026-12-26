@@ -81,6 +81,6 @@ export function listSections(source: DataSource): SettingsSection[] {
     ...(isServer && !isNative
       ? [{ id: 'ai', label: 'AI 助理', summary: '讓 AI 查帳和設定卡片回饋', icon: Sparkles, Content: AgentsPanel }]
       : []),
-    { id: 'about', label: '關於', summary: isNative ? '版本、檢查更新' : '版本', icon: Info, Content: AboutPanel },
+    { id: 'about', label: '關於', summary: isNative ? '版本、檢查更新、條款' : '版本、條款', icon: Info, Content: AboutPanel },
   ];
 }

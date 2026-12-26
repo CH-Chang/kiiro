@@ -11,6 +11,7 @@ import { ErrorNote } from '../../shared/ui/Feedback.js';
 import { useConnection } from '../../stores/connection.js';
 import { clearReconnect } from '../../stores/drive-access.js';
 import { useSession, type SessionState } from '../../stores/session.js';
+import { LegalLink } from '../legal/LegalLink.js';
 import { HeroCard } from './HeroCard.js';
 import { SecondFactorForm } from './SecondFactorForm.js';
 import { loadSignInMethods } from './sign-in-methods.js';
@@ -104,6 +105,9 @@ export function LoginPage() {
                 </Button>
               </section>
             )}
+            <p className="text-xs text-muted">
+              登入即表示你同意 <LegalLink id="terms" />,並已閱讀 <LegalLink id="privacy" />。
+            </p>
             <ErrorNote error={signIn.error ?? nativeSignIn.error ?? server.error ?? drive.error ?? changing.error} />
             {signIn.error && (
               <Button onClick={() => signIn.refetch()} busy={signIn.isFetching}>

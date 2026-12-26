@@ -27,6 +27,7 @@ export function useLedgers() {
         ...ledger,
         closings: ledger.closings ?? [],
         ignoreRewards: ledger.ignoreRewards ?? false,
+        ignoredRules: ledger.ignoredRules ?? [],
       })),
   });
 }

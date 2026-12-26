@@ -14,6 +14,7 @@ export const schema: Schema = {
     inviteCode: 'nullableText',
     closings: 'json',
     ignoreRewards: 'boolean',
+    ignoredRules: 'json',
   },
   memberships: { id: 'text', ledgerId: 'text', userId: 'text', role: 'text', accepted: 'boolean' },
   cards: {
@@ -62,7 +63,7 @@ export const schema: Schema = {
 };
 
 export const addedColumns: Partial<Record<EntityName, Record<string, boolean | number | string | null>>> = {
-  ledgers: { closings: '[]', ignoreRewards: false },
+  ledgers: { closings: '[]', ignoreRewards: false, ignoredRules: '[]' },
   memberships: { accepted: true },
   cards: { owned: true, postingDays: 0, kind: 'card' },
   transactions: { postedOn: null },

@@ -103,7 +103,13 @@ function Statement({ ledger, period, entries }: { ledger: LedgerView; period: st
             </div>
           ))}
         </dl>
-        {ledger.ignoreRewards && <p className="text-xs text-muted">此帳本已關閉回饋顯示,報表不扣除回饋。</p>}
+        {ledger.ignoreRewards ? (
+          <p className="text-xs text-muted">此帳本已關閉回饋顯示,報表不扣除回饋。</p>
+        ) : (
+          ledger.ignoredRules.length > 0 && (
+            <p className="text-xs text-muted">此帳本已自訂忽略部分卡片或規則的回饋。</p>
+          )
+        )}
       </div>
       <div className="grid gap-x-11 gap-y-8 md:grid-cols-2">
         {groups.map(({ title, totals }) => (

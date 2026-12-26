@@ -18,6 +18,7 @@ export interface Ledger {
   statementDay: number | null;
   closings: IsoDate[];
   ignoreRewards: boolean;
+  ignoredRules: string[];
   inviteCode: string | null;
 }
 
@@ -97,3 +98,5 @@ export interface Posting {
 
 export const membershipId = (ledgerId: string, userId: string) => `${ledgerId}:${userId}`;
 export const postingId = (ledgerId: string, transactionId: string) => `${ledgerId}:${transactionId}`;
+export const ignoredRuleKey = (cardId: string, ruleId: string) => `${cardId}:${ruleId}`;
+export const ignoredCardKey = (cardId: string) => `${cardId}:*`;

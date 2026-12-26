@@ -196,11 +196,11 @@ describe('Cloudflare D1', () => {
     const { post, signIn } = createTestApp(createSqlStore(driver), createSqlNonceGuard(driver));
     const alice = await signIn('alice');
     const bob = await signIn('bob');
-    const input = { name: '家庭', shared: true, statementDay: 31, ignoreRewards: true };
+    const input = { name: '家庭', shared: true, statementDay: 31, ignoreRewards: true, ignoredRules: ['card-1:bonus'] };
     const ledger = await (await post('ledgers/create', [input], alice)).json();
-    expect(ledger.ignoreRewards).toBe(true);
+    expect(ledger).toMatchObject({ ignoreRewards: true, ignoredRules: ['card-1:bonus'] });
     const renamed = await (await post('ledgers/update', [ledger.id, { name: '家庭帳本', shared: true, statementDay: 31 }], alice)).json();
-    expect(renamed.ignoreRewards).toBe(true);
+    expect(renamed).toMatchObject({ ignoreRewards: true, ignoredRules: ['card-1:bonus'] });
     expect((await post('ledgers/join', [ledger.inviteCode], bob)).status).toBe(200);
     const purchase = {
       id: 'tx',

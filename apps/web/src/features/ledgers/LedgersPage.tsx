@@ -1,8 +1,8 @@
-import type { LedgerInput, LedgerView } from '@kiiro/core';
+import { ignoredCardKey, ignoredRuleKey, type Card, type LedgerInput, type LedgerView } from '@kiiro/core';
 import { Link } from '@tanstack/react-router';
-import { Check, Copy, FileText, Pencil, Plus, RefreshCw, Trash2 } from '../../shared/ui/icons.js';
+import { Check, ChevronDown, ChevronRight, Copy, FileText, Pencil, Plus, RefreshCw, Trash2 } from '../../shared/ui/icons.js';
 import { useState } from 'react';
-import { useAction, useCurrentLedger, useLedgers } from '../../shared/queries.js';
+import { useAction, useCards, useCurrentLedger, useLedgers } from '../../shared/queries.js';
 import { Button, buttonClass, IconButton } from '../../shared/ui/Button.js';
 import { FormDialog } from '../../shared/ui/Dialog.js';
 import { ErrorNote, QueryView } from '../../shared/ui/Feedback.js';
@@ -75,7 +75,9 @@ export function LedgersPage() {
                 <Panel title={current.name}>
                   <p className="text-sm text-muted">
                     {current.statementDay ? `每月 ${current.statementDay} 日結算` : '每月月底結算'}
-                    {current.ignoreRewards && ' · 忽略回饋'}
+                    {current.ignoreRewards
+                      ? ' · 忽略回饋'
+                      : current.ignoredRules.length > 0 && ' · 已自訂忽略規則'}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Link to="/ledgers/report" className={buttonClass()}>
@@ -148,10 +150,16 @@ interface LedgerDialogProps {
 
 function LedgerDialog({ ledger, busy, error, onClose, onSave }: LedgerDialogProps) {
   const { source } = useSignedIn();
+  const { data: cards = [] } = useCards();
   const [name, setName] = useState(ledger?.name ?? '');
   const [shared, setShared] = useState(ledger?.shared ?? false);
   const [statementDay, setStatementDay] = useState(ledger?.statementDay ? String(ledger.statementDay) : '');
   const [ignoreRewards, setIgnoreRewards] = useState(ledger?.ignoreRewards ?? false);
+  const [ignoredRules, setIgnoredRules] = useState(ledger?.ignoredRules ?? []);
+  const initialIgnored = ledger?.ignoredRules ?? [];
+  const shownCards = cards.filter(
+    (card) => card.owned || initialIgnored.some((key) => key.startsWith(`${card.id}:`)),
+  );
   return (
     <FormDialog
       title={ledger ? '編輯帳本' : '新增帳本'}
@@ -159,7 +167,9 @@ function LedgerDialog({ ledger, busy, error, onClose, onSave }: LedgerDialogProp
       busy={busy}
       error={error}
       onClose={onClose}
-      onSubmit={() => onSave({ name, shared, statementDay: statementDay ? Number(statementDay) : null, ignoreRewards })}
+      onSubmit={() =>
+        onSave({ name, shared, statementDay: statementDay ? Number(statementDay) : null, ignoreRewards, ignoredRules })
+      }
     >
       <TextField label="帳本名稱" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
       <TextField
@@ -177,10 +187,84 @@ function LedgerDialog({ ledger, busy, error, onClose, onSave }: LedgerDialogProp
         checked={ignoreRewards}
         onChange={(event) => setIgnoreRewards(event.target.checked)}
       />
+      {!ignoreRewards && shownCards.length > 0 && (
+        <IgnoredRulesField cards={shownCards} value={ignoredRules} onChange={setIgnoredRules} />
+      )}
       {source === 'server' && !ledger?.personal && (
         <CheckField label="和其他人共用" checked={shared} onChange={(event) => setShared(event.target.checked)} />
       )}
     </FormDialog>
+  );
+}
+
+function IgnoredRulesField({
+  cards,
+  value,
+  onChange,
+}: {
+  cards: Card[];
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const selected = new Set(value);
+  const toggleCard = (cardId: string) => {
+    const wholeKey = ignoredCardKey(cardId);
+    const others = value.filter((key) => !key.startsWith(`${cardId}:`));
+    onChange(selected.has(wholeKey) ? others : [...others, wholeKey]);
+  };
+  const toggleRule = (cardId: string, ruleId: string) => {
+    const ruleKey = ignoredRuleKey(cardId, ruleId);
+    onChange(selected.has(ruleKey) ? value.filter((key) => key !== ruleKey) : [...value, ruleKey]);
+  };
+
+  return (
+    <fieldset className="min-w-0 space-y-1.5">
+      <legend className="text-sm font-medium">指定忽略的卡片與規則</legend>
+      <ul className="divide-y divide-line rounded-lg border border-line">
+        {cards.map((card) => {
+          const wholeKey = ignoredCardKey(card.id);
+          const wholeIgnored = selected.has(wholeKey);
+          const ruleCount = card.rules.filter((rule) => selected.has(ignoredRuleKey(card.id, rule.id))).length;
+          const expanded = openId === card.id;
+          return (
+            <li key={card.id} className="px-3">
+              <div className="flex items-center justify-between gap-2">
+                <CheckField
+                  label={`${card.bankName} ${card.name}`}
+                  checked={wholeIgnored}
+                  onChange={() => toggleCard(card.id)}
+                />
+                {card.rules.length > 0 && (
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() => setOpenId(expanded ? null : card.id)}
+                    className="flex min-h-11 shrink-0 items-center gap-1 text-xs text-muted hover:text-ink"
+                  >
+                    {wholeIgnored ? '整張卡' : ruleCount > 0 ? `${ruleCount}/${card.rules.length} 條` : '選擇規則'}
+                    {expanded ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+                  </button>
+                )}
+              </div>
+              {expanded && (
+                <div className="border-t border-line pb-2 pl-6 pt-1">
+                  {card.rules.map((rule) => (
+                    <CheckField
+                      key={rule.id}
+                      label={`${rule.name} (${rule.rate}%)`}
+                      disabled={wholeIgnored}
+                      checked={wholeIgnored || selected.has(ignoredRuleKey(card.id, rule.id))}
+                      onChange={() => toggleRule(card.id, rule.id)}
+                    />
+                  ))}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
   );
 }
 

@@ -318,6 +318,34 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
       expect((await app.ledgers.update(alice, ignored.id, { name: '公司報帳', shared: false, statementDay: null })).ignoreRewards).toBe(true);
       await app.ledgers.update(alice, ignored.id, { name: '公司報帳', shared: false, statementDay: null, ignoreRewards: false });
       expect(await app.transactions.listLedger(alice, ignored.id)).toMatchObject([{ amount: 1000, fee: 15, reward: 50, net: 965 }]);
+
+      const otherCard = await app.cards.create(alice, cardInput({ name: '其他卡', rules: [cashRule({ rate: 2 })] }));
+      const multiRuleCard = await app.cards.create(
+        alice,
+        cardInput({
+          name: '雙規則卡',
+          rules: [
+            cashRule({ id: 'base', name: '基本', rate: 1, stackGroup: 'base' }),
+            cashRule({ id: 'bonus', name: '加碼', rate: 4, stackGroup: 'bonus' }),
+          ],
+        }),
+      );
+      await app.transactions.save(alice, purchase({ id: 'tx-other', cardId: otherCard.id, paymentToolId: 'physical-card', ledgerIds: [ignored.id] }));
+      await app.transactions.save(alice, purchase({ id: 'tx-multi', cardId: multiRuleCard.id, paymentToolId: 'physical-card', ledgerIds: [ignored.id] }));
+      await app.ledgers.update(alice, ignored.id, {
+        name: '公司報帳',
+        shared: false,
+        statementDay: null,
+        ignoredRules: [`${card.id}:*`, `${card.id}:*`, `${multiRuleCard.id}:bonus`],
+      });
+      const entries = await app.transactions.listLedger(alice, ignored.id);
+      expect(entries.find((item) => item.id === 'tx')).toMatchObject({ amount: 1000, fee: 15, reward: 0, net: 1015 });
+      expect(entries.find((item) => item.id === 'tx-other')).toMatchObject({ amount: 1000, fee: 0, reward: 20, net: 980 });
+      expect(entries.find((item) => item.id === 'tx-multi')).toMatchObject({ amount: 1000, fee: 0, reward: 10, net: 990 });
+      expect((await app.ledgers.update(alice, ignored.id, { name: '家庭', shared: false, statementDay: null })).ignoredRules).toEqual([
+        `${card.id}:*`,
+        `${multiRuleCard.id}:bonus`,
+      ]);
     });
 
     it("rejects other people's cards, transactions and ledgers", async () => {

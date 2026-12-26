@@ -11,6 +11,7 @@ interface CardRankingProps {
   quotes: RewardQuote[];
   selectedId: string | null;
   allowsBalance: boolean;
+  isRuleIgnored?: (cardId: string, ruleId: string) => boolean;
   onSelect: (cardId: string | null) => void;
 }
 
@@ -19,7 +20,7 @@ const shortlistSize = 3;
 const rowClass =
   'group w-full px-3 py-2.5 text-left transition-[background-color,box-shadow] duration-300 hover:bg-ink/5 aria-pressed:bg-ink/5 aria-pressed:shadow-[inset_4px_0_0_rgb(var(--marker))]';
 
-export function CardRanking({ cards, quotes, selectedId, allowsBalance, onSelect }: CardRankingProps) {
+export function CardRanking({ cards, quotes, selectedId, allowsBalance, isRuleIgnored, onSelect }: CardRankingProps) {
   const [picking, setPicking] = useState(false);
   const quoteOf = new Map(quotes.map((quote) => [quote.cardId, quote]));
   const rows = shortlist(cards, selectedId, shortlistSize).map((card) => ({
@@ -61,12 +62,18 @@ export function CardRanking({ cards, quotes, selectedId, allowsBalance, onSelect
             </button>
             {id === selectedId && quote && (
               <div aria-live="polite" className="px-3 pb-2.5 text-sm">
-                {quote.lines.map((line) => (
-                  <p key={line.ruleId} className="flex justify-between gap-3 py-0.5">
-                    <span className="truncate">{ruleNames.get(line.ruleId)}</span>
-                    <span className="shrink-0">省 {formatAmount(line.amount)}</span>
-                  </p>
-                ))}
+                {quote.lines.map((line) => {
+                  const ignored = Boolean(isRuleIgnored?.(id, line.ruleId));
+                  return (
+                    <p key={line.ruleId} className={`flex justify-between gap-3 py-0.5 ${ignored ? 'text-muted' : ''}`}>
+                      <span className={`truncate ${ignored ? 'line-through' : ''}`}>{ruleNames.get(line.ruleId)}</span>
+                      <span className="shrink-0">
+                        <span className={ignored ? 'line-through' : ''}>省 {formatAmount(line.amount)}</span>
+                        {ignored && ' · 帳本忽略'}
+                      </span>
+                    </p>
+                  );
+                })}
                 {quote.fee > 0 && (
                   <p className="flex justify-between gap-3 py-0.5">
                     <span>海外手續費</span>

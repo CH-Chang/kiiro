@@ -65,4 +65,7 @@ export const migrations: Record<string, readonly string[]> = {
   '0009_ledger_ignore_rewards': [
     'ALTER TABLE "ledgers" ADD COLUMN "ignoreRewards" INTEGER NOT NULL DEFAULT 0',
   ],
+  '0010_ledger_ignored_rules': [
+    `ALTER TABLE "ledgers" ADD COLUMN "ignoredRules" TEXT NOT NULL DEFAULT '[]'`,
+  ],
 };

@@ -93,7 +93,7 @@ export function SwitchField({ label, hint, ...props }: FieldProps & InputHTMLAtt
 }
 
 export const CheckField = ({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) => (
-  <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
+  <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm has-disabled:cursor-not-allowed has-disabled:opacity-50">
     <input type="checkbox" className="checkbox" {...props} />
     {label}
   </label>

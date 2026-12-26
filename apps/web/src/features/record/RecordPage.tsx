@@ -1,4 +1,4 @@
-import { addDays, postingDate, sourcesOf, statementKey, todayInTaipei, type Card, type Channel, type LedgerView, type PaymentTool, type TransactionInput } from '@kiiro/core';
+import { addDays, ignoredCardKey, ignoredRuleKey, postingDate, sourcesOf, statementKey, todayInTaipei, type Card, type Channel, type LedgerView, type PaymentTool, type TransactionInput } from '@kiiro/core';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { Plus, Trash2 } from '../../shared/ui/icons.js';
@@ -192,10 +192,20 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
   const removing = useAction((api) => api.transactions.delete(form.id));
 
   const writable = ledgers.filter((ledger) => ledger.role !== 'viewer');
-  const ignoredLedgers = writable.filter((ledger) => ledger.ignoreRewards && form.ledgerIds.includes(ledger.id));
+  const selectedLedgers = writable.filter((ledger) => form.ledgerIds.includes(ledger.id));
+  const ignoredLedgers = selectedLedgers.filter(
+    (ledger) => ledger.ignoreRewards || (cardId !== null && ledger.ignoredRules.includes(ignoredCardKey(cardId))),
+  );
   const rewardNotice = ignoredLedgers.length
     ? `${ignoredLedgers.map((ledger) => `「${ledger.name}」`).join('、')}已忽略回饋,報表不扣除回饋,仍會計入卡片額度。`
     : null;
+  const isRuleIgnored = (targetCardId: string, ruleId: string) =>
+    selectedLedgers.some(
+      (ledger) =>
+        ledger.ignoreRewards ||
+        ledger.ignoredRules.includes(ignoredCardKey(targetCardId)) ||
+        ledger.ignoredRules.includes(ignoredRuleKey(targetCardId, ruleId)),
+    );
   const locked = editing && initial.ledgerIds.some((ledgerId) => !writable.some((ledger) => ledger.id === ledgerId));
 
   const submit = (event: FormEvent) => {
@@ -298,7 +308,7 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
               {rewardNotice && <p className="mb-2 text-xs text-muted">{rewardNotice}</p>}
               {isTrial && usable.length > 0 && <p className="mb-1 text-xs text-muted">先以 {formatAmount(trialAmount)} 元試算</p>}
               {usable.length || cardId || usesBalance ? (
-                <CardRanking cards={rankedCards} quotes={quotes} selectedId={cardId} allowsBalance={usesBalance} onSelect={(cardId) => update({ cardId })} />
+                <CardRanking cards={rankedCards} quotes={quotes} selectedId={cardId} allowsBalance={usesBalance} isRuleIgnored={isRuleIgnored} onSelect={(cardId) => update({ cardId })} />
               ) : (
                 <p className="text-sm">
                   還沒有卡片。

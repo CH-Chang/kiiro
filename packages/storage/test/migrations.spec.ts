@@ -15,5 +15,5 @@ it('treats every card of an older database as owned', async () => {
   await migrate(driver);
   const store = createSqlStore(driver);
   expect(await store.cards.get('old')).toMatchObject({ owned: true, postingDays: 0, kind: 'card' });
-  expect(await store.ledgers.get('old-ledger')).toMatchObject({ closings: [], ignoreRewards: false });
+  expect(await store.ledgers.get('old-ledger')).toMatchObject({ closings: [], ignoreRewards: false, ignoredRules: [] });
 });

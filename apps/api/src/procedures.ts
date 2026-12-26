@@ -17,6 +17,7 @@ const ledger = z.object({
   shared: z.boolean(),
   statementDay: z.number().nullable(),
   ignoreRewards: z.boolean().optional(),
+  ignoredRules: z.array(z.string().min(1).max(401)).max(500).optional(),
 });
 const assignableRole = z.enum(['editor', 'viewer']);
 

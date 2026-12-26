@@ -10,6 +10,7 @@ export interface LedgerInput {
   shared: boolean;
   statementDay: number | null;
   ignoreRewards?: boolean;
+  ignoredRules?: string[];
 }
 
 export interface LedgerView extends Ledger {
@@ -46,6 +47,12 @@ const toView = (ledger: Ledger, { role, userId }: Membership): LedgerView => ({
   role,
   personal: ledger.id === personalLedgerId(userId),
 });
+
+const cleanIgnoredRules = (items: string[] | undefined): string[] => {
+  const unique = [...new Set((items ?? []).map((item) => requireText(item, '忽略項目', 401)))];
+  if (unique.length > 500) throw new DomainError('invalid', '忽略的項目不可超過 500 筆');
+  return unique;
+};
 
 const validate = ({ name, shared, statementDay }: LedgerInput) => ({
   name: requireText(name, '帳本名稱', 100),
@@ -102,6 +109,7 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
         ...fields,
         closings: [],
         ignoreRewards: Boolean(input.ignoreRewards),
+        ignoredRules: cleanIgnoredRules(input.ignoredRules),
         inviteCode: fields.shared ? createInviteCode() : null,
       };
       const membership: Membership = {
@@ -128,7 +136,9 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
       const inviteCode = fields.shared ? (current.inviteCode ?? createInviteCode()) : null;
       const closings = fields.statementDay === current.statementDay ? current.closings : [];
       const ignoreRewards = input.ignoreRewards ?? current.ignoreRewards;
-      const ledger = { ...current, ...fields, closings, ignoreRewards, inviteCode };
+      const ignoredRules =
+        input.ignoredRules === undefined ? current.ignoredRules : cleanIgnoredRules(input.ignoredRules);
+      const ledger = { ...current, ...fields, closings, ignoreRewards, ignoredRules, inviteCode };
       await store.commit([save('ledgers', ledger)]);
       return toView(ledger, membership);
     },

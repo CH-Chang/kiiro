@@ -1,5 +1,5 @@
 import { addDays, periodKey, periodRange, todayInTaipei, type IsoDate } from '../domain/calendar.js';
-import { membershipId, postingId, type Card, type Posting, type Transaction } from '../domain/entities.js';
+import { ignoredCardKey, ignoredRuleKey, membershipId, postingId, type Card, type Posting, type Transaction } from '../domain/entities.js';
 import { DomainError } from '../domain/errors.js';
 import { habitWindow, suggestPurchases, type PurchaseSuggestion } from '../domain/habits.js';
 import { paymentTools, sourcesOf } from '../domain/presets.js';
@@ -63,10 +63,20 @@ const chronological = (a: Transaction, b: Transaction) =>
 
 const toCents = (value: number) => Math.round(value * 100) / 100;
 
-const rewardTotal = (transaction: Transaction) => toCents(transaction.rewards.reduce((sum, line) => sum + line.amount, 0));
+const rewardTotal = ({ cardId, rewards }: Transaction, ignored?: ReadonlySet<string>) => {
+  if (!cardId || !ignored?.size) {
+    return toCents(rewards.reduce((sum, line) => sum + line.amount, 0));
+  }
+  if (ignored.has(ignoredCardKey(cardId))) return 0;
+  return toCents(
+    rewards
+      .filter(({ ruleId }) => !ignored.has(ignoredRuleKey(cardId, ruleId)))
+      .reduce((sum, line) => sum + line.amount, 0),
+  );
+};
 
-const toEntry = (transaction: Transaction, ignoreRewards = false): LedgerEntry => {
-  const reward = ignoreRewards ? 0 : rewardTotal(transaction);
+const toEntry = (transaction: Transaction, ignoreRewards = false, ignored?: ReadonlySet<string>): LedgerEntry => {
+  const reward = ignoreRewards ? 0 : rewardTotal(transaction, ignored);
   return {
     id: transaction.id,
     userId: transaction.userId,
@@ -425,9 +435,13 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
           { bankCode, bankName, name },
         ]),
       );
+      const ignoredRules = new Set(ledger.ignoredRules);
       return transactions
         .sort((a, b) => chronological(b, a))
-        .map((transaction) => ({ ...toEntry(transaction, ledger.ignoreRewards), card: cards.get(transaction.cardId ?? '') }));
+        .map((transaction) => ({
+          ...toEntry(transaction, ledger.ignoreRewards, ignoredRules),
+          card: cards.get(transaction.cardId ?? ''),
+        }));
     },
   };
 }

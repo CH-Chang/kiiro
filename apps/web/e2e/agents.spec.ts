@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { postSigned, test } from './helpers.js';
 
@@ -25,6 +26,44 @@ test('connects an AI assistant after approval and disconnects it', async ({ page
   await disconnect.click();
   await expect(disconnect).toHaveCount(0);
   expect((await listLedgers()).status()).toBe(401);
+});
+
+test('approves an MCP client through OAuth and disconnects it', async ({ page }) => {
+  const redirectUri = 'https://assistant.example/callback';
+  const verifier = 'v'.repeat(43);
+  const registration = { client_name: '測試連接器', redirect_uris: [redirectUri] };
+  const { client_id: clientId } = await (await page.request.post('/oauth/register', { data: registration })).json();
+  const query = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 'S256',
+    state: 'state',
+  });
+  await page.route(`${redirectUri}*`, (route) => route.fulfill({ body: 'connected' }));
+  await page.goto(`/oauth/authorize?${query}`);
+  await expect(page.getByText('assistant.example')).toBeVisible();
+  await page.getByRole('button', { name: '同意連線' }).click();
+  await page.waitForURL(`${redirectUri}*`);
+  const returned = new URL(page.url()).searchParams;
+  expect(returned.get('state')).toBe('state');
+
+  const form = { grant_type: 'authorization_code', client_id: clientId, redirect_uri: redirectUri, code_verifier: verifier };
+  const token = await page.request.post('/oauth/token', { form: { ...form, code: returned.get('code')! } });
+  const { access_token: accessToken } = await token.json();
+  const listTools = () =>
+    page.request.post('/mcp', {
+      data: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+      headers: { Accept: 'application/json, text/event-stream', Authorization: `Bearer ${accessToken}` },
+    });
+  expect((await listTools()).status()).toBe(200);
+
+  await page.goto('/settings');
+  const disconnect = page.getByRole('button', { name: '中斷 測試連接器' });
+  await disconnect.click();
+  await expect(disconnect).toHaveCount(0);
+  expect((await listTools()).status()).toBe(401);
 });
 
 test('explains a connection link without a code', async ({ page }) => {

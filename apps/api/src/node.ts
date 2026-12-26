@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { createGoogleRequest, createSheetsStore, prepareSpreadsheet } from '@kiiro/storage/google-sheets';
@@ -26,6 +27,7 @@ const {
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   WEB_ORIGINS,
+  PUBLIC_ORIGIN,
   SESSION_SECRET,
   GOOGLE_SERVICE_ACCOUNT,
   SPREADSHEET_ID,
@@ -78,6 +80,8 @@ server.route(
     verifyIdentity: createGoogleVerifier([GOOGLE_CLIENT_ID]),
     sessionSecret: SESSION_SECRET,
     googleClientId: GOOGLE_CLIENT_ID,
+    publicOrigin: PUBLIC_ORIGIN || undefined,
+    readGuide: () => readFile(join(WEB_ROOT, 'ai/guide.md'), 'utf8'),
     secureCookies: NODE_ENV === 'production',
     webOrigins: parseOrigins(WEB_ORIGINS),
     driveAuthorizer: GOOGLE_CLIENT_SECRET
@@ -86,6 +90,10 @@ server.route(
     findNearbyPlaces: GOOGLE_PLACES_KEY ? createPlacesFinder(GOOGLE_PLACES_KEY) : undefined,
   }),
 );
+server.use(async (c, next) => {
+  c.header('X-Frame-Options', 'DENY');
+  await next();
+});
 server.use(
   serveStatic({
     root: WEB_ROOT,

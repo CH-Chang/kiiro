@@ -15,6 +15,7 @@ server.route(
     store: createMemoryStore(),
     claimNonce: createMemoryNonceGuard(),
     agentGrants: createMemoryAgentGrants(),
+    readGuide: async () => 'guide',
     verifyIdentity: async (name) => ({
       subject: name,
       email: `${name}@example.com`,

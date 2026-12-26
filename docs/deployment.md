@@ -60,6 +60,10 @@ Worker 與 Docker 都支援;Worker 仍需要 D1 防止請求重送。把試算�
 
 Pages 版開啟後選擇連線到伺服器或 Google Drive。伺服器需以 `WEB_ORIGINS` 列出允許的網站,多個以逗號分隔,例如 `https://ch-chang.github.io`。
 
+## MCP
+
+部署後,在 Claude 或 ChatGPT 新增自訂連接器,網址填 `https://<網域>/mcp`。自架時若 HTTPS 由反向代理處理,需設定 `PUBLIC_ORIGIN`,例如 `https://kiiro.example.com`。
+
 ## Google 地圖
 
 選用。設定後,附近沒有去過的地方時會查詢 Google 地圖。

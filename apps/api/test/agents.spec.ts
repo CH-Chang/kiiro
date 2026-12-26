@@ -21,6 +21,7 @@ const app = createApp({
   store: createMemoryStore(),
   claimNonce: createMemoryNonceGuard(),
   agentGrants: createMemoryAgentGrants(),
+  readGuide: async () => 'guide',
   verifyIdentity: async (subject) => ({ subject, email: `${subject}@example.com`, emailVerified: true, name: subject, photoUrl: null }),
   sessionSecret: 'x'.repeat(32),
   googleClientId: 'client',

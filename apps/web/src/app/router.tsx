@@ -94,6 +94,13 @@ const connectRoute = createRoute({
   component: lazyRouteComponent(() => import('../features/agents/ConnectAgentPage.js'), 'ConnectAgentPage'),
 });
 
+const authorizeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/authorize',
+  validateSearch: (search: Record<string, unknown>): { request?: string } => ({ request: text(search.request) }),
+  component: lazyRouteComponent(() => import('../features/agents/AuthorizePage.js'), 'AuthorizePage'),
+});
+
 export const router = createRouter({
   basepath: import.meta.env.BASE_URL,
   routeTree: rootRoute.addChildren([
@@ -107,6 +114,7 @@ export const router = createRouter({
     channelsRoute,
     settingsRoute,
     connectRoute,
+    authorizeRoute,
   ]),
   defaultPreload: 'intent',
   defaultViewTransition: {

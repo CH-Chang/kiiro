@@ -19,6 +19,8 @@ import { z } from 'zod';
 import { createAgentRoutes } from './agents.js';
 import { createSessions, driveSessionLifetime, sessionLifetime, type Session, type VerifyIdentity } from './auth.js';
 import type { DriveAuthorizer } from './drive-tokens.js';
+import { createMcp } from './mcp.js';
+import { createOAuth } from './oauth.js';
 import { coordinatesSchema, type FindNearbyPlaces } from './nearby-places.js';
 import { findProcedure } from './procedures.js';
 import { checkSignature, type SignatureResult } from './request-signature.js';
@@ -34,6 +36,8 @@ export interface AppOptions {
   webOrigins?: string[];
   findNearbyPlaces?: FindNearbyPlaces;
   driveAuthorizer?: DriveAuthorizer;
+  publicOrigin?: string;
+  readGuide: () => Promise<string>;
 }
 
 const statuses: Record<DomainErrorCode, ContentfulStatusCode> = {
@@ -81,6 +85,8 @@ export function createApp({
   findNearbyPlaces,
   driveAuthorizer,
   webOrigins = [],
+  publicOrigin,
+  readGuide,
 }: AppOptions) {
   const usecases = createUsecases({
     store,
@@ -131,6 +137,10 @@ export function createApp({
     setCookie(c, cookieName, token, { ...cookie, maxAge: sessionLifetime });
     return { signingKey };
   }
+
+  const originOf = (c: Context) => publicOrigin ?? new URL(c.req.url).origin;
+  const oauth = createOAuth({ grants: agentGrants, secret: sessionSecret, originOf, authenticate });
+  const handleMcp = createMcp({ openGateway: (userId) => createLocalGateway(usecases, userId), readGuide });
 
   const app = new Hono().basePath('/api');
 
@@ -215,10 +225,19 @@ export function createApp({
     createAgentRoutes({ grants: agentGrants, sessionSecret, createCode: () => createCode(8), authenticate, callProcedure, listCards: usecases.cards.list }),
   );
 
+  app.route('/', oauth.decisions);
+
   app.post('/:group/:method', async (c) => {
     const request = await authenticate(c);
     return request instanceof Response ? request : callProcedure(c, request.session.subject, request.input);
   });
 
-  return app;
+  const server = new Hono();
+  server.route('/', app);
+  server.route('/', oauth.routes);
+  server.all('/mcp', cors({ origin: '*', exposeHeaders: ['WWW-Authenticate'] }), bodyLimit({ maxSize: 256 * 1024 }), async (c) => {
+    const access = await oauth.authorize(c);
+    return access instanceof Response ? access : handleMcp(c.req.raw, access);
+  });
+  return server;
 }

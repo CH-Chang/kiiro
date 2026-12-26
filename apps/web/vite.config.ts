@@ -9,6 +9,6 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   define: { __APP_VERSION__: JSON.stringify(process.env.VERSION_NAME || version) },
   plugins: [react(), tailwindcss()],
-  server: { port: 5173, proxy: { '/api': 'http://localhost:3001' } },
+  server: { port: 5173, proxy: { '^/(api|mcp|oauth|\\.well-known)(/|$|\\?)': 'http://localhost:3001' } },
   test: { include: ['test/**/*.spec.ts'] },
 });

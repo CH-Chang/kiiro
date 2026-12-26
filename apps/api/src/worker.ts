@@ -9,6 +9,7 @@ import { createServiceAccountToken } from './service-account.js';
 
 interface Env {
   DB: D1Client;
+  ASSETS: { fetch(url: URL): Promise<Response> };
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET?: string;
   WEB_ORIGINS?: string;
@@ -50,6 +51,7 @@ export default {
       store: await openStore(),
       claimNonce,
       agentGrants,
+      readGuide: async () => (await env.ASSETS.fetch(new URL('/ai/guide.md', request.url))).text(),
       verifyIdentity,
       sessionSecret: env.SESSION_SECRET ?? '',
       googleClientId: env.GOOGLE_CLIENT_ID,

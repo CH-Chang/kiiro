@@ -27,6 +27,17 @@ it.each([
   expect(claims.filter(Boolean)).toEqual([grant]);
   expect(await grants.list('alice')).toEqual([grant]);
 
+  expect(await grants.rotate('grant', null, 'first', 2000)).toEqual({ ...grant, createdAt: 2000 });
+  expect(await grants.rotate('grant', null, 'again', 3000)).toBeNull();
+  const rotations = await Promise.all([grants.rotate('grant', 'first', 'a', 3000), grants.rotate('grant', 'first', 'b', 3000)]);
+  expect(rotations.filter(Boolean)).toHaveLength(1);
+
+  await grants.rotate('grant', 'a', 'latest', 4000);
+  await grants.rotate('grant', 'b', 'latest', 4000);
+  expect(await grants.findRotated('grant', 'latest', 3999)).toMatchObject({ id: 'grant', userId: 'alice' });
+  expect(await grants.findRotated('grant', 'latest', 4000)).toBeNull();
+  expect(await grants.findRotated('grant', 'first', 0)).toBeNull();
+
   await grants.revoke('mallory', 'grant');
   expect(await grants.isActive('grant')).toBe(true);
   await grants.revoke('alice', 'grant');

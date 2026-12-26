@@ -37,6 +37,7 @@ const createTestApp = (store = createMemoryStore(), claimNonce = createMemoryNon
     store,
     claimNonce,
     agentGrants: createMemoryAgentGrants(),
+    readGuide: async () => 'guide',
     verifyIdentity: async (credential) => {
       if (credential === 'bad') throw new Error('invalid');
       return { subject: credential, email: `${credential}@example.com`, emailVerified: true, name: credential, photoUrl: null };

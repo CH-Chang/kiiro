@@ -7,10 +7,10 @@ type Schemas = {
   };
 };
 
-const id = z.string().min(1).max(200);
-const text = z.string().max(500);
-const date = z.string().length(10);
-const ids = z.array(id).max(200);
+export const id = z.string().min(1).max(200);
+export const text = z.string().max(500);
+export const date = z.string().length(10);
+export const ids = z.array(id).max(200);
 
 const ledger = z.object({ name: text, shared: z.boolean(), statementDay: z.number().nullable() });
 const assignableRole = z.enum(['editor', 'viewer']);
@@ -29,7 +29,7 @@ const match = z.object({
   region: z.enum(['domestic', 'overseas']).optional(),
 });
 
-const card = z.object({
+export const card = z.object({
   owned: z.boolean().default(true),
   postingDays: z.number().default(0),
   kind: z.enum(['card', 'account']).default('card'),
@@ -77,7 +77,7 @@ const card = z.object({
     .max(100),
 });
 
-const purchase = z.object({
+export const purchase = z.object({
   id,
   cardId: id.nullable(),
   paymentToolId: id,

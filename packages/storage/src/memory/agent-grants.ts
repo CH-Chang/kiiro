@@ -3,6 +3,7 @@ import type { AgentGrant, AgentGrants } from '@kiiro/core';
 export function createMemoryAgentGrants(): AgentGrants {
   const grants = new Map<string, AgentGrant>();
   const waiting = new Map<string, string>();
+  const refreshIds = new Map<string, string>();
   return {
     async approve(grant, code) {
       if (waiting.has(code)) return;
@@ -14,6 +15,18 @@ export function createMemoryAgentGrants(): AgentGrants {
       if (!grant || grant.createdAt <= approvedAfter) return null;
       waiting.delete(code);
       return grant;
+    },
+    async rotate(id, current, next, at) {
+      const grant = grants.get(id);
+      if (!grant || (refreshIds.get(id) ?? null) !== current) return null;
+      const rotated = { ...grant, createdAt: at };
+      refreshIds.set(id, next);
+      grants.set(id, rotated);
+      return rotated;
+    },
+    async findRotated(id, refreshId, rotatedAfter) {
+      const grant = grants.get(id);
+      return grant && refreshIds.get(id) === refreshId && grant.createdAt > rotatedAfter ? grant : null;
     },
     isActive: async (id) => grants.has(id),
     async list(userId) {

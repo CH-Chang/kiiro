@@ -17,6 +17,16 @@ export function createSqlAgentGrants(driver: SqlDriver): AgentGrants {
         await all`UPDATE "agentGrants" SET "code" = NULL WHERE "code" = ${code} AND "createdAt" > ${approvedAfter} RETURNING *`;
       return grant ?? null;
     },
+    async rotate(id, current, next, at) {
+      const [grant] =
+        await all`UPDATE "agentGrants" SET "refreshId" = ${next}, "createdAt" = ${at} WHERE "id" = ${id} AND "refreshId" IS NOT DISTINCT FROM ${current} RETURNING *`;
+      return grant ?? null;
+    },
+    async findRotated(id, refreshId, rotatedAfter) {
+      const [grant] =
+        await all`SELECT * FROM "agentGrants" WHERE "id" = ${id} AND "refreshId" = ${refreshId} AND "createdAt" > ${rotatedAfter}`;
+      return grant ?? null;
+    },
     isActive: async (id) => (await all`SELECT * FROM "agentGrants" WHERE "id" = ${id}`).length === 1,
     list: (userId) =>
       all`SELECT * FROM "agentGrants" WHERE "userId" = ${userId} AND "code" IS NULL ORDER BY "createdAt" DESC`,

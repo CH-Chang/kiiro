@@ -52,4 +52,5 @@ export const migrations: Record<string, readonly string[]> = {
   ],
   '0005_accounts': [`ALTER TABLE "cards" ADD COLUMN "kind" TEXT NOT NULL DEFAULT 'card'`],
   '0006_early_closings': [`ALTER TABLE "ledgers" ADD COLUMN "closings" TEXT NOT NULL DEFAULT '[]'`],
+  '0007_refresh_tokens': ['ALTER TABLE "agentGrants" ADD COLUMN "refreshId" TEXT'],
 };

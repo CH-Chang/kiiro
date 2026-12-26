@@ -48,4 +48,6 @@ POST
 
 AI 助理以裝置授權流程連線:AI 取得代碼並打開瀏覽器,使用者在 `/connect` 核對後同意,AI 輪詢取得自己的憑證。AI 只能呼叫 `apps/api/src/agents.ts` 列出的功能,使用者可隨時在設定中斷。使用方式見 `apps/web/public/ai/guide.md`。
 
+支援 MCP 的 AI 直接連到 `/mcp`,採用 Streamable HTTP,不保存連線狀態。授權依 OAuth 2.1:AI 自行登記後,使用者在 `/authorize` 同意,AI 以授權碼與 PKCE 換取 1 小時的 access token;refresh token 每次使用都會更換,只容許 60 秒內重試,重複使用更舊的會中斷連線,30 天沒使用則失效。登記資料簽章後交由 AI 保存,伺服器只留授權紀錄。工具定義在 `apps/api/src/mcp.ts`,授權在 `apps/api/src/oauth.ts`。
+
 每次登入都有獨立的簽章金鑰。瀏覽器以不可匯出的 `CryptoKey` 保存,Android 以 Keystore 加密保存。網站必須使用 HTTPS;`localhost` 除外。

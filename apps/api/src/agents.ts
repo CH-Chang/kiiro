@@ -38,10 +38,23 @@ const changesSchema = z.tuple([z.string(), fieldsSchema]);
 const ledgerChangesSchema = z.tuple([
   z.string(),
   z.strictObject({
+    name: z.string().max(500).optional(),
+    statementDay: z.number().nullable().optional(),
     ignoreRewards: z.boolean().optional(),
     ignoredRules: z.array(z.string().min(1).max(401)).max(500).optional(),
   }),
 ]);
+
+export const mergeLedger = (
+  current: LedgerView,
+  changes: { name?: string; statementDay?: number | null; ignoreRewards?: boolean; ignoredRules?: string[] },
+) => ({
+  name: changes.name ?? current.name,
+  shared: current.shared,
+  statementDay: changes.statementDay === undefined ? current.statementDay : changes.statementDay,
+  ignoreRewards: changes.ignoreRewards ?? current.ignoreRewards,
+  ignoredRules: changes.ignoredRules ?? current.ignoredRules,
+});
 
 const isAllowed = (group: string, method: string) =>
   Object.hasOwn(allowed, group) && (allowed[group as keyof Gateway] as string[]).includes(method);
@@ -72,16 +85,7 @@ export function createAgentRoutes({ grants, sessionSecret, createCode, authentic
     const [ledgerId, changes] = update.data;
     const ledger = (await listLedgers(userId)).find(({ id }) => id === ledgerId);
     if (!ledger) return null;
-    return [
-      ledgerId,
-      {
-        name: ledger.name,
-        shared: ledger.shared,
-        statementDay: ledger.statementDay,
-        ignoreRewards: changes.ignoreRewards ?? ledger.ignoreRewards,
-        ignoredRules: changes.ignoredRules ?? ledger.ignoredRules,
-      },
-    ];
+    return [ledgerId, mergeLedger(ledger, changes)];
   }
 
   app.post('/agents/request', async (c) => {

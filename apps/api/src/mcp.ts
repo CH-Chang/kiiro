@@ -1,7 +1,7 @@
 import { DomainError, type Gateway } from '@kiiro/core';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { hiddenFields, mergeCard } from './agents.js';
+import { hiddenFields, mergeCard, mergeLedger } from './agents.js';
 import { card, date, id, ids, purchase, text } from './procedures.js';
 
 const instructions = `KIIRO 是記帳與台灣信用卡回饋計算工具。
@@ -158,28 +158,26 @@ export function createMcp({ openGateway, readGuide }: McpOptions) {
       (input) => respond(() => gateway.cards.create({ ...input, imageUrl: null })),
     );
     server.registerTool(
-      'update_ledger_rewards',
+      'update_ledger',
       {
-        title: '修改帳本忽略回饋設定',
-        description: '只修改帳本的 ignoreRewards 或 ignoredRules(cardId:* 或 cardId:ruleId),不會變更名稱、共用狀態或結算日。ignoredRules 會整組取代,必須包含要保留的項目',
+        title: '修改帳本',
+        description: '修改帳本設定(name、statementDay、ignoreRewards、ignoredRules),沒有提供的欄位維持原樣;不可變更 shared 共用狀態。ignoredRules 會整組取代,必須包含要保留的項目',
         inputSchema: z.object({
           ledgerId: id.describe('帳本 id'),
-          ignoreRewards: z.boolean().optional(),
-          ignoredRules: z.array(z.string().min(1).max(401)).max(500).optional(),
+          changes: z.strictObject({
+            name: text.optional(),
+            statementDay: z.number().nullable().optional(),
+            ignoreRewards: z.boolean().optional(),
+            ignoredRules: z.array(z.string().min(1).max(401)).max(500).optional(),
+          }),
         }),
         annotations: changes,
       },
-      ({ ledgerId, ...changes }) =>
+      ({ ledgerId, changes }) =>
         respond(async () => {
           const current = (await gateway.ledgers.list()).find((item) => item.id === ledgerId);
           if (!current) throw new DomainError('not-found', '找不到此帳本');
-          return gateway.ledgers.update(ledgerId, {
-            name: current.name,
-            shared: current.shared,
-            statementDay: current.statementDay,
-            ignoreRewards: changes.ignoreRewards ?? current.ignoreRewards,
-            ignoredRules: changes.ignoredRules ?? current.ignoredRules,
-          });
+          return gateway.ledgers.update(ledgerId, mergeLedger(current, changes));
         }),
     );
     server.registerTool(

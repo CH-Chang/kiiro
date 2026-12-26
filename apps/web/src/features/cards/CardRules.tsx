@@ -1,4 +1,4 @@
-import type { Card, CardInput, RewardRule } from '@kiiro/core';
+import type { Card, CardInput, IsoDate, RewardRule } from '@kiiro/core';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useAction, useCategories, useChannels, usePaymentTools } from '../../shared/queries.js';
@@ -17,7 +17,22 @@ import { describeCap } from './rule-text.js';
 import { RuleDialog } from './RuleDialog.js';
 import { RuleList } from './RuleList.js';
 
-type OpenDialog = { type: 'edit' | 'join' | 'delete' | 'recalculate' } | { type: 'rule'; rule?: RewardRule } | null;
+type OpenDialog =
+  | { type: 'edit' | 'join' | 'delete' }
+  | { type: 'recalculate'; defaultFrom?: IsoDate; message?: string }
+  | { type: 'rule'; rule?: RewardRule }
+  | null;
+
+const earliestChangedStart = (before: Card, after: Card): IsoDate | undefined => {
+  const previous = new Map(before.rules.map((rule) => [rule.id, JSON.stringify(rule)]));
+  const next = new Map(after.rules.map((rule) => [rule.id, JSON.stringify(rule)]));
+  const changed = [
+    ...after.rules.filter((rule) => previous.get(rule.id) !== next.get(rule.id)),
+    ...before.rules.filter((rule) => !next.has(rule.id)),
+  ];
+  const dates = changed.flatMap((rule) => rule.startDate ?? []).sort();
+  return dates[0];
+};
 
 export function CardRules({ card }: { card: Card }) {
   const navigate = useNavigate();
@@ -26,10 +41,26 @@ export function CardRules({ card }: { card: Card }) {
   const { data: categories = [] } = useCategories();
   const { data: tools = [] } = usePaymentTools();
   const close = () => setDialog(null);
-  const saving = useAction(async (api, input: CardInput) => {
-    const saved = await api.cards.update(card.id, input);
-    if (!keepsConditions(input.rules, saved.rules)) throw new Error('伺服器版本過舊,部分條件沒有儲存。請更新伺服器。');
-  }, close);
+  const saving = useAction(
+    async (api, input: CardInput) => {
+      const saved = await api.cards.update(card.id, input);
+      if (!keepsConditions(input.rules, saved.rules)) throw new Error('伺服器版本過舊,部分條件沒有儲存。請更新伺服器。');
+      return saved;
+    },
+    (saved) => {
+      const affected =
+        saved.owned &&
+        (JSON.stringify(card.rules) !== JSON.stringify(saved.rules) ||
+          JSON.stringify(card.caps) !== JSON.stringify(saved.caps) ||
+          card.planPolicy !== saved.planPolicy);
+      if (!affected) return close();
+      setDialog({
+        type: 'recalculate',
+        defaultFrom: earliestChangedStart(card, saved),
+        message: '規則已更新,是否立即重算這張卡從這天起已記錄的支出?',
+      });
+    },
+  );
   const removing = useAction((api) => api.cards.delete(card.id));
 
   return (
@@ -106,7 +137,14 @@ export function CardRules({ card }: { card: Card }) {
           onSave={saving.mutate}
         />
       )}
-      {dialog?.type === 'recalculate' && <RecalculateDialog card={card} onClose={close} />}
+      {dialog?.type === 'recalculate' && (
+        <RecalculateDialog
+          card={card}
+          defaultFrom={dialog.defaultFrom}
+          message={dialog.message}
+          onClose={close}
+        />
+      )}
       {dialog?.type === 'delete' && (
         <FormDialog
           title={`刪除${kindNames[card.kind]}與規則`}

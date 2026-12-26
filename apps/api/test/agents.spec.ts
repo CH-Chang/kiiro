@@ -94,7 +94,9 @@ it('connects an agent after approval, limits what it can do and stops when revok
   const ledgerInput = join(home, 'ledger.json');
   await writeFile(ledgerInput, JSON.stringify([homeLedger.id, { ignoredRules: ['card-1:*'] }]));
   expect(await read('ledgers', 'update', ledgerInput)).toMatchObject({ name: '家', shared: true, ignoredRules: ['card-1:*'] });
-  await writeFile(ledgerInput, JSON.stringify([homeLedger.id, { name: '偷改名稱' }]));
+  await writeFile(ledgerInput, JSON.stringify([homeLedger.id, { name: '新家用', statementDay: 15 }]));
+  expect(await read('ledgers', 'update', ledgerInput)).toMatchObject({ name: '新家用', shared: true, statementDay: 15, ignoredRules: ['card-1:*'] });
+  await writeFile(ledgerInput, JSON.stringify([homeLedger.id, { shared: false }]));
   expect((await run('ledgers', 'update', ledgerInput)).output).toContain('不允許修改');
 
   const input = join(home, 'purchase.json');

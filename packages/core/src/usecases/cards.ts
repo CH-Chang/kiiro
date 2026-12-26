@@ -54,6 +54,22 @@ export const createCardUsecases = ({ store, createId }: Dependencies) => ({
   async delete(userId: string, cardId: string): Promise<void> {
     const card = requireOwned(await store.cards.get(cardId), userId, '卡片');
     const used = await store.transactions.find({ where: { cardId }, limit: 1 });
-    await store.commit([used.length ? save('cards', { ...card, archived: true }) : remove('cards', cardId)]);
+    if (used.length) {
+      await store.commit([save('cards', { ...card, archived: true })]);
+      return;
+    }
+    const memberships = await store.memberships.find({ where: { userId } });
+    const ledgerIds = memberships.map((item) => item.ledgerId);
+    const ledgers = ledgerIds.length ? await store.ledgers.find({ where: { id: ledgerIds } }) : [];
+    const prefix = `${cardId}:`;
+    const cleaned = ledgers
+      .filter((ledger) => ledger.ignoredRules.some((key) => key.startsWith(prefix)))
+      .map((ledger) =>
+        save('ledgers', {
+          ...ledger,
+          ignoredRules: ledger.ignoredRules.filter((key) => !key.startsWith(prefix)),
+        }),
+      );
+    await store.commit([remove('cards', cardId), ...cleaned]);
   },
 });

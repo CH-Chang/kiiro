@@ -196,8 +196,23 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
   const ignoredLedgers = selectedLedgers.filter(
     (ledger) => ledger.ignoreRewards || (cardId !== null && ledger.ignoredRules.includes(ignoredCardKey(cardId))),
   );
-  const rewardNotice = ignoredLedgers.length
-    ? `${ignoredLedgers.map((ledger) => `「${ledger.name}」`).join('、')}已忽略回饋,報表不扣除回饋,仍會計入卡片額度。`
+  const partialIgnoredLedgers = selectedLedgers.filter(
+    (ledger) =>
+      cardId !== null &&
+      !ledger.ignoreRewards &&
+      !ledger.ignoredRules.includes(ignoredCardKey(cardId)) &&
+      ledger.ignoredRules.some((key) => key.startsWith(`${cardId}:`)),
+  );
+  const noticeParts = [
+    ignoredLedgers.length
+      ? `${ignoredLedgers.map((ledger) => `「${ledger.name}」`).join('、')}已忽略回饋`
+      : null,
+    partialIgnoredLedgers.length
+      ? `${partialIgnoredLedgers.map((ledger) => `「${ledger.name}」`).join('、')}已關閉此卡部分回饋規則`
+      : null,
+  ].filter(Boolean);
+  const rewardNotice = noticeParts.length
+    ? `${noticeParts.join('；')},報表不扣除對應回饋,仍會計入卡片額度。`
     : null;
   const isRuleIgnored = (targetCardId: string, ruleId: string) =>
     selectedLedgers.some(

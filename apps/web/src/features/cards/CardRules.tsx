@@ -28,7 +28,7 @@ const earliestChangedStart = (before: Card, after: Card): IsoDate | undefined =>
   const next = new Map(after.rules.map((rule) => [rule.id, JSON.stringify(rule)]));
   const changed = [
     ...after.rules.filter((rule) => previous.get(rule.id) !== next.get(rule.id)),
-    ...before.rules.filter((rule) => !next.has(rule.id)),
+    ...before.rules.filter((rule) => next.get(rule.id) !== previous.get(rule.id)),
   ];
   const dates = changed.flatMap((rule) => rule.startDate ?? []).sort();
   return dates[0];

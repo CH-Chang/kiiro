@@ -48,6 +48,7 @@ Worker 與 Docker 都支援;Worker 仍需要 D1 防止請求重送。把試算�
 |---|---|---|
 | `pages.yml` | 推送 `master` 的網頁改動,或手動 | 發佈到 GitHub Pages |
 | `apk.yml` | 推送 `v*` 標籤,或手動 | 正式簽章的 APK,發佈到 Releases;手動執行時需填版本號,例如 `v1.1.1` |
+| `worker.yml` | 推送 `v*` 標籤,或手動 | 建置網頁、套用 D1 migrations 並部署到 Cloudflare Worker |
 
 先在 repo 的 Settings → Pages 把來源設為 GitHub Actions。
 
@@ -55,6 +56,7 @@ Worker 與 Docker 都支援;Worker 仍需要 D1 防止請求重送。把試算�
 |---|---|---|
 | `ANDROID_KEYSTORE_BASE64` | Secret | PKCS12 金鑰的 Base64,別名 `kiiro` |
 | `ANDROID_KEYSTORE_PASSWORD` | Secret | 金鑰密碼 |
+| `CLOUDFLARE_API_TOKEN` | Secret | Cloudflare API Token(需具備 Workers Scripts: Edit、D1: Edit、Account Settings: Read) |
 | `GOOGLE_CLIENT_ID` | Variable | 網頁類型的 OAuth 用戶端 ID |
 | `API_URL` | Variable | 預先填入的伺服器網址,可省略 |
 

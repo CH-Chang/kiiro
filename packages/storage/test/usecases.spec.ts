@@ -346,6 +346,16 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
         `${card.id}:*`,
         `${multiRuleCard.id}:bonus`,
       ]);
+
+      const unusedCard = await app.cards.create(alice, cardInput({ name: '未使用卡' }));
+      await app.ledgers.update(alice, ignored.id, {
+        name: '家庭',
+        shared: false,
+        statementDay: null,
+        ignoredRules: [`${card.id}:*`, `${unusedCard.id}:*`, `${unusedCard.id}:r1`],
+      });
+      await app.cards.delete(alice, unusedCard.id);
+      expect((await app.ledgers.list(alice)).find((item) => item.id === ignored.id)?.ignoredRules).toEqual([`${card.id}:*`]);
     });
 
     it("rejects other people's cards, transactions and ledgers", async () => {

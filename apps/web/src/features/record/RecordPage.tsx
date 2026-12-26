@@ -1,7 +1,7 @@
 import { addDays, postingDate, sourcesOf, statementKey, todayInTaipei, type Card, type Channel, type LedgerView, type PaymentTool, type TransactionInput } from '@kiiro/core';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
-import { Trash2 } from '../../shared/ui/icons.js';
+import { Plus, Trash2 } from '../../shared/ui/icons.js';
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { formatAmount, formatDay } from '../../shared/format.js';
 import { useAction, useCards, useChannels, useCurrentLedger, useEntries, useLedgers, usePaymentTools } from '../../shared/queries.js';
@@ -17,11 +17,13 @@ import { FlapAmount } from '../../shared/ui/FlapAmount.js';
 import { Page, Panel } from '../../shared/ui/Page.js';
 import { balanceSource, usePreferences } from '../../stores/preferences.js';
 import { useSignedIn } from '../../stores/session.js';
+import { ChannelDialog } from '../channels/ChannelDialog.js';
 import { rememberVisit } from '../nearby/remember-visit.js';
 import { useNearbyChannels } from '../nearby/use-nearby-channels.js';
 import { AmountWheel } from './AmountWheel.js';
 import { CardRanking } from './CardRanking.js';
 import { ChannelField } from './ChannelField.js';
+import { PaymentToolDialog } from './PaymentToolDialog.js';
 import { historyDays, rankCards, rankChannels } from './shortlist.js';
 
 const route = getRouteApi('/record');
@@ -137,6 +139,7 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
   const [form, setForm] = useState(initial);
   const [amount, setAmount] = useState(initial.amount ? String(initial.amount) : '');
   const [deleting, setDeleting] = useState(false);
+  const [adding, setAdding] = useState<'channel' | 'tool' | null>(null);
   const amountId = useId();
   const postedId = useId();
   const dateId = useId();
@@ -237,6 +240,7 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
               selectedId={form.channelId}
               fromGoogle={fromGoogle}
               onSelect={(channelId) => update({ channelId })}
+              onAdd={() => setAdding('channel')}
             />
           </Row>
           <Row label="付款">
@@ -247,6 +251,10 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
               value={[form.paymentToolId]}
               onChange={([paymentToolId]) => update({ paymentToolId })}
             />
+            <Button variant="quiet" className="mt-2" onClick={() => setAdding('tool')}>
+              <Plus size={16} aria-hidden />
+              新增付款方式
+            </Button>
             {cardId && (
               <CheckField label="海外消費" checked={form.overseas} onChange={(event) => update({ overseas: event.target.checked })} />
             )}
@@ -322,6 +330,24 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
           </div>
         </div>
       </form>
+      {adding === 'channel' && (
+        <ChannelDialog
+          onClose={() => setAdding(null)}
+          onSaved={({ id }) => {
+            update({ channelId: id });
+            setAdding(null);
+          }}
+        />
+      )}
+      {adding === 'tool' && (
+        <PaymentToolDialog
+          onClose={() => setAdding(null)}
+          onSaved={({ id }) => {
+            update({ paymentToolId: id });
+            setAdding(null);
+          }}
+        />
+      )}
       {deleting && (
         <FormDialog
           title="刪除這筆支出"

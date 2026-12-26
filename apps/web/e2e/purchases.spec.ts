@@ -1,7 +1,7 @@
 import { addDays, monthKey, statementKey, todayInTaipei } from '@kiiro/core';
 import { expect } from '@playwright/test';
 import { formatDay } from '../src/shared/format.js';
-import { callApi, cardWithRule, savePurchase, test } from './helpers.js';
+import { callApi, cardWithRule, pick, savePurchase, test } from './helpers.js';
 
 test('pays from a linked account or a plain balance', async ({ page }) => {
   const account = cardWithRule('隨行帳戶', { rate: 2, match: { paymentToolIds: ['ipass-money'] } });
@@ -87,4 +87,31 @@ test('totals the report by bank, card, payment tool and category', async ({ page
   await expect(row('依付款方式', '現金')).toContainText('$300');
   await expect(row('依類別', '餐飲美食')).toContainText('$1,000');
   await expect(row('依類別', '未分類')).toContainText('$300');
+});
+
+test('adds a store and a payment method while recording and combines the rewards', async ({ page }) => {
+  const rule = (id: string, rate: number, match = {}) => ({ id, name: id, rate, unit: 'cash', unitValue: 1, stackGroup: id, match });
+  const rules = [rule('基本', 0.88), rule('餐飲', 3, { categoryIds: ['dining'] }), rule('自動扣繳', 1)];
+  await callApi(page, 'cards/create', [{ ...cardWithRule('聚餐卡', {}), rules }]);
+  await page.goto('/record');
+  await page.getByLabel('金額', { exact: true }).fill('10000');
+
+  await page.getByRole('button', { name: '新增通路' }).click();
+  const channel = page.getByRole('dialog', { name: '新增通路' });
+  await channel.getByLabel('通路名稱').fill('巷口火鍋');
+  await pick(page, channel.getByLabel('類別'), '餐飲美食');
+  await channel.getByRole('button', { name: '儲存' }).click();
+  await expect(page.getByRole('radio', { name: '巷口火鍋' })).toBeChecked();
+
+  await page.getByRole('button', { name: '新增付款方式' }).click();
+  const tool = page.getByRole('dialog', { name: '新增付款方式' });
+  await tool.getByLabel('名稱').fill('校園支付');
+  await tool.getByRole('button', { name: '新增', exact: true }).click();
+  await expect(page.getByRole('radio', { name: '校園支付' })).toBeChecked();
+
+  await page.getByText('瘋Pay', { exact: true }).click();
+  await expect(page.getByText('$9,512')).toBeVisible();
+  await page.getByLabel('備註').fill('聚餐');
+  await page.getByRole('button', { name: '儲存' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: '聚餐' })).toContainText('省 488');
 });

@@ -130,7 +130,7 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 
 ### 連結帳戶的付款方式
 
-iPASS MONEY、街口支付等連結銀行帳戶或使用儲值餘額時的回饋,用 `cards create` 新增一筆 `"kind": "account"`,`bankName` 填支付業者或銀行,`name` 填帳戶名稱,`statementDay` 填 `31`,`catalogId` 填 `null`。規則寫法與信用卡相同,並用 `match.paymentToolIds` 限定付款方式。帳戶沒有帳單,週期用 `month` 或 `campaign`。`apple-pay`、`google-pay`、`samsung-pay`、`physical-card`、`online-card` 只能用信用卡;`line-pay-money` 只能用帳戶。
+iPASS MONEY、街口支付等連結銀行帳戶或使用儲值餘額時的回饋,用 `cards create` 新增一筆 `"kind": "account"`,`bankName` 填支付業者或銀行,`name` 填帳戶名稱,`statementDay` 填 `31`,`catalogId` 填 `null`。規則寫法與信用卡相同,並用 `match.paymentToolIds` 限定付款方式。帳戶沒有帳單,週期用 `month` 或 `campaign`。`apple-pay`、`google-pay`、`samsung-pay`、`wow-pay`、`physical-card`、`online-card` 只能用信用卡;`line-pay-money` 只能用帳戶。
 
 ## 規則
 

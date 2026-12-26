@@ -1,4 +1,4 @@
-import { fallbackCategoryId, presetCategories, rulesForChannel, todayInTaipei, type Card, type Category, type Channel } from '@kiiro/core';
+import { presetCategories, rulesForChannel, todayInTaipei, type Card, type Category, type Channel } from '@kiiro/core';
 import { Link } from '@tanstack/react-router';
 import { Pencil, Plus, Trash2 } from '../../shared/ui/icons.js';
 import { useState } from 'react';
@@ -9,8 +9,9 @@ import { CategoryIcon, categoryIconNames } from '../../shared/ui/CategoryIcon.js
 import { Choice } from '../../shared/ui/Choice.js';
 import { Dialog, FormDialog } from '../../shared/ui/Dialog.js';
 import { EmptyState, ErrorNote, QueryView } from '../../shared/ui/Feedback.js';
-import { SelectField, TextField } from '../../shared/ui/Field.js';
+import { TextField } from '../../shared/ui/Field.js';
 import { Page } from '../../shared/ui/Page.js';
+import { ChannelDialog } from './ChannelDialog.js';
 import { ChannelGroups } from './ChannelGroups.js';
 
 type OpenDialog = { type: 'channel'; channel?: Channel } | { type: 'delete' | 'rewards'; channel: Channel } | { type: 'categories' } | null;
@@ -22,10 +23,6 @@ export function ChannelsPage() {
   const [search, setSearch] = useState('');
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const close = () => setDialog(null);
-  const saving = useAction(
-    (api, input: { id?: string; name: string; categoryId: string }) => api.channels.save(input),
-    close,
-  );
   const removing = useAction((api, id: string) => api.channels.delete(id), close);
 
   return (
@@ -77,14 +74,7 @@ export function ChannelsPage() {
       </QueryView>
 
       {dialog?.type === 'channel' && (
-        <ChannelDialog
-          channel={dialog.channel}
-          categories={categories}
-          busy={saving.isPending}
-          error={saving.error}
-          onClose={close}
-          onSave={saving.mutate}
-        />
+        <ChannelDialog channel={dialog.channel} onClose={close} onSaved={close} />
       )}
       {dialog?.type === 'rewards' && <RewardsDialog channel={dialog.channel} cards={cards} onClose={close} />}
       {dialog?.type === 'categories' && <CategoriesDialog categories={categories} onClose={close} />}
@@ -102,38 +92,6 @@ export function ChannelsPage() {
         </FormDialog>
       )}
     </Page>
-  );
-}
-
-interface ChannelDialogProps {
-  channel?: Channel;
-  categories: Category[];
-  busy: boolean;
-  error: Error | null;
-  onClose: () => void;
-  onSave: (input: { id?: string; name: string; categoryId: string }) => void;
-}
-
-function ChannelDialog({ channel, categories, busy, error, onClose, onSave }: ChannelDialogProps) {
-  const [name, setName] = useState(channel?.name ?? '');
-  const [categoryId, setCategoryId] = useState(channel?.categoryId ?? fallbackCategoryId);
-  return (
-    <FormDialog
-      title={channel ? '編輯通路' : '新增通路'}
-      submitLabel="儲存"
-      busy={busy}
-      error={error}
-      onClose={onClose}
-      onSubmit={() => onSave({ id: channel?.id, name, categoryId })}
-    >
-      <TextField label="通路名稱" required maxLength={50} value={name} onChange={(event) => setName(event.target.value)} />
-      <SelectField
-        label="類別"
-        options={categories.map(({ id, name }) => ({ value: id, label: name }))}
-        value={categoryId}
-        onChange={setCategoryId}
-      />
-    </FormDialog>
   );
 }
 

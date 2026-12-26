@@ -14,12 +14,13 @@ export const paymentTools = [
   { id: 'ipass-money', name: 'iPASS MONEY', needsCard: true },
   { id: 'line-pay-money', name: 'LINE Pay Money', needsCard: false },
   { id: 'pi-wallet', name: 'Pi 拍錢包', needsCard: true },
+  { id: 'wow-pay', name: '瘋Pay', needsCard: true },
   { id: 'physical-card', name: '實體信用卡', needsCard: true },
   { id: 'online-card', name: '網路刷卡', needsCard: true },
   { id: 'cash', name: '現金', needsCard: false },
 ] as const;
 
-const cardOnly = new Set(['apple-pay', 'google-pay', 'samsung-pay', 'physical-card', 'online-card']);
+const cardOnly = new Set(['apple-pay', 'google-pay', 'samsung-pay', 'wow-pay', 'physical-card', 'online-card']);
 
 export function sourcesOf({ id, needsCard }: Pick<PaymentTool, 'id' | 'needsCard'>): CardKind[] {
   if (id === 'line-pay-money') return ['account'];

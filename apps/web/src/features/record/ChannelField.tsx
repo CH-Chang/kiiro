@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useCategories } from '../../shared/queries.js';
 import { Button } from '../../shared/ui/Button.js';
 import { Choice } from '../../shared/ui/Choice.js';
+import { Plus } from '../../shared/ui/icons.js';
 import { ChannelPicker } from '../channels/ChannelPicker.js';
 import { shortlist } from './shortlist.js';
 
@@ -14,9 +15,10 @@ interface ChannelFieldProps {
   selectedId: string | null;
   fromGoogle: boolean;
   onSelect: (channelId: string | null) => void;
+  onAdd: () => void;
 }
 
-export function ChannelField({ channels, selectedId, fromGoogle, onSelect }: ChannelFieldProps) {
+export function ChannelField({ channels, selectedId, fromGoogle, onSelect, onAdd }: ChannelFieldProps) {
   const { data: categories = [] } = useCategories();
   const [picking, setPicking] = useState(false);
   return (
@@ -30,6 +32,10 @@ export function ChannelField({ channels, selectedId, fromGoogle, onSelect }: Cha
       />
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
         {channels.length > shortlistSize && <Button onClick={() => setPicking(true)}>全部 {channels.length} 個通路</Button>}
+        <Button variant="quiet" onClick={onAdd}>
+          <Plus size={16} aria-hidden />
+          新增通路
+        </Button>
         <Link to="/channels" className="py-1 text-xs text-muted underline">
           管理通路
         </Link>

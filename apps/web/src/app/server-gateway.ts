@@ -1,6 +1,7 @@
 import { createGateway, type User } from '@kiiro/core';
 import type { AuthenticationResponseJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { signRequest } from '@kiiro/core/signing';
+import { supportsPasskeys } from '../platform/passkeys.js';
 import { isStandalone } from '../platform/runtime.js';
 import { sessionCredentials, type CredentialStore, type IssuedCredentials } from '../platform/session-credentials.js';
 import { useConnection } from '../stores/connection.js';
@@ -18,6 +19,8 @@ export class RequestError extends Error {
 }
 
 const currentServer = () => (isStandalone ? useConnection.getState().serverUrl : '');
+
+export const serverHost = () => new URL(currentServer(), location.origin).hostname;
 
 interface Issuer {
   credentials: CredentialStore;
@@ -106,7 +109,7 @@ export async function startServerSession(credential: string): Promise<{ user: Us
   const server = currentServer();
   const result = await request<IssuedSession | { secondFactor: SecondFactor }>(server, 'session', {
     method: 'POST',
-    body: JSON.stringify({ credential, bearer: isStandalone, secondFactor: true }),
+    body: JSON.stringify({ credential, bearer: isStandalone, secondFactor: true, passkey: supportsPasskeys }),
   });
   return 'secondFactor' in result ? result : { user: await saveSession(result, server) };
 }

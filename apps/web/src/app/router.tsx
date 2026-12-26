@@ -84,6 +84,8 @@ const settingsRoute = createRoute({
   component: lazyRouteComponent(() => import('../features/settings/SettingsPage.js'), 'SettingsPage'),
 });
 
+const settingsSectionRoute = createRoute({ getParentRoute: () => settingsRoute, path: '$section' });
+
 const connectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/connect',
@@ -112,7 +114,7 @@ export const router = createRouter({
     ledgersRoute,
     reportRoute,
     channelsRoute,
-    settingsRoute,
+    settingsRoute.addChildren([settingsSectionRoute]),
     connectRoute,
     authorizeRoute,
   ]),

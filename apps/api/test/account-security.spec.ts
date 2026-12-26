@@ -1,10 +1,11 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac, generateKeyPairSync, sign } from 'node:crypto';
 import { importSigningKey, signRequest } from '@kiiro/core/signing';
 import { createMemoryStore } from '@kiiro/storage/memory';
 import { createMemoryAccountSecurity } from '@kiiro/storage/memory/account-security';
 import { createMemoryAgentGrants } from '@kiiro/storage/memory/agent-grants';
 import { createMemoryNonceGuard } from '@kiiro/storage/memory/nonce-guard';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { androidOrigin } from '../src/android-app.js';
 import { createApp } from '../src/app.js';
 import { findTotpStep } from '../src/totp.js';
 
@@ -60,6 +61,46 @@ const totp = (secret: string) => {
   return String((digest.readUInt32BE(digest[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 };
 
+const sha256 = (value: string | Buffer) => createHash('sha256').update(value).digest();
+
+function createAuthenticator(origin: string) {
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const { x, y } = publicKey.export({ format: 'jwk' });
+  const id = Buffer.from(crypto.randomUUID());
+  const cose = Buffer.concat([
+    Buffer.from('a5010203262001215820', 'hex'),
+    Buffer.from(x!, 'base64url'),
+    Buffer.from('225820', 'hex'),
+    Buffer.from(y!, 'base64url'),
+  ]);
+  const authenticatorData = (flags: number) => Buffer.concat([sha256('localhost'), Buffer.from([flags, 0, 0, 0, 0])]);
+  const clientData = (type: string, challenge: string) => Buffer.from(JSON.stringify({ type, challenge, origin }));
+  const respond = (response: Record<string, Buffer>) => ({
+    id: id.toString('base64url'),
+    rawId: id.toString('base64url'),
+    type: 'public-key',
+    clientExtensionResults: {},
+    response: Object.fromEntries(Object.entries(response).map(([key, value]) => [key, value.toString('base64url')])),
+  });
+  return {
+    create(challenge: string) {
+      const data = Buffer.concat([authenticatorData(0x45), Buffer.alloc(16), Buffer.from([0, id.length]), id, cose]);
+      const attestationObject = Buffer.concat([
+        Buffer.from('a363666d74646e6f6e656761747453746d74a068617574684461746158', 'hex'),
+        Buffer.from([data.length]),
+        data,
+      ]);
+      return respond({ clientDataJSON: clientData('webauthn.create', challenge), attestationObject });
+    },
+    get(challenge: string) {
+      const clientDataJSON = clientData('webauthn.get', challenge);
+      const data = authenticatorData(0x05);
+      const signature = sign('sha256', Buffer.concat([data, sha256(clientDataJSON)]), privateKey);
+      return respond({ clientDataJSON, authenticatorData: data, signature });
+    },
+  };
+}
+
 async function enable(name: string) {
   const alice = caller(await (await signIn(name)).json());
   const { secret, setup } = await (await alice('security/totp/begin')).json();
@@ -79,7 +120,7 @@ it('matches the RFC 6238 test vector', async () => {
 
 it('asks for a code once two-step sign-in is on', async () => {
   const { alice, secret, recoveryCodes } = await enable('alice');
-  expect(await (await alice('security/status')).json()).toMatchObject({ enabled: true, recoveryCodes: 8, passkeys: [], canAddPasskey: false });
+  expect(await (await alice('security/status')).json()).toMatchObject({ enabled: true, recoveryCodes: 8, passkeys: [], canAddPasskey: true });
   expect((await signIn('alice', false)).status).toBe(403);
 
   const pending = await (await signIn('alice')).json();
@@ -124,6 +165,35 @@ it('needs a code to turn two-step sign-in off or add a passkey', async () => {
   wait(30);
   expect((await alice('security/totp/disable', { code: totp(secret) })).status).toBe(200);
   expect(await (await signIn('alice')).json()).toHaveProperty('user');
+});
+
+it('signs in with a passkey created in the Android app', async () => {
+  const { alice, secret } = await enable('alice');
+  const add = async (origin: string) => {
+    wait(30);
+    const { options, setup } = await (await alice('security/passkeys/begin', { code: totp(secret) })).json();
+    const authenticator = createAuthenticator(origin);
+    const response = authenticator.create(options.challenge);
+    return { authenticator, status: (await alice('security/passkeys/finish', { setup, name: '手機', response })).status };
+  };
+  expect((await add('android:apk-key-hash:other')).status).toBe(400);
+  const { authenticator, status } = await add(androidOrigin);
+  expect(status).toBe(200);
+
+  const start = async (passkey: boolean) =>
+    (await (await post('session', { credential: 'alice', bearer: true, secondFactor: true, passkey })).json()).secondFactor;
+  expect((await start(false)).passkey).toBeNull();
+  const { token, passkey } = await start(true);
+  const answer = { token, passkey: authenticator.get(passkey.challenge) };
+  const verified = await (await post('session/verify', answer)).json();
+  expect((await caller(verified)('cards/list', [])).status).toBe(200);
+  expect((await post('session/verify', answer)).status).toBe(400);
+});
+
+it('tells Android which app may use its passkeys', async () => {
+  const [{ target }] = await (await app.request('/.well-known/assetlinks.json')).json();
+  expect(target.package_name).toBe('app.kiiro.ledger');
+  expect(target.sha256_cert_fingerprints[0]).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
 });
 
 it('needs a recent sign-in to turn two-step sign-in on', async () => {

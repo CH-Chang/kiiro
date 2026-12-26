@@ -59,7 +59,7 @@ test('approves an MCP client through OAuth and disconnects it', async ({ page })
     });
   expect((await listTools()).status()).toBe(200);
 
-  await page.goto('/settings');
+  await page.goto('/settings/ai');
   const disconnect = page.getByRole('button', { name: '中斷 測試連接器' });
   await disconnect.click();
   await expect(disconnect).toHaveCount(0);

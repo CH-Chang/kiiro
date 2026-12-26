@@ -1,10 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { isNative } from '../../platform/native-plugins.js';
 import { Button, IconButton } from '../../shared/ui/Button.js';
 import { ErrorNote, QueryView } from '../../shared/ui/Feedback.js';
 import { Check, Copy, Trash2 } from '../../shared/ui/icons.js';
 import { Panel } from '../../shared/ui/Page.js';
-import { useSignedIn } from '../../stores/session.js';
 import { createPrompt, listAgents, mcpUrl, revokeAgent } from './agents.js';
 
 const dateFormat = new Intl.DateTimeFormat('zh-TW', { dateStyle: 'medium' });
@@ -13,16 +11,13 @@ const copyText = (text: string) =>
   navigator.clipboard.writeText(text).catch(() => Promise.reject(new Error('無法複製,請允許使用剪貼簿')));
 
 export function AgentsPanel() {
-  const { source } = useSignedIn();
   const client = useQueryClient();
-  const available = source === 'server' && !isNative;
-  const agents = useQuery({ queryKey: ['agents'], queryFn: listAgents, enabled: available });
+  const agents = useQuery({ queryKey: ['agents'], queryFn: listAgents });
   const copying = useMutation({ mutationFn: copyText });
   const revoking = useMutation({
     mutationFn: revokeAgent,
     onSuccess: () => client.invalidateQueries({ queryKey: ['agents'] }),
   });
-  if (!available) return null;
 
   const copyButton = (content: string, label: string) => {
     const copied = copying.isSuccess && copying.variables === content;
@@ -34,7 +29,7 @@ export function AgentsPanel() {
     );
   };
   return (
-    <Panel title="AI 助理">
+    <Panel title="連接 AI">
       <div className="space-y-4 text-sm">
         <p className="text-muted">AI 可以上網查活動後替你設定卡片回饋,也可以查帳、比較刷哪張卡和記帳。不能刪除帳目與卡片。</p>
         <div className="space-y-2">

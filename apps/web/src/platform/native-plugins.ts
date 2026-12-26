@@ -13,6 +13,11 @@ interface GoogleAuthPlugin {
   signOut(): Promise<void>;
 }
 
+interface PasskeyPlugin {
+  create(options: { options: string }): Promise<{ response: string }>;
+  get(options: { options: string }): Promise<{ response: string }>;
+}
+
 export interface PaymentPatterns {
   includePattern: string;
   excludePattern: string;
@@ -66,6 +71,7 @@ export interface AppUpdatePlugin {
 export const isNative = Capacitor.isNativePlatform();
 export const SecureStorage = registerPlugin<SecureStoragePlugin>('SecureStorage');
 export const GoogleAuth = registerPlugin<GoogleAuthPlugin>('GoogleAuth');
+export const Passkey = registerPlugin<PasskeyPlugin>('Passkey');
 export const AppUpdate = registerPlugin<AppUpdatePlugin>('AppUpdate');
 export const PaymentNotifications = registerPlugin<PaymentNotificationsPlugin>('PaymentNotifications', {
   web: () => import('./payment-notifications-web.js').then((module) => module.webPaymentNotifications),

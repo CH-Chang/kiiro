@@ -1,6 +1,6 @@
 import { expect, test as nativeTest, type Page } from '@playwright/test';
 import { fakeGoogle } from './fake-google.js';
-import { nav, test } from './helpers.js';
+import { openSettings, test } from './helpers.js';
 
 const releaseUrl = 'https://api.github.com/repos/CH-Chang/kiiro/releases/latest';
 const apkUrl = 'https://github.com/CH-Chang/kiiro/releases/download/v1.0.5/kiiro-v1.0.5.apk';
@@ -150,8 +150,8 @@ const mockAndroid = async (page: Page, version: string, credential = 'android-us
   }, { installedVersion: version, userCredential: credential });
 };
 
-test('shows the app version at the bottom of settings without update button on web', async ({ page }) => {
-  await nav(page, '設定');
+test('shows the app version in settings without update button on web', async ({ page }) => {
+  await openSettings(page, '關於');
   await expect(page.getByText(/^版本 v\d+\.\d+\.\d+/)).toBeVisible();
   await expect(page.getByRole('button', { name: '檢查更新' })).toHaveCount(0);
 });
@@ -219,7 +219,7 @@ nativeTest('checks for updates manually from Android settings', async ({ page })
   await page.getByRole('button', { name: '使用 Google 登入' }).click();
   await expect(page.getByRole('button', { name: '今天' })).toBeVisible();
 
-  await nav(page, '設定');
+  await openSettings(page, '關於');
   await expect(page.getByText('版本 v1.0.5')).toBeVisible();
 
   await page.getByRole('button', { name: '檢查更新' }).click();

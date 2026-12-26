@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { fetchConfig } from '../../app/server-gateway.js';
+import { fetchConfig, serverHost } from '../../app/server-gateway.js';
 import { signOut } from '../../app/sign-out.js';
-import { isStandalone } from '../../platform/runtime.js';
+import { supportsPasskeys } from '../../platform/passkeys.js';
 import { Button, IconButton } from '../../shared/ui/Button.js';
 import { FormDialog } from '../../shared/ui/Dialog.js';
 import { ErrorNote, QueryView } from '../../shared/ui/Feedback.js';
@@ -107,9 +107,9 @@ export function AccountSecurityPanel() {
                     ))}
                   </ul>
                 )}
-                {isStandalone && <p className="text-muted">Passkey 只能在瀏覽器使用。請打開伺服器網址,到設定的「帳號安全」新增。</p>}
+                {!supportsPasskeys && <p className="text-muted">這裡不能使用 Passkey,請改用 KIIRO App 或直接打開伺服器網址。</p>}
                 <div className="flex flex-wrap gap-2">
-                  {canAddPasskey && 'PublicKeyCredential' in window && <Button onClick={() => open('passkey')}>新增 Passkey</Button>}
+                  {canAddPasskey && supportsPasskeys && <Button onClick={() => open('passkey')}>新增 Passkey</Button>}
                   <Button onClick={() => open('renew')}>更換備用碼</Button>
                   <Button variant="danger" onClick={() => open('disable')}>
                     關閉兩步驟驗證
@@ -151,7 +151,7 @@ export function AccountSecurityPanel() {
           }}
         >
           <p className="text-sm">{actions[action].description}</p>
-          {action === 'disable' && !isStandalone && status.data?.passkeys.some(({ rpId }) => rpId === location.hostname) && (
+          {action === 'disable' && supportsPasskeys && status.data?.passkeys.some(({ rpId }) => rpId === serverHost()) && (
             <Button
               onClick={() => {
                 confirming.reset();

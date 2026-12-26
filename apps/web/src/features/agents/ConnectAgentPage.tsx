@@ -36,7 +36,7 @@ export function ConnectAgentPage() {
     return (
       <Page title="已同意連線">
         <EmptyState title="回到 AI 繼續,幾秒後就會完成。可以關閉這個頁面。">
-          <Link to="/settings" className={buttonClass()}>
+          <Link to="/settings/$section" params={{ section: 'ai' }} className={buttonClass()}>
             管理 AI 助理
           </Link>
         </EmptyState>

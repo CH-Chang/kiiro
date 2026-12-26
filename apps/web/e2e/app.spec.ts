@@ -116,11 +116,12 @@ test('reports failures instead of showing empty data', async ({ page }) => {
 });
 
 test('dark mode persists and signing out clears the session', async ({ page }) => {
-  await page.goto('/settings');
+  await page.goto('/settings/appearance');
   await page.getByText('深色', { exact: true }).click();
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.reload();
   await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.goto('/settings/account');
   await page.getByRole('button', { name: '登出', exact: true }).click();
   await expect(page.getByRole('heading', { name: /留白生活/ })).toBeVisible();
   await page.reload();
@@ -141,7 +142,7 @@ test('keeps working when the device clock is wrong', async ({ page }) => {
 });
 
 test('tests notification patterns in the browser', async ({ page }) => {
-  await page.goto('/settings');
+  await page.goto('/settings/notifications');
   await page.getByRole('button', { name: '編輯 LINE Pay', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('測試通知內容').fill('付款完成\n商店:街角超商\nNT$1,185');
@@ -195,7 +196,7 @@ test('suggests a visited store only when nearby', async ({ page, context }) => {
   const shop = { latitude: 25.04, longitude: 121.56 };
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ ...shop, accuracy: 20 });
-  await page.goto('/settings');
+  await page.goto('/settings/recording');
   await page.getByLabel('用位置推薦').click();
   await expect(page.getByLabel('用位置推薦')).toBeChecked();
   await page.evaluate(
@@ -240,7 +241,7 @@ test('offers a habitual purchase once a day', async ({ page }) => {
 test('idle motion can be turned off', async ({ page }) => {
   const paper = page.locator('.drift');
   await expect(paper).toHaveCSS('display', 'block');
-  await page.goto('/settings');
+  await page.goto('/settings/appearance');
   await page.getByLabel('停下來時也有動畫').uncheck();
   await expect(paper).toHaveCSS('display', 'none');
   await page.reload();
@@ -250,7 +251,7 @@ test('idle motion can be turned off', async ({ page }) => {
 test('fits the viewport on every page', async ({ page }, { project }) => {
   await recordCash(page, '1234567', '很長的備註'.repeat(20));
   await addCard(page, thisMonthExpiry());
-  const paths = ['/calendar', '/record', '/cards', '/cards/rules', '/ledgers', '/channels', '/settings', new URL(page.url()).pathname];
+  const paths = ['/calendar', '/record', '/cards', '/cards/rules', '/ledgers', '/channels', '/settings', '/settings/security', '/settings/recording', '/settings/notifications', new URL(page.url()).pathname];
   for (const path of paths) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -295,7 +296,7 @@ test('custom select and date picker work from the keyboard', async ({ page }) =>
 });
 
 test('unlocks a monthly requirement and recalculates saved purchases', async ({ page }) => {
-  await page.goto('/settings');
+  await page.goto('/settings/recording');
   await page.getByLabel('名稱', { exact: true }).fill('校園支付');
   await page.getByRole('button', { name: '新增', exact: true }).click();
   await expect(page.getByRole('button', { name: '刪除 校園支付' })).toBeVisible();

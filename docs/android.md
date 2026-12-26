@@ -11,7 +11,7 @@ cd apps/web && npx cap sync android && npx cap open android
 
 ## 連線方式
 
-第一次開啟時選擇「連線到伺服器」並填入網址,或選擇「Google Drive」。伺服器必須使用 HTTPS。之後可在「設定 → 連線方式」更換。建置時設定 `VITE_API_URL` 可預先填入網址。
+第一次開啟時選擇「連線到伺服器」並填入網址,或選擇「Google Drive」。伺服器必須使用 HTTPS。之後可在「設定 → 帳號」更換。建置時設定 `VITE_API_URL` 可預先填入網址。
 
 ## 權限
 
@@ -27,7 +27,11 @@ cd apps/web && npx cap sync android && npx cap open android
 
 ## App 鎖與截圖
 
-在「設定 → App 鎖與截圖」啟用後,開啟 App 或離開超過 1 分鐘需要以指紋、臉部辨識或手機的螢幕鎖定解鎖。同一處可以關閉「允許螢幕截圖」。
+在「設定 → 安全與隱私」啟用後,開啟 App 或離開超過 1 分鐘需要以指紋、臉部辨識或手機的螢幕鎖定解鎖。同一處可以關閉「允許螢幕截圖」。
+
+## Passkey
+
+「設定 → 安全與隱私」開啟兩步驟驗證後可新增 Passkey,需要 Android 9 以上。伺服器在 `/.well-known/assetlinks.json` 公布可使用 Passkey 的 App;自行簽章時,把 `apps/api/src/android-app.ts` 的指紋換成自己憑證的 SHA-256。
 
 ## Google 登入
 

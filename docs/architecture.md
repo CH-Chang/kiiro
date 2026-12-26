@@ -52,6 +52,6 @@ AI 助理以裝置授權流程連線:AI 取得代碼並打開瀏覽器,使用者
 
 共用帳本的邀請要對方同意後才生效。成員被移除或改為只能查看後,不能再修改記在該帳本的帳目。
 
-兩步驟驗證為選用,以驗證器 App(TOTP)為主,開啟後可再加 Passkey。TOTP 金鑰以 `SESSION_SECRET` 加密,備用碼只存雜湊值;15 分鐘內輸入錯誤 5 次會暫停驗證。Passkey 綁定網域,App 與 GitHub Pages 版只能用驗證碼。「登出所有裝置」會讓先前簽發的登入憑證全部失效,並中斷所有 AI 連線。程式在 `apps/api/src/account-security.ts`。
+兩步驟驗證為選用,以驗證器 App(TOTP)為主,開啟後可再加 Passkey。TOTP 金鑰以 `SESSION_SECRET` 加密,備用碼只存雜湊值;15 分鐘內輸入錯誤 5 次會暫停驗證。Passkey 綁定網域,網頁與 Android App 共用;GitHub Pages 版只能用驗證碼。「登出所有裝置」會讓先前簽發的登入憑證全部失效,並中斷所有 AI 連線。程式在 `apps/api/src/account-security.ts`。
 
 每次登入都有獨立的簽章金鑰。瀏覽器以不可匯出的 `CryptoKey` 保存,Android 以 Keystore 加密保存。網站必須使用 HTTPS;`localhost` 除外。

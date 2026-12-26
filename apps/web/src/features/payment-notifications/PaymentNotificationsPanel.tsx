@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { isNative, PaymentNotifications, type PaymentRule } from '../../platform/native-plugins.js';
 import { Button, IconButton } from '../../shared/ui/Button.js';
 import { ErrorNote } from '../../shared/ui/Feedback.js';
-import { CheckField } from '../../shared/ui/Field.js';
+import { SwitchField } from '../../shared/ui/Field.js';
 import { Pencil, Plus } from '../../shared/ui/icons.js';
 import { Panel } from '../../shared/ui/Page.js';
 import { defaultPatterns, presetRules } from './presets.js';
@@ -39,7 +39,7 @@ export default function PaymentNotificationsPanel() {
 
   return (
     <Panel
-      title="付款通知"
+      title="監聽規則"
       action={
         <Button
           onClick={() =>
@@ -83,13 +83,15 @@ export default function PaymentNotificationsPanel() {
         )}
         <ul className="divide-y divide-line">
           {rules.map((rule) => (
-            <li key={rule.id} className="flex items-center justify-between gap-3">
-              <CheckField
-                label={rule.name}
-                checked={rule.enabled}
-                disabled={saving.isPending}
-                onChange={(event) => replace({ ...rule, enabled: event.target.checked })}
-              />
+            <li key={rule.id} className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <SwitchField
+                  label={rule.name}
+                  checked={rule.enabled}
+                  disabled={saving.isPending}
+                  onChange={(event) => replace({ ...rule, enabled: event.target.checked })}
+                />
+              </div>
               <IconButton label={`編輯 ${rule.name}`} onClick={() => setEditing(rule)}>
                 <Pencil size={15} />
               </IconButton>

@@ -2,6 +2,7 @@ import type { User } from '@kiiro/core';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { verifySecondFactor, type SecondFactor } from '../../app/server-gateway.js';
+import { answerWithPasskey } from '../../platform/passkeys.js';
 import { Button } from '../../shared/ui/Button.js';
 import { ErrorNote } from '../../shared/ui/Feedback.js';
 import { TextField } from '../../shared/ui/Field.js';
@@ -17,8 +18,7 @@ export function SecondFactorForm({ secondFactor: { token, passkey }, onVerified,
   const verifying = useMutation({ mutationFn: () => verifySecondFactor({ token, code }), onSuccess: onVerified });
   const usingPasskey = useMutation({
     mutationFn: async () => {
-      const { startAuthentication } = await import('@simplewebauthn/browser');
-      const response = await startAuthentication({ optionsJSON: passkey! }).catch(() => {
+      const response = await answerWithPasskey(passkey!).catch(() => {
         throw new Error('沒有完成 Passkey 驗證,請重試或改用驗證碼');
       });
       return verifySecondFactor({ token, passkey: response });

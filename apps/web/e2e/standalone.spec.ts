@@ -28,7 +28,7 @@ test('connects to a server on another origin and keeps the session', async ({ pa
   await page.goto(`${site}/cards`);
   await expect(page.getByRole('heading', { name: '我的卡片' })).toBeVisible();
 
-  await page.goto(`${site}/settings`);
+  await page.goto(`${site}/settings/account`);
   await page.getByRole('button', { name: '登出並更換連線方式' }).click();
   await expect(page.getByRole('heading', { name: /帳要記在哪裡/ })).toBeVisible();
 });

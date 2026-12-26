@@ -57,6 +57,11 @@ export const openAs = async (browser: Browser, name: string) => {
 export const nav = (page: Page, name: string) =>
   page.getByRole('navigation', { name: '主要功能' }).filter({ visible: true }).getByRole('link', { name, exact: true }).click();
 
+export const openSettings = async (page: Page, section: string) => {
+  await nav(page, '設定');
+  await page.getByRole('navigation', { name: '設定分類' }).getByRole('link', { name: new RegExp(`^${section}`) }).click();
+};
+
 export const pick = async (page: Page, trigger: Locator, name: string) => {
   await trigger.click();
   await page.getByRole('option', { name, exact: true }).click();

@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
-import { nav, openAs, test } from './helpers.js';
+import { openAs, openSettings, test } from './helpers.js';
 
 const totp = (secret: string, offset: number) => {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -12,7 +12,7 @@ const totp = (secret: string, offset: number) => {
 };
 
 const enable = async (page: Page) => {
-  await nav(page, '設定');
+  await openSettings(page, '安全與隱私');
   await page.getByRole('button', { name: '開啟兩步驟驗證' }).click();
   const setup = page.getByRole('dialog', { name: '開啟兩步驟驗證' });
   await expect(setup.getByRole('img', { name: '驗證器設定條碼' })).toBeVisible();
@@ -27,6 +27,7 @@ const enable = async (page: Page) => {
 };
 
 const signOut = async (page: Page) => {
+  await openSettings(page, '帳號');
   await page.getByRole('button', { name: '登出', exact: true }).click();
   await page.getByRole('button', { name: '使用 Google 登入' }).click();
   await expect(page.getByRole('heading', { name: '兩步驟驗證' })).toBeVisible();
@@ -40,6 +41,7 @@ test('signs in with a recovery code and turns two-step sign-in off', async ({ pa
   await expect(page.getByRole('alert')).toContainText('備用碼不正確');
   await page.getByLabel('驗證碼').fill(codes[0]);
   await page.getByRole('button', { name: '驗證', exact: true }).click();
+  await openSettings(page, '安全與隱私');
   await expect(page.getByText('備用碼還有 7 組')).toBeVisible();
 
   await page.getByRole('button', { name: '關閉兩步驟驗證' }).click();
@@ -53,7 +55,7 @@ test('signs in with a passkey', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: { protocol: 'ctap2', transport: 'internal', hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
   });
   const { secret } = await enable(page);
   await page.getByRole('button', { name: '新增 Passkey' }).click();
@@ -65,6 +67,7 @@ test('signs in with a passkey', async ({ page }) => {
 
   await signOut(page);
   await page.getByRole('button', { name: '使用 Passkey' }).click();
+  await openSettings(page, '安全與隱私');
   await expect(page.getByText('兩步驟驗證已開啟')).toBeVisible();
   await page.getByRole('button', { name: '關閉兩步驟驗證' }).click();
   await page.getByRole('button', { name: '改用 Passkey 驗證' }).click();
@@ -73,7 +76,7 @@ test('signs in with a passkey', async ({ page }) => {
 
 test('signs out every device', async ({ page, browser, user }) => {
   const other = await openAs(browser, user);
-  await nav(page, '設定');
+  await openSettings(page, '安全與隱私');
   await page.getByRole('button', { name: '登出所有裝置' }).click();
   await page.getByRole('button', { name: '全部登出' }).click();
   await expect(page.getByRole('button', { name: '使用 Google 登入' })).toBeVisible();

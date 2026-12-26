@@ -18,6 +18,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { secureHeaders } from 'hono/secure-headers';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
+import { assetLinks } from './android-app.js';
 import { createAccountSecurity } from './account-security.js';
 import { createAgentRoutes } from './agents.js';
 import { createSessions, driveSessionLifetime, sessionLifetime, type Session, type VerifyIdentity } from './auth.js';
@@ -62,7 +63,12 @@ const rejections: Record<Exclude<SignatureResult, 'valid'>, { status: 401 | 403 
   replayed: { status: 409, message: '此請求已處理過' },
 };
 
-const credentialSchema = z.object({ credential: z.string().max(8192), bearer: z.boolean().default(false), secondFactor: z.boolean().default(false) });
+const credentialSchema = z.object({
+  credential: z.string().max(8192),
+  bearer: z.boolean().default(false),
+  secondFactor: z.boolean().default(false),
+  passkey: z.boolean().default(false),
+});
 const codeSchema = z.object({ code: z.string().max(2048) });
 const nativeOrigin = 'https://localhost';
 
@@ -215,9 +221,9 @@ export function createApp({
     if (!body.success) return c.json({ message: '缺少登入憑證' }, 400);
     const identity = await verifyIdentity(body.data.credential).catch(() => null);
     if (!identity) return c.json({ message: 'Google 登入驗證失敗' }, 401);
-    const { bearer } = body.data;
+    const { bearer, passkey } = body.data;
     const user = await usecases.users.signIn(identity);
-    const secondFactor = await account?.challenge(c, user.id, bearer);
+    const secondFactor = await account?.challenge(c, user.id, bearer, passkey);
     if (!secondFactor) return c.json({ user, ...(await startSession(c, user.id, bearer)) });
     return body.data.secondFactor
       ? c.json({ secondFactor })
@@ -286,6 +292,7 @@ export function createApp({
 
   const server = new Hono();
   server.route('/', app);
+  server.get('/.well-known/assetlinks.json', (c) => c.json(assetLinks));
   server.route('/', oauth.routes);
   server.all('/mcp', cors({ origin: '*', exposeHeaders: ['WWW-Authenticate'] }), bodyLimit({ maxSize: 256 * 1024 }), async (c) => {
     const access = await oauth.authorize(c);

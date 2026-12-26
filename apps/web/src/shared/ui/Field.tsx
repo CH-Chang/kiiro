@@ -75,6 +75,23 @@ export function ImageField({ label, hint, preview, ...props }: ImageFieldProps) 
   );
 }
 
+export function SwitchField({ label, hint, ...props }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
+  const id = useId();
+  return (
+    <div>
+      <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 text-sm font-medium">
+        {label}
+        <input type="checkbox" role="switch" aria-describedby={hint && `${id}-hint`} className="switch" {...props} />
+      </label>
+      {hint && (
+        <p id={`${id}-hint`} className="pr-14 text-xs text-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export const CheckField = ({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) => (
   <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
     <input type="checkbox" className="checkbox" {...props} />

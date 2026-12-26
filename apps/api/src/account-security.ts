@@ -10,6 +10,7 @@ import {
 import { isoBase64URL, isoUint8Array } from '@simplewebauthn/server/helpers';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
+import { androidOrigin } from './android-app.js';
 import type { Session } from './auth.js';
 import { createSealer } from './sealing.js';
 import type { Tokens } from './tokens.js';
@@ -53,6 +54,7 @@ export interface AccountSecurityOptions {
 export function createAccountSecurity({ security, grants, tokens, secret, claimNonce, originOf, getUser, authenticate }: AccountSecurityOptions) {
   const { seal, unseal } = createSealer(secret, 'totp-secret');
   const rpIdOf = (c: Context) => new URL(originOf(c)).hostname;
+  const passkeyOrigins = (c: Context) => [originOf(c), androidOrigin];
   const passkeysHere = async (c: Context, userId: string) =>
     (await security.passkeys(userId)).filter((passkey) => passkey.rpId === rpIdOf(c));
 
@@ -91,7 +93,7 @@ export function createAccountSecurity({ security, grants, tokens, secret, claimN
     const { verified, authenticationInfo } = await verifyAuthenticationResponse({
       response,
       expectedChallenge: challenge,
-      expectedOrigin: originOf(c),
+      expectedOrigin: passkeyOrigins(c),
       expectedRPID: passkey.rpId,
       requireUserVerification: false,
       credential: { id: passkey.id, publicKey: isoBase64URL.toBuffer(passkey.publicKey), counter: passkey.counter },
@@ -102,9 +104,9 @@ export function createAccountSecurity({ security, grants, tokens, secret, claimN
     return true;
   }
 
-  async function challenge(c: Context, userId: string, bearer: boolean) {
+  async function challenge(c: Context, userId: string, bearer: boolean, usesPasskeys: boolean) {
     if (!(await security.totpSecret(userId))) return null;
-    const passkeys = bearer ? [] : await passkeysHere(c, userId);
+    const passkeys = usesPasskeys ? await passkeysHere(c, userId) : [];
     const passkey = passkeys.length
       ? await generateAuthenticationOptions({
           rpID: rpIdOf(c),
@@ -137,7 +139,7 @@ export function createAccountSecurity({ security, grants, tokens, secret, claimN
       return c.json((await work(c, request.session.subject, input.data, request.session)) ?? null);
     });
 
-  handle('status', z.unknown(), async (c, userId) => {
+  handle('status', z.unknown(), async (_, userId) => {
     const [enabled, recoveryCodes, passkeys] = await Promise.all([
       security.totpSecret(userId).then(Boolean),
       security.countRecoveryCodes(userId),
@@ -147,7 +149,7 @@ export function createAccountSecurity({ security, grants, tokens, secret, claimN
       enabled,
       recoveryCodes,
       passkeys: passkeys.map(({ id, name, rpId, createdAt }) => ({ id, name, rpId, createdAt })),
-      canAddPasskey: enabled && !c.req.header('Authorization') && passkeys.length < maxPasskeys,
+      canAddPasskey: enabled && passkeys.length < maxPasskeys,
     };
   });
 
@@ -177,7 +179,7 @@ export function createAccountSecurity({ security, grants, tokens, secret, claimN
     return { recoveryCodes: await issueRecoveryCodes(userId) };
   });
 
-  handle('challenge', z.unknown(), (c, userId) => challenge(c, userId, Boolean(c.req.header('Authorization'))));
+  handle('challenge', z.unknown(), (c, userId) => challenge(c, userId, false, true));
 
   handle('totp/disable', disableSchema, async (c, userId, input) => {
     if ('code' in input) await requireCode(userId, input.code);
@@ -201,7 +203,7 @@ export function createAccountSecurity({ security, grants, tokens, secret, claimN
       userName: user.email,
       userDisplayName: user.name,
       excludeCredentials: passkeys.map(({ id }) => ({ id })),
-      authenticatorSelection: { residentKey: 'discouraged', userVerification: 'preferred' },
+      authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
     });
     return { options, setup: await tokens.sign(audiences.passkey, { sub: userId, challenge: options.challenge }, requestLifetime) };
   });
@@ -212,7 +214,7 @@ export function createAccountSecurity({ security, grants, tokens, secret, claimN
     const { registrationInfo } = await verifyRegistrationResponse({
       response: input.response as unknown as RegistrationResponseJSON,
       expectedChallenge: setup.challenge,
-      expectedOrigin: originOf(c),
+      expectedOrigin: passkeyOrigins(c),
       expectedRPID: rpIdOf(c),
       requireUserVerification: false,
     }).catch(() => ({ registrationInfo: undefined }));

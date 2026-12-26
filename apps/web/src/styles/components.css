@@ -28,6 +28,20 @@
   transform: none;
 }
 
+.switch {
+  @apply relative h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-ink/45 transition-colors duration-300 checked:bg-ink disabled:cursor-wait disabled:opacity-60;
+}
+
+.switch::before {
+  @apply absolute left-0.5 top-0.5 size-5 rounded-full bg-paper;
+  content: '';
+  transition: transform 350ms var(--spring);
+}
+
+.switch:checked::before {
+  transform: translateX(1.25rem);
+}
+
 .dropzone {
   @apply transition-colors duration-300 hover:border-ink/50 hover:bg-sunken/60;
 }

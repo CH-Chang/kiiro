@@ -37,6 +37,7 @@ const earliestChangedStart = (before: Card, after: Card): IsoDate | undefined =>
 export function CardRules({ card }: { card: Card }) {
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<OpenDialog>(null);
+  const [recalcPrompt, setRecalcPrompt] = useState<{ defaultFrom?: IsoDate } | null>(null);
   const { data: channels = [] } = useChannels();
   const { data: categories = [] } = useCategories();
   const { data: tools = [] } = usePaymentTools();
@@ -48,17 +49,19 @@ export function CardRules({ card }: { card: Card }) {
       return saved;
     },
     (saved) => {
+      close();
       const affected =
         saved.owned &&
         (JSON.stringify(card.rules) !== JSON.stringify(saved.rules) ||
           JSON.stringify(card.caps) !== JSON.stringify(saved.caps) ||
           card.planPolicy !== saved.planPolicy);
-      if (!affected) return close();
-      setDialog({
-        type: 'recalculate',
-        defaultFrom: earliestChangedStart(card, saved),
-        message: '規則已更新,是否立即重算這張卡從這天起已記錄的支出?',
-      });
+      if (affected) {
+        const next = earliestChangedStart(card, saved);
+        setRecalcPrompt((current) => {
+          const prev = current?.defaultFrom;
+          return { defaultFrom: prev && next ? (prev < next ? prev : next) : (next ?? prev) };
+        });
+      }
     },
   );
   const removing = useAction((api) => api.cards.delete(card.id));
@@ -89,6 +92,33 @@ export function CardRules({ card }: { card: Card }) {
       </header>
 
       <PlanChoice card={card} />
+
+      {recalcPrompt && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 border-l-4 border-marker bg-sunken px-4 py-3 text-sm"
+        >
+          <span>規則已更新,要重新計算已記錄的支出嗎?</span>
+          <div className="flex gap-2">
+            <Button variant="quiet" onClick={() => setRecalcPrompt(null)}>
+              略過
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setDialog({
+                  type: 'recalculate',
+                  defaultFrom: recalcPrompt.defaultFrom,
+                  message: '規則已更新,是否立即重算這張卡從這天起已記錄的支出?',
+                });
+                setRecalcPrompt(null);
+              }}
+            >
+              重新計算
+            </Button>
+          </div>
+        </div>
+      )}
 
       <Panel
         title={card.rules.length ? `${card.rules.length} 條回饋規則` : '回饋規則'}

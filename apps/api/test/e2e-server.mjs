@@ -5,6 +5,7 @@ import { createMemoryAgentGrants } from '@kiiro/storage/memory/agent-grants';
 import { createMemoryNonceGuard } from '@kiiro/storage/memory/nonce-guard';
 import { Hono } from 'hono';
 import { createApp } from '../dist/app.js';
+import { createSiteHeaders } from '../dist/site-headers.js';
 
 const root = '../web/dist';
 const standaloneRoot = '../web/dist-standalone';
@@ -29,6 +30,7 @@ server.route(
     webOrigins: ['http://localhost:4174'],
   }),
 );
+server.use(createSiteHeaders(root));
 server.use(serveStatic({ root }));
 server.get('*', serveStatic({ root, path: 'index.html' }));
 serve({ fetch: server.fetch, port: 4173 });

@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
+import { RequestError } from '../../app/server-gateway.js';
 import { useSignedIn } from '../../stores/session.js';
 import { Button } from '../../shared/ui/Button.js';
 import { EmptyState, ErrorNote, QueryView } from '../../shared/ui/Feedback.js';
@@ -18,15 +19,25 @@ export function AuthorizePage() {
     enabled: usable,
     retry: false,
   });
+  const isExpired = inspection.error instanceof RequestError && inspection.error.status === 400;
   const deciding = useMutation({
     mutationFn: (approved: boolean) => decideAuthorization(request, approved),
     onSuccess: ({ redirectTo }) => location.assign(redirectTo),
   });
-  const settled = deciding.isPending || deciding.isSuccess;
+
+  if (deciding.isSuccess) {
+    return (
+      <Page title="連接 AI 助理">
+        <EmptyState title="已完成,請回到 AI。這個頁面可以關閉" />
+      </Page>
+    );
+  }
 
   return (
     <Page title="連接 AI 助理">
-      {usable ? (
+      {isExpired ? (
+        <EmptyState title={inspection.error!.message} />
+      ) : usable ? (
         <QueryView query={inspection}>
           {({ name, destination }) => (
             <div className="max-w-md space-y-5">
@@ -43,10 +54,10 @@ export function AuthorizePage() {
               </div>
               <ErrorNote error={deciding.error} />
               <div className="flex gap-3">
-                <Button variant="primary" busy={settled && deciding.variables} disabled={settled} onClick={() => deciding.mutate(true)}>
+                <Button variant="primary" busy={deciding.isPending && deciding.variables} disabled={deciding.isPending} onClick={() => deciding.mutate(true)}>
                   同意連線
                 </Button>
-                <Button variant="quiet" disabled={settled} onClick={() => deciding.mutate(false)}>
+                <Button variant="quiet" disabled={deciding.isPending} onClick={() => deciding.mutate(false)}>
                   不同意
                 </Button>
               </div>

@@ -378,6 +378,14 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
       expect(await app.ledgers.list(bob)).toHaveLength(1);
     });
 
+    it('keeps a demoted member from rejoining with the old invitation', async () => {
+      const { id, inviteCode } = await app.ledgers.create(alice, { name: '家', shared: true, statementDay: null });
+      await app.ledgers.join(bob, inviteCode!);
+      await app.ledgers.changeRole(alice, id, bob, 'viewer');
+      await app.ledgers.removeMember(bob, id, bob);
+      await expect(app.ledgers.join(bob, inviteCode!)).rejects.toMatchObject({ code: 'not-found' });
+    });
+
     it('replaces the invite code when a member is removed', async () => {
       const ledger = await shareLedger('viewer');
       expect((await app.ledgers.members(bob, ledger.id)).every((member) => member.email === null)).toBe(true);

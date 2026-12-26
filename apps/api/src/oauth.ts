@@ -68,7 +68,7 @@ const refreshSchema = z.object({ sub: z.string(), jti: z.string(), refreshId: z.
 const exchangeSchema = z.object({
   code: z.string(),
   client_id: z.string(),
-  redirect_uri: z.string(),
+  redirect_uri: z.string().optional(),
   code_verifier: z.string().regex(/^[A-Za-z0-9\-._~]{43,128}$/),
 });
 const renewalSchema = z.object({ refresh_token: z.string(), client_id: z.string() });
@@ -126,7 +126,7 @@ export function createOAuth({ grants, secret, originOf, authenticate }: OAuthOpt
     if (
       !issued ||
       issued.clientHash !== (await hash(data.client_id)) ||
-      issued.redirectUri !== data.redirect_uri ||
+      (data.redirect_uri ?? issued.redirectUri) !== issued.redirectUri ||
       issued.challenge !== (await hash(data.code_verifier))
     ) {
       return fail(c, 'invalid_grant');
@@ -228,6 +228,8 @@ export function createOAuth({ grants, secret, originOf, authenticate }: OAuthOpt
   routes.post('/oauth/token', async (c) => {
     const form = await c.req.parseBody();
     if (!isForUs(c, typeof form.resource === 'string' ? form.resource : undefined)) return fail(c, 'invalid_target');
+    const clientId = typeof form.client_id === 'string' ? form.client_id : undefined;
+    if (!(await open(audiences.client, clientId, clientSchema))) return fail(c, 'invalid_client', 401);
     if (form.grant_type === 'authorization_code') return exchangeCode(c, form);
     if (form.grant_type === 'refresh_token') return renew(c, form);
     return fail(c, 'unsupported_grant_type');

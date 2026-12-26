@@ -64,6 +64,14 @@ Pages 版開啟後選擇連線到伺服器或 Google Drive。伺服器需以 `WE
 
 部署後,在 Claude 或 ChatGPT 新增自訂連接器,網址填 `https://<網域>/mcp`。自架時若 HTTPS 由反向代理處理,需設定 `PUBLIC_ORIGIN`,例如 `https://kiiro.example.com`。
 
+更換 `SESSION_SECRET` 會登出所有人,並中斷所有 AI 連線。自架並使用 Google Sheets 時,AI 的授權只存在記憶體,重新啟動後需重新連線。
+
+## 對外安全
+
+- 在 Cloudflare 的 SSL/TLS → Edge Certificates 開啟 Always Use HTTPS。
+- 每位使用者每分鐘最多 120 次請求,附近商店查詢最多 5 次,設定在 `apps/api/wrangler.jsonc` 的 `ratelimits`。自架版沒有這項限制,需由反向代理處理。
+- 網頁的安全標頭設定在 `apps/web/public/_headers`,新增外部資源時需一併更新。
+
 ## Google 地圖
 
 選用。設定後,附近沒有去過的地方時會查詢 Google 地圖。

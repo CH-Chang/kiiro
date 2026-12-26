@@ -1,9 +1,12 @@
 import type { Card } from '../domain/entities.js';
+import { DomainError } from '../domain/errors.js';
 import { optionalImage, optionalText, requireFeeRate, requirePostingDays, requireStatementDay, requireText, validateRewards } from '../domain/validation.js';
 import { remove, save } from '../ports/store.js';
 import { requireOwned, type Dependencies } from './context.js';
 
 export type CardInput = Omit<Card, 'id' | 'userId' | 'archived'>;
+
+const maxCards = 300;
 
 const validate = (input: CardInput): CardInput => {
   validateRewards(input);
@@ -34,6 +37,9 @@ export const createCardUsecases = ({ store, createId }: Dependencies) => ({
 
   async create(userId: string, input: CardInput): Promise<Card> {
     const card: Card = { id: createId(), userId, archived: false, ...validate(input) };
+    if ((await store.cards.find({ where: { userId }, limit: maxCards })).length === maxCards) {
+      throw new DomainError('conflict', `最多只能有 ${maxCards} 張卡片`);
+    }
     await store.commit([save('cards', card)]);
     return card;
   },

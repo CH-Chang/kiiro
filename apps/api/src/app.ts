@@ -25,6 +25,8 @@ import { coordinatesSchema, type FindNearbyPlaces } from './nearby-places.js';
 import { findProcedure } from './procedures.js';
 import { checkSignature, type SignatureResult } from './request-signature.js';
 
+type RateLimiter = (key: string) => Promise<boolean>;
+
 export interface AppOptions {
   store: Store;
   claimNonce: NonceGuard;
@@ -36,6 +38,8 @@ export interface AppOptions {
   webOrigins?: string[];
   findNearbyPlaces?: FindNearbyPlaces;
   driveAuthorizer?: DriveAuthorizer;
+  allowRequest?: RateLimiter;
+  allowPlaces?: RateLimiter;
   publicOrigin?: string;
   readGuide: () => Promise<string>;
 }
@@ -61,6 +65,10 @@ const bearerToken = (header: string | undefined) => (header?.startsWith('Bearer 
 
 export const parseOrigins = (list = '') => list.split(',').map((origin) => origin.trim()).filter(Boolean);
 
+const unlimited: RateLimiter = async () => true;
+
+const rejectBusy = (c: Context) => c.json({ message: '請求太頻繁,請稍後再試' }, 429);
+
 const parseJson = (body: Uint8Array): unknown => {
   try {
     return JSON.parse(new TextDecoder().decode(body));
@@ -84,6 +92,8 @@ export function createApp({
   secureCookies,
   findNearbyPlaces,
   driveAuthorizer,
+  allowRequest = unlimited,
+  allowPlaces = unlimited,
   webOrigins = [],
   publicOrigin,
   readGuide,
@@ -106,6 +116,7 @@ export function createApp({
     const token = bearerToken(c.req.header('Authorization')) ?? (issuer === sessions ? getCookie(c, cookieName) : undefined);
     const session = await issuer.read(token);
     if (!session) return c.json({ message: '請先登入' }, 401);
+    if (!(await allowRequest(issuer === driveSessions ? session.id : session.subject))) return rejectBusy(c);
 
     const body = new Uint8Array(await c.req.arrayBuffer());
     const signature = await checkSignature(c.req.raw, body, session, claimNonce);
@@ -216,6 +227,7 @@ export function createApp({
     const position = coordinatesSchema.safeParse(request.input);
     if (!position.success) return c.json({ message: '輸入資料格式不正確' }, 400);
     if (!findNearbyPlaces) return c.json({ names: [] });
+    if (!(await allowPlaces(request.session.subject))) return rejectBusy(c);
     const names = await findNearbyPlaces(position.data).catch(() => null);
     return names ? c.json({ names }) : c.json({ message: '目前無法查詢附近商店' }, 502);
   });
@@ -237,7 +249,9 @@ export function createApp({
   server.route('/', oauth.routes);
   server.all('/mcp', cors({ origin: '*', exposeHeaders: ['WWW-Authenticate'] }), bodyLimit({ maxSize: 256 * 1024 }), async (c) => {
     const access = await oauth.authorize(c);
-    return access instanceof Response ? access : handleMcp(c.req.raw, access);
+    if (access instanceof Response) return access;
+    if (!(await allowRequest(access.userId))) return rejectBusy(c);
+    return handleMcp(c.req.raw, { ...access, origin: originOf(c) });
   });
   return server;
 }

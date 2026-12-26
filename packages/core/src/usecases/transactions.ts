@@ -127,19 +127,21 @@ const affectedBy = (card: Card, changedOn: IsoDate) => {
   return (item: Transaction) => item.date >= from || postingDate(card, item) >= statementStart;
 };
 
-function replay(card: Card, transactions: Transaction[], changedOn: IsoDate) {
+function replay(card: Card, transactions: Transaction[], changedOn: IsoDate, added?: Transaction) {
   const isAffected = affectedBy(card, changedOn);
-  const usage = usageOf(card, transactions, (item) => !isAffected(item));
-  return transactions
+  const items = added ? [...transactions, added] : transactions;
+  const usage = usageOf(card, items, (item) => !isAffected(item));
+  return items
     .filter(isAffected)
     .sort(chronological)
-    .map((transaction) => {
+    .flatMap((transaction) => {
       const purchase = toPurchase(transaction);
       trackSpend(usage, card, purchase, -1);
       const rewards = calculateRewards(card, purchase, usage);
       trackSpend(usage, card, purchase);
       trackRewards(usage, rewards);
-      return { ...transaction, rewards };
+      const unchanged = transaction !== added && JSON.stringify(rewards) === JSON.stringify(transaction.rewards);
+      return unchanged ? [] : save('transactions', { ...transaction, rewards });
     });
 }
 
@@ -218,11 +220,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     if (!isCumulative(card)) {
       return added ? [save('transactions', { ...added, rewards: calculateRewards(card, toPurchase(added), new Map()) })] : [];
     }
-    const others = await othersOnCard(card.id, excludedId);
-    const recorded = new Map(others.map((item) => [item.id, JSON.stringify(item.rewards)]));
-    return replay(card, added ? [...others, added] : others, from)
-      .filter((item) => recorded.get(item.id) !== JSON.stringify(item.rewards))
-      .map((item) => save('transactions', item));
+    return replay(card, await othersOnCard(card.id, excludedId), from, added);
   };
 
   const releaseCard = async (transaction: Transaction): Promise<Change[]> => {
@@ -350,7 +348,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     async recalculate(userId: string, cardId: string, from: IsoDate): Promise<number> {
       const card = requireOwned(await store.cards.get(cardId), userId, '卡片');
       const updated = replay(card, await store.transactions.find({ where: { cardId } }), requireDate(from));
-      await store.commit(updated.map((item) => save('transactions', item)));
+      await store.commit(updated);
       return updated.length;
     },
 
@@ -387,6 +385,8 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
       ledgerId: string,
       period: { from?: IsoDate; to?: IsoDate } = {},
     ): Promise<LedgerEntry[]> {
+      if (period.from !== undefined) requireDate(period.from);
+      if (period.to !== undefined) requireDate(period.to);
       await requireRole(store, userId, ledgerId, 'viewer');
       const postings = await store.postings.find({ where: { ledgerId }, range: { field: 'date', ...period } });
       const transactions = await store.transactions.find({

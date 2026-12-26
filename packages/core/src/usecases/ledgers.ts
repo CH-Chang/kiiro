@@ -220,7 +220,11 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
       await requireRole(store, userId, ledgerId, 'owner');
       const member = await requireMember(ledgerId, memberId);
       if (member.role === 'owner') throw new DomainError('invalid', '請使用轉移擁有權');
-      await store.commit([save('memberships', { ...member, role: requireAssignableRole(role) })]);
+      const ledger = await requireLedger(store, ledgerId);
+      await store.commit([
+        save('memberships', { ...member, role: requireAssignableRole(role) }),
+        ...(role === 'viewer' ? [save('ledgers', { ...ledger, inviteCode: createInviteCode() })] : []),
+      ]);
     },
 
     async transferOwnership(userId: string, ledgerId: string, memberId: string): Promise<void> {

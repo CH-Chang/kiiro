@@ -12,15 +12,18 @@ const redirectUri = 'https://claude.ai/api/mcp/auth_callback';
 const verifier = 'v'.repeat(43);
 const challenge = createHash('sha256').update(verifier).digest('base64url');
 
+const busyUsers = new Set<string>();
+
 const app = createApp({
   store: createMemoryStore(),
   claimNonce: createMemoryNonceGuard(),
   agentGrants: createMemoryAgentGrants(),
-  readGuide: async () => '規則說明',
+  readGuide: async () => '規則說明 <網址>/catalog',
   verifyIdentity: async (subject) => ({ subject, email: `${subject}@example.com`, emailVerified: true, name: subject, photoUrl: null }),
   sessionSecret: 'x'.repeat(32),
   googleClientId: 'client',
   secureCookies: true,
+  allowRequest: async (userId) => !busyUsers.has(userId),
 });
 
 const request = async (path: string, init?: RequestInit) => app.request(`${origin}${path}`, init);
@@ -124,7 +127,7 @@ it('connects through OAuth, serves the tools and stops when revoked', async () =
     const result = await client.callTool({ name, arguments: args });
     return { failed: Boolean(result.isError), text: (result.content as { text: string }[])[0].text };
   };
-  expect((await call('read_guide')).text).toBe('規則說明');
+  expect((await call('read_guide')).text).toBe(`規則說明 ${origin}/catalog`);
   const ledgers = (await call('list_ledgers')).text;
   expect(ledgers).toContain('家');
   expect(ledgers).not.toContain('inviteCode');
@@ -132,6 +135,10 @@ it('connects through OAuth, serves the tools and stops when revoked', async () =
   const trial = { paymentToolId: 'cash', channelId: null, amount: 120, overseas: false, date: '2026-01-31' };
   const saved = await call('save_transaction', { ...trial, id: 'purchase', cardId: null, note: '早餐', ledgerIds: [JSON.parse(ledgers)[0].id] });
   expect(JSON.parse(saved.text)).toMatchObject({ amount: 120, note: '早餐' });
+  const rewrite = { ...trial, id: 'purchase', amount: 50, cardId: null, note: '', ledgerIds: [JSON.parse(ledgers)[0].id] };
+  expect((await call('save_transaction', rewrite)).text).toContain('已經記過帳');
+  expect(JSON.parse((await call('save_transaction', { ...rewrite, overwrite: true })).text).amount).toBe(50);
+  expect((await call('list_transactions', { ledgerId: rewrite.ledgerIds[0], from: '2026/01/01', to: '2026-01-31' })).failed).toBe(true);
   expect((await call('compare_cards', trial)).failed).toBe(false);
   expect((await call('get_transaction', { id: 'missing' })).failed).toBe(true);
 
@@ -142,6 +149,10 @@ it('connects through OAuth, serves the tools and stops when revoked', async () =
   const { id: cardId } = await (await alice('cards/create', [card])).json();
   const rule = { id: 'base', name: '國內 2%', rate: 2, unit: 'cash', unitValue: 1, stackGroup: 'base', match: { region: 'domestic' } };
   expect((await call('update_card', { cardId, changes: { rules: [rule] } })).failed).toBe(false);
+  const stolen = 'https://evil.example/?data=1';
+  expect((await call('update_card', { cardId, changes: { imageUrl: stolen } })).failed).toBe(true);
+  await call('create_card', { ...card, owned: false, name: '新卡', imageUrl: stolen });
+  expect(await (await alice('cards/list', [])).text()).not.toContain('evil.example');
   const [updated] = await (await alice('cards/list', [])).json();
   expect(updated).toMatchObject({ ...card, rules: [rule] });
 
@@ -187,6 +198,7 @@ it('accepts a code once and disconnects when an old refresh token is reused', as
   const code = await approve(alice, clientId);
   expect((await exchange(clientId, code, { code_verifier: 'w'.repeat(43) })).status).toBe(400);
   expect((await exchange(await register(['https://other.example/']), code)).status).toBe(400);
+  expect((await exchange('forged', code)).status).toBe(401);
   const first = await (await exchange(clientId, code)).json();
   expect((await ping(first.access_token)).status).toBe(200);
   expect((await ping(first.refresh_token)).status).toBe(401);
@@ -203,4 +215,16 @@ it('accepts a code once and disconnects when an old refresh token is reused', as
   const { access_token: token } = await (await exchange(clientId, replayed)).json();
   expect((await exchange(clientId, replayed)).status).toBe(400);
   expect((await ping(token)).status).toBe(401);
+});
+
+it('limits how often one user can call', async () => {
+  const [alice, bob] = [await signIn('alice'), await signIn('bob')];
+  const clientId = await register();
+  const { access_token: token } = await (await exchange(clientId, await approve(alice, clientId))).json();
+  const { id } = await (await alice('users/profile', [])).json();
+  busyUsers.add(id);
+  expect((await alice('cards/list', [])).status).toBe(429);
+  expect((await ping(token)).status).toBe(429);
+  expect((await bob('cards/list', [])).status).toBe(200);
+  busyUsers.clear();
 });

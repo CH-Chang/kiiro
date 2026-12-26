@@ -24,28 +24,37 @@ const allowed: { [G in keyof Gateway]?: (keyof Gateway[G])[] } = {
   transactions: ['compareCards', 'save', 'suggest', 'capUsage', 'get', 'listLedger'],
 };
 
-const hiddenFields = new Set(['inviteCode', 'imageUrl']);
+export const hiddenFields = new Set(['inviteCode', 'imageUrl']);
 
 const claimSchema = z.object({ deviceCode: z.string().max(2048) });
 const approvalSchema = z.object({ code: z.string().regex(/^[A-Z2-9]{8}$/), name: z.string().trim().min(1).max(50) });
 const revocationSchema = z.object({ id: z.string().max(100) });
 
-const changesSchema = z.tuple([z.string(), z.record(z.string(), z.unknown())]);
+const fieldsSchema = z.record(z.string(), z.unknown());
+const creationSchema = z.tuple([fieldsSchema]);
+const changesSchema = z.tuple([z.string(), fieldsSchema]);
 
 const isAllowed = (group: string, method: string) =>
   Object.hasOwn(allowed, group) && (allowed[group as keyof Gateway] as string[]).includes(method);
+
+export const mergeCard = (current: Card | undefined, changes: object) => ({ ...current, ...changes, imageUrl: current?.imageUrl ?? null });
 
 export function createAgentRoutes({ grants, sessionSecret, createCode, authenticate, listCards, callProcedure }: AgentOptions) {
   const requests = createSessions(sessionSecret, 'kiiro-agent-request', requestLifetime);
   const sessions = createSessions(sessionSecret, 'kiiro-agent');
   const app = new Hono();
 
-  async function mergeCard(userId: string, input: unknown) {
+  function newCard(input: unknown) {
+    const creation = creationSchema.safeParse(input);
+    return creation.success ? [mergeCard(undefined, creation.data[0])] : input;
+  }
+
+  async function updatedCard(userId: string, input: unknown) {
     const update = changesSchema.safeParse(input);
     if (!update.success) return input;
     const [cardId, changes] = update.data;
     const card = (await listCards(userId)).find(({ id }) => id === cardId);
-    return [cardId, { ...card, ...changes }];
+    return [cardId, mergeCard(card, changes)];
   }
 
   app.post('/agents/request', async (c) => {
@@ -97,8 +106,9 @@ export function createAgentRoutes({ grants, sessionSecret, createCode, authentic
     const { group, method } = c.req.param();
     if (!isAllowed(group, method)) return c.json({ message: 'AI 助理不能使用此功能' }, 403);
     const { subject } = request.session;
-    const updatesCard = group === 'cards' && method === 'update';
-    const input = updatesCard ? await mergeCard(subject, request.input) : request.input;
+    let { input } = request;
+    if (group === 'cards' && method === 'create') input = newCard(input);
+    if (group === 'cards' && method === 'update') input = await updatedCard(subject, input);
     return callProcedure(c, subject, input, hiddenFields);
   });
 

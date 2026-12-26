@@ -7,9 +7,15 @@ import { createDriveAuthorizer } from './drive-tokens.js';
 import { createPlacesFinder } from './nearby-places.js';
 import { createServiceAccountToken } from './service-account.js';
 
+interface RateLimit {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
 interface Env {
   DB: D1Client;
   ASSETS: { fetch(url: URL): Promise<Response> };
+  REQUEST_LIMIT: RateLimit;
+  PLACES_LIMIT: RateLimit;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET?: string;
   WEB_ORIGINS?: string;
@@ -36,6 +42,8 @@ function createStoreFactory(env: Env): StoreFactory {
   };
 }
 
+const allow = (limiter: RateLimit) => async (key: string) => (await limiter.limit({ key })).success;
+
 let openStore: StoreFactory | undefined;
 let claimNonce: NonceGuard | undefined;
 let agentGrants: AgentGrants | undefined;
@@ -51,6 +59,8 @@ export default {
       store: await openStore(),
       claimNonce,
       agentGrants,
+      allowRequest: allow(env.REQUEST_LIMIT),
+      allowPlaces: allow(env.PLACES_LIMIT),
       readGuide: async () => (await env.ASSETS.fetch(new URL('/ai/guide.md', request.url))).text(),
       verifyIdentity,
       sessionSecret: env.SESSION_SECRET ?? '',

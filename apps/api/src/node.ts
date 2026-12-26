@@ -20,6 +20,7 @@ import { createGoogleVerifier } from './auth.js';
 import { createDriveAuthorizer } from './drive-tokens.js';
 import { createPlacesFinder } from './nearby-places.js';
 import { createServiceAccountToken } from './service-account.js';
+import { createSiteHeaders } from './site-headers.js';
 
 const {
   DATABASE_URL,
@@ -80,7 +81,7 @@ server.route(
     verifyIdentity: createGoogleVerifier([GOOGLE_CLIENT_ID]),
     sessionSecret: SESSION_SECRET,
     googleClientId: GOOGLE_CLIENT_ID,
-    publicOrigin: PUBLIC_ORIGIN || undefined,
+    publicOrigin: PUBLIC_ORIGIN ? new URL(PUBLIC_ORIGIN).origin : undefined,
     readGuide: () => readFile(join(WEB_ROOT, 'ai/guide.md'), 'utf8'),
     secureCookies: NODE_ENV === 'production',
     webOrigins: parseOrigins(WEB_ORIGINS),
@@ -90,10 +91,7 @@ server.route(
     findNearbyPlaces: GOOGLE_PLACES_KEY ? createPlacesFinder(GOOGLE_PLACES_KEY) : undefined,
   }),
 );
-server.use(async (c, next) => {
-  c.header('X-Frame-Options', 'DENY');
-  await next();
-});
+server.use(createSiteHeaders(WEB_ROOT));
 server.use(
   serveStatic({
     root: WEB_ROOT,

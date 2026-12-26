@@ -118,9 +118,8 @@ export const router = createRouter({
   ]),
   defaultPreload: 'intent',
   defaultViewTransition: {
-    types: ({ fromLocation, toLocation }) => [
-      fromLocation && depthOf(toLocation.pathname) < depthOf(fromLocation.pathname) ? 'back' : 'forward',
-    ],
+    types: ({ fromLocation, toLocation }) =>
+      fromLocation ? [depthOf(toLocation.pathname) < depthOf(fromLocation.pathname) ? 'back' : 'forward'] : false,
   },
   scrollRestoration: true,
 });

@@ -17,16 +17,18 @@ export interface GroupTotal extends Group {
   count: number;
   amount: number;
   reward: number;
+  net: number;
 }
 
 export function totalBy(entries: LedgerEntry[], groupOf: (entry: LedgerEntry) => Group): GroupTotal[] {
   const totals = new Map<string, GroupTotal>();
   for (const entry of entries) {
     const group = groupOf(entry);
-    const total = totals.get(group.key) ?? { ...group, count: 0, amount: 0, reward: 0 };
+    const total = totals.get(group.key) ?? { ...group, count: 0, amount: 0, reward: 0, net: 0 };
     total.count += 1;
     total.amount += entry.amount;
     total.reward += entry.reward;
+    total.net += entry.net;
     totals.set(group.key, total);
   }
   return [...totals.values()].sort((a, b) => b.amount - a.amount);

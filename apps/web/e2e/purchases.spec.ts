@@ -79,14 +79,16 @@ test('totals the report by bank, card, payment tool and category', async ({ page
   await page.goto('/ledgers/report');
   const row = (title: string, name: string) =>
     page.locator('section').filter({ has: page.getByRole('heading', { name: title }) }).getByRole('listitem').filter({ hasText: name });
-  await expect(row('依銀行', '示範銀行')).toContainText('$1,000');
-  await expect(row('依銀行', '示範銀行')).toContainText('省 50 · 5.0%');
+  await expect(row('依銀行', '示範銀行')).toContainText('實付 $950');
+  await expect(row('依銀行', '示範銀行')).toContainText('原價 $1,000 · 省 50 · 5.0%');
   await expect(row('依銀行', '未指定卡片或帳戶')).toContainText('$300');
   await expect(row('依卡片', '報表卡')).toContainText('$1,000');
   await expect(row('依付款方式', '實體信用卡')).toContainText('$1,000');
   await expect(row('依付款方式', '現金')).toContainText('$300');
-  await expect(row('依類別', '餐飲美食')).toContainText('$1,000');
-  await expect(row('依類別', '未分類')).toContainText('$300');
+  await expect(row('依類別', '餐飲美食')).toContainText('實付 $950');
+  await expect(row('依類別', '餐飲美食')).toContainText('原價 $1,000');
+  await expect(row('依類別', '未分類')).toContainText('實付 $300');
+  await expect(row('依類別', '未分類')).toContainText('原價 $300');
 });
 
 test('adds a store and a payment method while recording and combines the rewards', async ({ page }) => {

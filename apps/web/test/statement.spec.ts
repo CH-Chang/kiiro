@@ -12,7 +12,7 @@ describe('recentPeriods', () => {
 
 describe('totalBy', () => {
   const entry = (amount: number, paymentName: string, card?: LedgerEntry['card']) =>
-    ({ amount, reward: amount / 100, paymentName, card }) as LedgerEntry;
+    ({ amount, reward: amount / 100, net: amount * 0.99 + 2, paymentName, card }) as LedgerEntry;
   const rose = { bankCode: '812', bankName: '台新銀行', name: '玫瑰卡' };
   const entries = [
     entry(100, 'LINE Pay · 台新銀行 玫瑰卡', rose),
@@ -21,12 +21,12 @@ describe('totalBy', () => {
     entry(200, 'LINE Pay · 台新銀行 玫瑰卡', rose),
   ];
   const summary = (groupOf: Parameters<typeof totalBy>[1]) =>
-    totalBy(entries, groupOf).map(({ name, count, amount, reward }) => [name, count, amount, reward]);
+    totalBy(entries, groupOf).map(({ name, count, amount, reward, net }) => [name, count, amount, reward, net]);
 
   it('totals the same purchases by bank, card and payment tool', () => {
-    expect(summary(bankOf)).toEqual([['台新銀行', 3, 600, 6], ['未指定卡片或帳戶', 1, 50, 0.5]]);
-    expect(summary(cardOf)).toEqual([['玫瑰卡', 2, 300, 3], ['太陽卡', 1, 300, 3], ['未指定卡片或帳戶', 1, 50, 0.5]]);
-    expect(summary(toolOf)).toEqual([['LINE Pay', 2, 300, 3], ['實體信用卡', 1, 300, 3], ['現金', 1, 50, 0.5]]);
+    expect(summary(bankOf)).toEqual([['台新銀行', 3, 600, 6, 600], ['未指定卡片或帳戶', 1, 50, 0.5, 51.5]]);
+    expect(summary(cardOf)).toEqual([['玫瑰卡', 2, 300, 3, 301], ['太陽卡', 1, 300, 3, 299], ['未指定卡片或帳戶', 1, 50, 0.5, 51.5]]);
+    expect(summary(toolOf)).toEqual([['LINE Pay', 2, 300, 3, 301], ['實體信用卡', 1, 300, 3, 299], ['現金', 1, 50, 0.5, 51.5]]);
   });
 });
 

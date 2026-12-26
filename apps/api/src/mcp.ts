@@ -158,6 +158,31 @@ export function createMcp({ openGateway, readGuide }: McpOptions) {
       (input) => respond(() => gateway.cards.create({ ...input, imageUrl: null })),
     );
     server.registerTool(
+      'update_ledger_rewards',
+      {
+        title: '修改帳本忽略回饋設定',
+        description: '只修改帳本的 ignoreRewards 或 ignoredRules(cardId:* 或 cardId:ruleId),不會變更名稱、共用狀態或結算日。ignoredRules 會整組取代,必須包含要保留的項目',
+        inputSchema: z.object({
+          ledgerId: id.describe('帳本 id'),
+          ignoreRewards: z.boolean().optional(),
+          ignoredRules: z.array(z.string().min(1).max(401)).max(500).optional(),
+        }),
+        annotations: changes,
+      },
+      ({ ledgerId, ...changes }) =>
+        respond(async () => {
+          const current = (await gateway.ledgers.list()).find((item) => item.id === ledgerId);
+          if (!current) throw new DomainError('not-found', '找不到此帳本');
+          return gateway.ledgers.update(ledgerId, {
+            name: current.name,
+            shared: current.shared,
+            statementDay: current.statementDay,
+            ignoreRewards: changes.ignoreRewards ?? current.ignoreRewards,
+            ignoredRules: changes.ignoredRules ?? current.ignoredRules,
+          });
+        }),
+    );
+    server.registerTool(
       'update_card',
       {
         title: '修改卡片',

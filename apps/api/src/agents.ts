@@ -1,4 +1,4 @@
-import type { AgentGrant, AgentGrants, Card, Gateway } from '@kiiro/core';
+import type { AgentGrant, AgentGrants, Card, Gateway, LedgerView } from '@kiiro/core';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { createSessions, sessionLifetime, type Session } from './auth.js';
@@ -12,13 +12,14 @@ interface AgentOptions {
   authenticate: (c: Context, sessions?: ReturnType<typeof createSessions>) => Promise<Authenticated | Response>;
   approveGrant: (session: Session, grant: AgentGrant, code: string) => Promise<boolean>;
   listCards: (userId: string) => Promise<Card[]>;
+  listLedgers: (userId: string) => Promise<LedgerView[]>;
   callProcedure: (c: Context, userId: string, input: unknown, hiddenFields?: Set<string>) => Promise<Response>;
 }
 
 const requestLifetime = 600;
 
 const allowed: { [G in keyof Gateway]?: (keyof Gateway[G])[] } = {
-  ledgers: ['list'],
+  ledgers: ['list', 'update'],
   cards: ['list', 'create', 'update'],
   channels: ['list', 'save', 'listCategories'],
   paymentTools: ['list'],
@@ -34,13 +35,20 @@ const revocationSchema = z.object({ id: z.string().max(100) });
 const fieldsSchema = z.record(z.string(), z.unknown());
 const creationSchema = z.tuple([fieldsSchema]);
 const changesSchema = z.tuple([z.string(), fieldsSchema]);
+const ledgerChangesSchema = z.tuple([
+  z.string(),
+  z.strictObject({
+    ignoreRewards: z.boolean().optional(),
+    ignoredRules: z.array(z.string().min(1).max(401)).max(500).optional(),
+  }),
+]);
 
 const isAllowed = (group: string, method: string) =>
   Object.hasOwn(allowed, group) && (allowed[group as keyof Gateway] as string[]).includes(method);
 
 export const mergeCard = (current: Card | undefined, changes: object) => ({ ...current, ...changes, imageUrl: current?.imageUrl ?? null });
 
-export function createAgentRoutes({ grants, sessionSecret, createCode, authenticate, approveGrant, listCards, callProcedure }: AgentOptions) {
+export function createAgentRoutes({ grants, sessionSecret, createCode, authenticate, approveGrant, listCards, listLedgers, callProcedure }: AgentOptions) {
   const requests = createSessions(sessionSecret, 'kiiro-agent-request', requestLifetime);
   const sessions = createSessions(sessionSecret, 'kiiro-agent');
   const app = new Hono();
@@ -56,6 +64,24 @@ export function createAgentRoutes({ grants, sessionSecret, createCode, authentic
     const [cardId, changes] = update.data;
     const card = (await listCards(userId)).find(({ id }) => id === cardId);
     return [cardId, mergeCard(card, changes)];
+  }
+
+  async function updatedLedger(userId: string, input: unknown) {
+    const update = ledgerChangesSchema.safeParse(input);
+    if (!update.success) return null;
+    const [ledgerId, changes] = update.data;
+    const ledger = (await listLedgers(userId)).find(({ id }) => id === ledgerId);
+    if (!ledger) return null;
+    return [
+      ledgerId,
+      {
+        name: ledger.name,
+        shared: ledger.shared,
+        statementDay: ledger.statementDay,
+        ignoreRewards: changes.ignoreRewards ?? ledger.ignoreRewards,
+        ignoredRules: changes.ignoredRules ?? ledger.ignoredRules,
+      },
+    ];
   }
 
   app.post('/agents/request', async (c) => {
@@ -110,6 +136,11 @@ export function createAgentRoutes({ grants, sessionSecret, createCode, authentic
     let { input } = request;
     if (group === 'cards' && method === 'create') input = newCard(input);
     if (group === 'cards' && method === 'update') input = await updatedCard(subject, input);
+    if (group === 'ledgers' && method === 'update') {
+      const merged = await updatedLedger(subject, input);
+      if (!merged) return c.json({ message: '找不到帳本或輸入欄位不允許修改' }, 400);
+      input = merged;
+    }
     return callProcedure(c, subject, input, hiddenFields);
   });
 

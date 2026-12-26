@@ -23,6 +23,7 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 | 群組 | 方法 | 參數 | 用途 |
 | --- | --- | --- | --- |
 | `ledgers` | `list` | | 帳本;`personal` 是個人帳本,`role` 為 `viewer` 時不能記帳,`ignoreRewards` 為 `true` 或 `ignoredRules` 命中 `cardId:*`／`cardId:ruleId` 時報表與月曆不扣除該回饋 |
+| `ledgers` | `update` | `帳本 id`, `{"ignoreRewards","ignoredRules"}` | 只允許修改帳本的忽略回饋設定;`ignoredRules` 會整組取代 |
 | `cards` | `list` | | 信用卡、支付帳戶與回饋規則;`kind` 是 `card` 或 `account` |
 | `cards` | `update` | `卡片 id`, `要修改的欄位` | 修改卡片;沒有給的欄位維持原樣 |
 | `cards` | `create` | `卡片` | 新增卡片 |

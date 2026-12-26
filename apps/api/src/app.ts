@@ -279,7 +279,16 @@ export function createApp({
 
   app.route(
     '/',
-    createAgentRoutes({ grants: agentGrants, sessionSecret, createCode: () => createCode(8), authenticate, approveGrant, callProcedure, listCards: usecases.cards.list }),
+    createAgentRoutes({
+      grants: agentGrants,
+      sessionSecret,
+      createCode: () => createCode(8),
+      authenticate,
+      approveGrant,
+      callProcedure,
+      listCards: usecases.cards.list,
+      listLedgers: usecases.ledgers.list,
+    }),
   );
 
   app.route('/', oauth.decisions);

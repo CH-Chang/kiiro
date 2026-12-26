@@ -22,7 +22,12 @@ export function useLedgers() {
   const { gateway } = useSignedIn();
   return useQuery({
     queryKey: ['ledgers'],
-    queryFn: async () => (await gateway.ledgers.list()).map((ledger) => ({ ...ledger, closings: ledger.closings ?? [] })),
+    queryFn: async () =>
+      (await gateway.ledgers.list()).map((ledger) => ({
+        ...ledger,
+        closings: ledger.closings ?? [],
+        ignoreRewards: ledger.ignoreRewards ?? false,
+      })),
   });
 }
 

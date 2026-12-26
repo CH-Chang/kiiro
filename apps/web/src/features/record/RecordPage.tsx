@@ -192,6 +192,10 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
   const removing = useAction((api) => api.transactions.delete(form.id));
 
   const writable = ledgers.filter((ledger) => ledger.role !== 'viewer');
+  const ignoredLedgers = writable.filter((ledger) => ledger.ignoreRewards && form.ledgerIds.includes(ledger.id));
+  const rewardNotice = ignoredLedgers.length
+    ? `${ignoredLedgers.map((ledger) => `「${ledger.name}」`).join('、')}已忽略回饋,報表不扣除回饋,仍會計入卡片額度。`
+    : null;
   const locked = editing && initial.ledgerIds.some((ledgerId) => !writable.some((ledger) => ledger.id === ledgerId));
 
   const submit = (event: FormEvent) => {
@@ -291,6 +295,7 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
         <div className="min-w-0 space-y-5 lg:sticky lg:top-20">
           {sources.length > 0 && (
             <Panel title={usesBalance ? '用哪個付' : '這筆刷哪張'}>
+              {rewardNotice && <p className="mb-2 text-xs text-muted">{rewardNotice}</p>}
               {isTrial && usable.length > 0 && <p className="mb-1 text-xs text-muted">先以 {formatAmount(trialAmount)} 元試算</p>}
               {usable.length || cardId || usesBalance ? (
                 <CardRanking cards={rankedCards} quotes={quotes} selectedId={cardId} allowsBalance={usesBalance} onSelect={(cardId) => update({ cardId })} />

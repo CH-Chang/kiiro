@@ -300,6 +300,26 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
       expect(await app.transactions.listLedger(alice, other.id)).toHaveLength(1);
     });
 
+    it('hides rewards on ledgers that ignore them without affecting card usage', async () => {
+      const cap = { id: 'cap', limit: 100, basis: 'reward' as const, period: 'month' as const };
+      const spendTarget = { amount: 1000, period: 'month' as const };
+      const card = await app.cards.create(alice, cardInput({ caps: [cap], rules: [cashRule({ rate: 5, capId: 'cap', spendTarget })] }));
+      const ignored = await app.ledgers.create(alice, { name: '報帳', shared: false, statementDay: null, ignoreRewards: true });
+      await app.transactions.save(
+        alice,
+        purchase({ cardId: card.id, paymentToolId: 'physical-card', overseas: true, ledgerIds: [personalLedgerId(alice), ignored.id] }),
+      );
+
+      expect(await app.transactions.listLedger(alice, personalLedgerId(alice))).toMatchObject([{ amount: 1000, fee: 15, reward: 50, net: 965 }]);
+      expect(await app.transactions.listLedger(alice, ignored.id)).toMatchObject([{ amount: 1000, fee: 15, reward: 0, net: 1015 }]);
+      expect(await app.transactions.capUsage(alice, card.id, '2026-10-05')).toEqual({ cap: 50 });
+      expect(await app.transactions.targetProgress(alice, card.id, '2026-10-05')).toEqual({ r: { amount: 1000, count: 1 } });
+
+      expect((await app.ledgers.update(alice, ignored.id, { name: '公司報帳', shared: false, statementDay: null })).ignoreRewards).toBe(true);
+      await app.ledgers.update(alice, ignored.id, { name: '公司報帳', shared: false, statementDay: null, ignoreRewards: false });
+      expect(await app.transactions.listLedger(alice, ignored.id)).toMatchObject([{ amount: 1000, fee: 15, reward: 50, net: 965 }]);
+    });
+
     it("rejects other people's cards, transactions and ledgers", async () => {
       const card = await app.cards.create(alice, cardInput());
       await app.transactions.save(alice, purchase());

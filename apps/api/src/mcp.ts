@@ -79,7 +79,7 @@ export function createMcp({ openGateway, readGuide }: McpOptions) {
     list('read_guide', '閱讀說明', '卡片回饋規則的欄位、寫法與範例。新增或修改卡片前必讀', async () =>
       (await readGuide()).replaceAll('<網址>', origin),
     );
-    list('list_ledgers', '列出帳本', 'personal 是個人帳本;role 為 viewer 時不能記帳', gateway.ledgers.list);
+    list('list_ledgers', '列出帳本', 'personal 是個人帳本;role 為 viewer 時不能記帳;ignoreRewards 為 true 時報表與月曆不扣除回饋', gateway.ledgers.list);
     list('list_cards', '列出卡片', '信用卡、支付帳戶與回饋規則;owned 為 true 是使用者手上有的卡', gateway.cards.list);
     list('list_channels', '列出通路', '店家與其類別', gateway.channels.list);
     list('list_categories', '列出類別', '消費類別', gateway.channels.listCategories);

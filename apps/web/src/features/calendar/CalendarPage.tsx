@@ -60,7 +60,16 @@ export function CalendarPage() {
       <ExpiryNotice />
       <RegistrationNotice />
       <QueryView query={query}>
-        {(entries) => <Month entries={entries} month={month} today={today} selected={selected} onSelect={setSelected} />}
+        {(entries) => (
+          <Month
+            entries={entries}
+            month={month}
+            today={today}
+            selected={selected}
+            showRewards={!ledger?.ignoreRewards}
+            onSelect={setSelected}
+          />
+        )}
       </QueryView>
     </Page>
   );
@@ -71,10 +80,11 @@ interface MonthProps {
   month: string;
   today: string;
   selected: string;
+  showRewards: boolean;
   onSelect: (date: string) => void;
 }
 
-function Month({ entries, month, today, selected, onSelect }: MonthProps) {
+function Month({ entries, month, today, selected, showRewards, onSelect }: MonthProps) {
   const { user } = useSignedIn();
   const days = useMemo(() => groupByDay(entries), [entries]);
   const channels = useMemo(() => groupByChannel(entries), [entries]);
@@ -93,12 +103,14 @@ function Month({ entries, month, today, selected, onSelect }: MonthProps) {
             <FlapAmount value={net} />
           </dd>
         </div>
-        <div>
-          <dt>省下</dt>
-          <dd>
-            <FlapAmount value={reward} />
-          </dd>
-        </div>
+        {showRewards && (
+          <div>
+            <dt>省下</dt>
+            <dd>
+              <FlapAmount value={reward} />
+            </dd>
+          </div>
+        )}
         <div>
           <dt>筆數</dt>
           <dd>
@@ -107,7 +119,7 @@ function Month({ entries, month, today, selected, onSelect }: MonthProps) {
         </div>
       </dl>
 
-      <MonthSkyline key={month} dates={dates} days={days} today={today} selected={selected} onSelect={onSelect} />
+      <MonthSkyline key={month} dates={dates} days={days} today={today} selected={selected} showRewards={showRewards} onSelect={onSelect} />
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-11">
         <Panel

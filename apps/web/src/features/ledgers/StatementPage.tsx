@@ -89,19 +89,22 @@ function Statement({ ledger, period, entries }: { ledger: LedgerView; period: st
   const sumOf = (field: 'amount' | 'reward' | 'net') => entries.reduce((sum, entry) => sum + entry[field], 0);
   const summary = [
     ['原價', sumOf('amount')],
-    ['回饋', sumOf('reward')],
+    ...(ledger.ignoreRewards ? [] : [['回饋', sumOf('reward')] as const]),
     ['實付', sumOf('net')],
   ] as const;
   return (
     <div className="space-y-8">
-      <dl className="grid max-w-xl grid-cols-3 gap-3">
-        {summary.map(([label, total]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd className="truncate text-lg font-bold sm:text-2xl">${formatAmount(total)}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="space-y-2">
+        <dl className={`grid max-w-xl gap-3 ${ledger.ignoreRewards ? 'grid-cols-2' : 'grid-cols-3'}`}>
+          {summary.map(([label, total]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-sm text-muted">{label}</dt>
+              <dd className="truncate text-lg font-bold sm:text-2xl">${formatAmount(total)}</dd>
+            </div>
+          ))}
+        </dl>
+        {ledger.ignoreRewards && <p className="text-xs text-muted">此帳本已關閉回饋顯示,報表不扣除回饋。</p>}
+      </div>
       <div className="grid gap-x-11 gap-y-8 md:grid-cols-2">
         {groups.map(({ title, totals }) => (
           <TotalsPanel key={title} title={title} totals={totals} />

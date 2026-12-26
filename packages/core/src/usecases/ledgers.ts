@@ -9,6 +9,7 @@ export interface LedgerInput {
   name: string;
   shared: boolean;
   statementDay: number | null;
+  ignoreRewards?: boolean;
 }
 
 export interface LedgerView extends Ledger {
@@ -96,7 +97,13 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
 
     async create(userId: string, input: LedgerInput): Promise<LedgerView> {
       const fields = validate(input);
-      const ledger: Ledger = { id: createId(), ...fields, closings: [], inviteCode: fields.shared ? createInviteCode() : null };
+      const ledger: Ledger = {
+        id: createId(),
+        ...fields,
+        closings: [],
+        ignoreRewards: Boolean(input.ignoreRewards),
+        inviteCode: fields.shared ? createInviteCode() : null,
+      };
       const membership: Membership = {
         id: membershipId(ledger.id, userId),
         ledgerId: ledger.id,
@@ -120,7 +127,8 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
       }
       const inviteCode = fields.shared ? (current.inviteCode ?? createInviteCode()) : null;
       const closings = fields.statementDay === current.statementDay ? current.closings : [];
-      const ledger = { ...current, ...fields, closings, inviteCode };
+      const ignoreRewards = input.ignoreRewards ?? current.ignoreRewards;
+      const ledger = { ...current, ...fields, closings, ignoreRewards, inviteCode };
       await store.commit([save('ledgers', ledger)]);
       return toView(ledger, membership);
     },

@@ -13,10 +13,11 @@ interface MonthSkylineProps {
   days: Map<string, DayTotal>;
   today: string;
   selected: string;
+  showRewards?: boolean;
   onSelect: (date: string) => void;
 }
 
-export function MonthSkyline({ dates, days, today, selected, onSelect }: MonthSkylineProps) {
+export function MonthSkyline({ dates, days, today, selected, showRewards = true, onSelect }: MonthSkylineProps) {
   const ref = useRef<HTMLDivElement>(null);
   const highest = Math.max(1, ...[...days.values()].map((day) => day.net));
 
@@ -37,7 +38,9 @@ export function MonthSkyline({ dates, days, today, selected, onSelect }: MonthSk
           const day = days.get(date);
           const weekday = weekdayOf(date);
           const pressed = date === selected;
-          const summary = day ? `,實付 ${formatAmount(day.net)} 元,省下 ${formatAmount(day.reward)} 元` : '';
+          const summary = day
+            ? `,實付 ${formatAmount(day.net)} 元${showRewards ? `,省下 ${formatAmount(day.reward)} 元` : ''}`
+            : '';
           return (
             <button
               key={date}
@@ -59,7 +62,7 @@ export function MonthSkyline({ dates, days, today, selected, onSelect }: MonthSk
                       className="bar relative block w-3/5 max-w-7 bg-ink transition-[width] duration-300 group-hover:w-[86%] group-aria-pressed:w-[86%]"
                       style={{ height: `${Math.max(2, (day.net / highest) * 86)}%` }}
                     >
-                      {day.reward > 0 && (
+                      {showRewards && day.reward > 0 && (
                         <span
                           className="absolute inset-x-0 top-0 min-h-[3px] bg-marker"
                           style={{ height: `${Math.min(100, (day.reward / (day.net + day.reward)) * 100)}%` }}
@@ -84,8 +87,12 @@ export function MonthSkyline({ dates, days, today, selected, onSelect }: MonthSk
       <p className="mt-3 flex items-center gap-2 text-xs text-muted">
         <span className="size-2.5 bg-ink" />
         實付
-        <span className="ml-3 size-2.5 bg-marker" />
-        省下的部分
+        {showRewards && (
+          <>
+            <span className="ml-3 size-2.5 bg-marker" />
+            省下的部分
+          </>
+        )}
       </p>
     </div>
   );

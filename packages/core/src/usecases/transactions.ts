@@ -16,7 +16,7 @@ import {
 } from '../domain/rewards.js';
 import { optionalText, requireAmount, requireDate } from '../domain/validation.js';
 import { remove, save, type Change } from '../ports/store.js';
-import { personalLedgerId, requireOwned, requireRole, type Dependencies } from './context.js';
+import { personalLedgerId, requireLedger, requireOwned, requireRole, type Dependencies } from './context.js';
 
 export interface TransactionInput {
   id: string;
@@ -65,8 +65,8 @@ const toCents = (value: number) => Math.round(value * 100) / 100;
 
 const rewardTotal = (transaction: Transaction) => toCents(transaction.rewards.reduce((sum, line) => sum + line.amount, 0));
 
-const toEntry = (transaction: Transaction): LedgerEntry => {
-  const reward = rewardTotal(transaction);
+const toEntry = (transaction: Transaction, ignoreRewards = false): LedgerEntry => {
+  const reward = ignoreRewards ? 0 : rewardTotal(transaction);
   return {
     id: transaction.id,
     userId: transaction.userId,
@@ -411,7 +411,10 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
       if (period.from !== undefined) requireDate(period.from);
       if (period.to !== undefined) requireDate(period.to);
       await requireRole(store, userId, ledgerId, 'viewer');
-      const postings = await store.postings.find({ where: { ledgerId }, range: { field: 'date', ...period } });
+      const [ledger, postings] = await Promise.all([
+        requireLedger(store, ledgerId),
+        store.postings.find({ where: { ledgerId }, range: { field: 'date', ...period } }),
+      ]);
       const transactions = await store.transactions.find({
         where: { id: postings.map((posting) => posting.transactionId) },
       });
@@ -424,7 +427,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
       );
       return transactions
         .sort((a, b) => chronological(b, a))
-        .map((transaction) => ({ ...toEntry(transaction), card: cards.get(transaction.cardId ?? '') }));
+        .map((transaction) => ({ ...toEntry(transaction, ledger.ignoreRewards), card: cards.get(transaction.cardId ?? '') }));
     },
   };
 }

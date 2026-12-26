@@ -1,0 +1,1 @@
+ALTER TABLE "ledgers" ADD COLUMN "ignoreRewards" INTEGER NOT NULL DEFAULT 0;

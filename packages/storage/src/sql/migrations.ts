@@ -62,4 +62,7 @@ export const migrations: Record<string, readonly string[]> = {
     'CREATE TABLE IF NOT EXISTS "passkeys" ("id" TEXT PRIMARY KEY NOT NULL, "userId" TEXT NOT NULL, "rpId" TEXT NOT NULL, "publicKey" TEXT NOT NULL, "counter" DOUBLE PRECISION NOT NULL, "name" TEXT NOT NULL, "createdAt" DOUBLE PRECISION NOT NULL)',
     'CREATE INDEX IF NOT EXISTS "passkeys_userId" ON "passkeys" ("userId")',
   ],
+  '0009_ledger_ignore_rewards': [
+    'ALTER TABLE "ledgers" ADD COLUMN "ignoreRewards" INTEGER NOT NULL DEFAULT 0',
+  ],
 };

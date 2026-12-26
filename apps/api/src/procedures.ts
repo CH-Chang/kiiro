@@ -12,7 +12,12 @@ export const text = z.string().max(500);
 export const date = z.string().length(10);
 export const ids = z.array(id).max(200);
 
-const ledger = z.object({ name: text, shared: z.boolean(), statementDay: z.number().nullable() });
+const ledger = z.object({
+  name: text,
+  shared: z.boolean(),
+  statementDay: z.number().nullable(),
+  ignoreRewards: z.boolean().optional(),
+});
 const assignableRole = z.enum(['editor', 'viewer']);
 
 const period = z.enum(['statement', 'month', 'campaign']);

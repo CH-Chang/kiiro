@@ -6,7 +6,7 @@ import { useAction, useCurrentLedger, useLedgers } from '../../shared/queries.js
 import { Button, buttonClass, IconButton } from '../../shared/ui/Button.js';
 import { FormDialog } from '../../shared/ui/Dialog.js';
 import { ErrorNote, QueryView } from '../../shared/ui/Feedback.js';
-import { CheckField, TextField } from '../../shared/ui/Field.js';
+import { CheckField, SwitchField, TextField } from '../../shared/ui/Field.js';
 import { Page, Panel } from '../../shared/ui/Page.js';
 import { usePreferences } from '../../stores/preferences.js';
 import { useSignedIn } from '../../stores/session.js';
@@ -75,6 +75,7 @@ export function LedgersPage() {
                 <Panel title={current.name}>
                   <p className="text-sm text-muted">
                     {current.statementDay ? `每月 ${current.statementDay} 日結算` : '每月月底結算'}
+                    {current.ignoreRewards && ' · 忽略回饋'}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Link to="/ledgers/report" className={buttonClass()}>
@@ -150,6 +151,7 @@ function LedgerDialog({ ledger, busy, error, onClose, onSave }: LedgerDialogProp
   const [name, setName] = useState(ledger?.name ?? '');
   const [shared, setShared] = useState(ledger?.shared ?? false);
   const [statementDay, setStatementDay] = useState(ledger?.statementDay ? String(ledger.statementDay) : '');
+  const [ignoreRewards, setIgnoreRewards] = useState(ledger?.ignoreRewards ?? false);
   return (
     <FormDialog
       title={ledger ? '編輯帳本' : '新增帳本'}
@@ -157,7 +159,7 @@ function LedgerDialog({ ledger, busy, error, onClose, onSave }: LedgerDialogProp
       busy={busy}
       error={error}
       onClose={onClose}
-      onSubmit={() => onSave({ name, shared, statementDay: statementDay ? Number(statementDay) : null })}
+      onSubmit={() => onSave({ name, shared, statementDay: statementDay ? Number(statementDay) : null, ignoreRewards })}
     >
       <TextField label="帳本名稱" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
       <TextField
@@ -168,6 +170,12 @@ function LedgerDialog({ ledger, busy, error, onClose, onSave }: LedgerDialogProp
         max={31}
         value={statementDay}
         onChange={(event) => setStatementDay(event.target.value)}
+      />
+      <SwitchField
+        label="忽略回饋"
+        hint="月曆與報表不扣除回饋,卡片額度照算"
+        checked={ignoreRewards}
+        onChange={(event) => setIgnoreRewards(event.target.checked)}
       />
       {source === 'server' && !ledger?.personal && (
         <CheckField label="和其他人共用" checked={shared} onChange={(event) => setShared(event.target.checked)} />

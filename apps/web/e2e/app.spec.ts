@@ -121,7 +121,7 @@ test('dark mode persists and signing out clears the session', async ({ page }) =
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.reload();
   await expect(page.locator('html')).toHaveClass(/dark/);
-  await page.getByRole('button', { name: '登出' }).click();
+  await page.getByRole('button', { name: '登出', exact: true }).click();
   await expect(page.getByRole('heading', { name: /留白生活/ })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: /留白生活/ })).toBeVisible();

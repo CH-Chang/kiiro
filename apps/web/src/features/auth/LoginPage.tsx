@@ -58,7 +58,7 @@ export function LoginPage() {
     <main className="mx-auto grid min-h-dvh max-w-6xl content-center gap-x-8 px-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:items-center">
       <DriftingPaper />
       <div className="min-w-0 md:order-2">
-        <HeroCard />
+        <HeroCard ready={!signIn.isPending} />
       </div>
       <div className="rise min-w-0 space-y-8">
         <div>

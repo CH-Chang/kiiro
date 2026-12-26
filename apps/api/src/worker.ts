@@ -1,6 +1,6 @@
-import type { AgentGrants, NonceGuard, Store } from '@kiiro/core';
+import type { AccountSecurity, AgentGrants, NonceGuard, Store } from '@kiiro/core';
 import { createGoogleRequest, createSheetsStore, prepareSpreadsheet } from '@kiiro/storage/google-sheets';
-import { createD1Driver, createSqlAgentGrants, createSqlNonceGuard, createSqlStore, type D1Client } from '@kiiro/storage/sql';
+import { createD1Driver, createSqlAccountSecurity, createSqlAgentGrants, createSqlNonceGuard, createSqlStore, type D1Client } from '@kiiro/storage/sql';
 import { createApp, parseOrigins } from './app.js';
 import { createGoogleVerifier } from './auth.js';
 import { createDriveAuthorizer } from './drive-tokens.js';
@@ -47,6 +47,7 @@ const allow = (limiter: RateLimit) => async (key: string) => (await limiter.limi
 let openStore: StoreFactory | undefined;
 let claimNonce: NonceGuard | undefined;
 let agentGrants: AgentGrants | undefined;
+let accountSecurity: AccountSecurity | undefined;
 let verifyIdentity: ReturnType<typeof createGoogleVerifier> | undefined;
 
 export default {
@@ -54,11 +55,13 @@ export default {
     openStore ??= createStoreFactory(env);
     claimNonce ??= createSqlNonceGuard(createD1Driver(env.DB));
     agentGrants ??= createSqlAgentGrants(createD1Driver(env.DB));
+    accountSecurity ??= createSqlAccountSecurity(createD1Driver(env.DB));
     verifyIdentity ??= createGoogleVerifier([env.GOOGLE_CLIENT_ID]);
     const app = createApp({
       store: await openStore(),
       claimNonce,
       agentGrants,
+      accountSecurity,
       allowRequest: allow(env.REQUEST_LIMIT),
       allowPlaces: allow(env.PLACES_LIMIT),
       readGuide: async () => (await env.ASSETS.fetch(new URL('/ai/guide.md', request.url))).text(),

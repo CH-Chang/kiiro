@@ -13,6 +13,7 @@ import { CheckField, TextField } from '../../shared/ui/Field.js';
 import { Page, Panel } from '../../shared/ui/Page.js';
 import { useSession, useSignedIn } from '../../stores/session.js';
 import { useTheme, type ThemeChoice } from '../../stores/theme.js';
+import { AccountSecurityPanel } from '../account-security/AccountSecurityPanel.js';
 import { AgentsPanel } from '../agents/AgentsPanel.js';
 import { AppLockPanel } from '../app-lock/AppLockPanel.js';
 import { checkForAppUpdate, formatVersion, getCurrentVersion } from '../app-update/app-update.js';
@@ -98,6 +99,7 @@ export function SettingsPage() {
           <PaymentNotificationsPanel />
         </Suspense>
         <AgentsPanel />
+        <AccountSecurityPanel />
         <AppLockPanel />
         <ConnectionPanel />
         <Panel title="資料與安全">

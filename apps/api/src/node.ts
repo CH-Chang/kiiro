@@ -8,6 +8,7 @@ import { createMemoryAgentGrants } from '@kiiro/storage/memory/agent-grants';
 import { createMemoryNonceGuard } from '@kiiro/storage/memory/nonce-guard';
 import {
   createPostgresDriver,
+  createSqlAccountSecurity,
   createSqlAgentGrants,
   createSqliteDriver,
   createSqlNonceGuard,
@@ -70,6 +71,7 @@ async function createPersistence() {
     store: createSqlStore(driver),
     claimNonce: createSqlNonceGuard(driver),
     agentGrants: createSqlAgentGrants(driver),
+    accountSecurity: createSqlAccountSecurity(driver),
   };
 }
 

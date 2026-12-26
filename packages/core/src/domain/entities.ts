@@ -25,6 +25,7 @@ export interface Membership {
   ledgerId: string;
   userId: string;
   role: LedgerRole;
+  accepted: boolean;
 }
 
 export type CardKind = 'card' | 'account';

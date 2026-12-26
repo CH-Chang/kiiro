@@ -1,4 +1,4 @@
-import type { AgentGrants, Card, Gateway } from '@kiiro/core';
+import type { AgentGrant, AgentGrants, Card, Gateway } from '@kiiro/core';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { createSessions, sessionLifetime, type Session } from './auth.js';
@@ -10,6 +10,7 @@ interface AgentOptions {
   sessionSecret: string;
   createCode: () => string;
   authenticate: (c: Context, sessions?: ReturnType<typeof createSessions>) => Promise<Authenticated | Response>;
+  approveGrant: (session: Session, grant: AgentGrant, code: string) => Promise<boolean>;
   listCards: (userId: string) => Promise<Card[]>;
   callProcedure: (c: Context, userId: string, input: unknown, hiddenFields?: Set<string>) => Promise<Response>;
 }
@@ -39,7 +40,7 @@ const isAllowed = (group: string, method: string) =>
 
 export const mergeCard = (current: Card | undefined, changes: object) => ({ ...current, ...changes, imageUrl: current?.imageUrl ?? null });
 
-export function createAgentRoutes({ grants, sessionSecret, createCode, authenticate, listCards, callProcedure }: AgentOptions) {
+export function createAgentRoutes({ grants, sessionSecret, createCode, authenticate, approveGrant, listCards, callProcedure }: AgentOptions) {
   const requests = createSessions(sessionSecret, 'kiiro-agent-request', requestLifetime);
   const sessions = createSessions(sessionSecret, 'kiiro-agent');
   const app = new Hono();
@@ -79,8 +80,8 @@ export function createAgentRoutes({ grants, sessionSecret, createCode, authentic
     const { code, name } = approval.data;
     const now = Date.now();
     await grants.purge(now - sessionLifetime * 1000);
-    await grants.approve({ id: crypto.randomUUID(), userId: request.session.subject, name, createdAt: now }, code);
-    return c.json(null);
+    const grant = { id: crypto.randomUUID(), userId: request.session.subject, name, createdAt: now };
+    return (await approveGrant(request.session, grant, code)) ? c.json(null) : c.json({ message: '請先登入' }, 401);
   });
 
   app.post('/agents/list', async (c) => {

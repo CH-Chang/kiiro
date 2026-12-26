@@ -2,6 +2,8 @@ import {
   createLocalGateway,
   createUsecases,
   DomainError,
+  type AccountSecurity,
+  type AgentGrant,
   type AgentGrants,
   type DomainErrorCode,
   type Gateway,
@@ -16,6 +18,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { secureHeaders } from 'hono/secure-headers';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
+import { createAccountSecurity } from './account-security.js';
 import { createAgentRoutes } from './agents.js';
 import { createSessions, driveSessionLifetime, sessionLifetime, type Session, type VerifyIdentity } from './auth.js';
 import type { DriveAuthorizer } from './drive-tokens.js';
@@ -24,6 +27,7 @@ import { createOAuth } from './oauth.js';
 import { coordinatesSchema, type FindNearbyPlaces } from './nearby-places.js';
 import { findProcedure } from './procedures.js';
 import { checkSignature, type SignatureResult } from './request-signature.js';
+import { createTokens } from './tokens.js';
 
 type RateLimiter = (key: string) => Promise<boolean>;
 
@@ -31,6 +35,7 @@ export interface AppOptions {
   store: Store;
   claimNonce: NonceGuard;
   agentGrants: AgentGrants;
+  accountSecurity?: AccountSecurity;
   verifyIdentity: VerifyIdentity;
   sessionSecret: string;
   googleClientId: string;
@@ -57,7 +62,7 @@ const rejections: Record<Exclude<SignatureResult, 'valid'>, { status: 401 | 403 
   replayed: { status: 409, message: '此請求已處理過' },
 };
 
-const credentialSchema = z.object({ credential: z.string().max(8192), bearer: z.boolean().optional() });
+const credentialSchema = z.object({ credential: z.string().max(8192), bearer: z.boolean().default(false), secondFactor: z.boolean().default(false) });
 const codeSchema = z.object({ code: z.string().max(2048) });
 const nativeOrigin = 'https://localhost';
 
@@ -86,6 +91,7 @@ export function createApp({
   store,
   claimNonce,
   agentGrants,
+  accountSecurity,
   verifyIdentity,
   sessionSecret,
   googleClientId,
@@ -109,13 +115,22 @@ export function createApp({
   const cookieName = secureCookies ? '__Host-session' : 'session';
   const cookie = { path: '/', httpOnly: true, sameSite: 'Lax', secure: secureCookies } as const;
 
+  const isSignedIn = async ({ subject, issuedAt }: Session) => issuedAt > ((await account?.signedOutAt(subject)) ?? 0);
+
+  async function approveGrant(session: Session, grant: AgentGrant, code: string) {
+    await agentGrants.approve(grant, code);
+    if (await isSignedIn(session)) return true;
+    await agentGrants.revoke(grant.userId, grant.id);
+    return false;
+  }
+
   async function authenticate(
     c: Context,
     issuer = sessions,
   ): Promise<{ session: Session; input: unknown } | Response> {
     const token = bearerToken(c.req.header('Authorization')) ?? (issuer === sessions ? getCookie(c, cookieName) : undefined);
     const session = await issuer.read(token);
-    if (!session) return c.json({ message: '請先登入' }, 401);
+    if (!session || (issuer === sessions && !(await isSignedIn(session)))) return c.json({ message: '請先登入' }, 401);
     if (!(await allowRequest(issuer === driveSessions ? session.id : session.subject))) return rejectBusy(c);
 
     const body = new Uint8Array(await c.req.arrayBuffer());
@@ -142,15 +157,28 @@ export function createApp({
     return c.body(visible, 200, { 'Content-Type': 'application/json' });
   }
 
-  async function startSession(c: Context, userId: string, bearer = false, sessionId?: string) {
-    const { token, signingKey } = await sessions.issue(userId, sessionId);
+  async function startSession(c: Context, userId: string, bearer = false, renewed?: Session) {
+    const { token, signingKey } = await sessions.issue(userId, renewed?.id, renewed?.issuedAt);
     if (bearer) return { signingKey, token };
     setCookie(c, cookieName, token, { ...cookie, maxAge: sessionLifetime });
     return { signingKey };
   }
 
+  const tokens = createTokens(sessionSecret);
   const originOf = (c: Context) => publicOrigin ?? new URL(c.req.url).origin;
-  const oauth = createOAuth({ grants: agentGrants, secret: sessionSecret, originOf, authenticate });
+  const oauth = createOAuth({ grants: agentGrants, tokens, originOf, authenticate, approveGrant });
+  const account =
+    accountSecurity &&
+    createAccountSecurity({
+      security: accountSecurity,
+      grants: agentGrants,
+      tokens,
+      secret: sessionSecret,
+      claimNonce,
+      originOf,
+      getUser: usecases.users.profile,
+      authenticate,
+    });
   const handleMcp = createMcp({ openGateway: (userId) => createLocalGateway(usecases, userId), readGuide });
 
   const app = new Hono().basePath('/api');
@@ -180,22 +208,33 @@ export function createApp({
   });
 
   app.get('/health', (c) => c.json({ ok: true }));
-  app.get('/config', (c) => c.json({ googleClientId, nearbyPlaces: Boolean(findNearbyPlaces), driveSessions: Boolean(driveAuthorizer) }));
+  app.get('/config', (c) => c.json({ googleClientId, nearbyPlaces: Boolean(findNearbyPlaces), driveSessions: Boolean(driveAuthorizer), accountSecurity: Boolean(account) }));
 
   app.post('/session', async (c) => {
     const body = credentialSchema.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ message: '缺少登入憑證' }, 400);
     const identity = await verifyIdentity(body.data.credential).catch(() => null);
     if (!identity) return c.json({ message: 'Google 登入驗證失敗' }, 401);
+    const { bearer } = body.data;
     const user = await usecases.users.signIn(identity);
-    return c.json({ user, ...(await startSession(c, user.id, body.data.bearer)) });
+    const secondFactor = await account?.challenge(c, user.id, bearer);
+    if (!secondFactor) return c.json({ user, ...(await startSession(c, user.id, bearer)) });
+    return body.data.secondFactor
+      ? c.json({ secondFactor })
+      : c.json({ message: '此帳號已開啟兩步驟驗證,請更新 App 或重新整理網頁後再登入' }, 403);
+  });
+
+  app.post('/session/verify', async (c) => {
+    if (!account) return c.json({ message: '找不到此功能' }, 404);
+    const { userId, bearer } = await account.answer(c, await c.req.json().catch(() => null));
+    return c.json({ user: await usecases.users.profile(userId), ...(await startSession(c, userId, bearer)) });
   });
 
   app.post('/session/renew', async (c) => {
     const bearer = bearerToken(c.req.header('Authorization'));
     const request = await authenticate(c);
     if (request instanceof Response) return request;
-    return c.json(await startSession(c, request.session.subject, Boolean(bearer), request.session.id));
+    return c.json(await startSession(c, request.session.subject, Boolean(bearer), request.session));
   });
 
   app.delete('/session', (c) => {
@@ -234,10 +273,11 @@ export function createApp({
 
   app.route(
     '/',
-    createAgentRoutes({ grants: agentGrants, sessionSecret, createCode: () => createCode(8), authenticate, callProcedure, listCards: usecases.cards.list }),
+    createAgentRoutes({ grants: agentGrants, sessionSecret, createCode: () => createCode(8), authenticate, approveGrant, callProcedure, listCards: usecases.cards.list }),
   );
 
   app.route('/', oauth.decisions);
+  if (account) app.route('/', account.routes);
 
   app.post('/:group/:method', async (c) => {
     const request = await authenticate(c);

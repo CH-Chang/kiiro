@@ -50,4 +50,8 @@ AI 助理以裝置授權流程連線:AI 取得代碼並打開瀏覽器,使用者
 
 支援 MCP 的 AI 直接連到 `/mcp`,採用 Streamable HTTP,不保存連線狀態。授權依 OAuth 2.1:AI 自行登記後,使用者在 `/authorize` 同意,AI 以授權碼與 PKCE 換取 1 小時的 access token;refresh token 每次使用都會更換,只容許 60 秒內重試,重複使用更舊的會中斷連線,30 天沒使用則失效。登記資料簽章後交由 AI 保存,伺服器只留授權紀錄。工具定義在 `apps/api/src/mcp.ts`,授權在 `apps/api/src/oauth.ts`。
 
+共用帳本的邀請要對方同意後才生效。成員被移除或改為只能查看後,不能再修改記在該帳本的帳目。
+
+兩步驟驗證為選用,以驗證器 App(TOTP)為主,開啟後可再加 Passkey。TOTP 金鑰以 `SESSION_SECRET` 加密,備用碼只存雜湊值;15 分鐘內輸入錯誤 5 次會暫停驗證。Passkey 綁定網域,App 與 GitHub Pages 版只能用驗證碼。「登出所有裝置」會讓先前簽發的登入憑證全部失效,並中斷所有 AI 連線。程式在 `apps/api/src/account-security.ts`。
+
 每次登入都有獨立的簽章金鑰。瀏覽器以不可匯出的 `CryptoKey` 保存,Android 以 Keystore 加密保存。網站必須使用 HTTPS;`localhost` 除外。

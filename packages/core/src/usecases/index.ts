@@ -49,6 +49,6 @@ export const createLocalGateway = (usecases: Usecases, userId: string): Gateway 
 
 export { personalLedgerId, type Dependencies } from './context.js';
 export type { CardInput } from './cards.js';
-export type { LedgerInput, LedgerView, MemberView } from './ledgers.js';
+export type { Invitation, LedgerInput, LedgerView, MemberView } from './ledgers.js';
 export type { LedgerEntry, RewardQuote, TargetProgress, TransactionInput } from './transactions.js';
 export type { GoogleIdentity } from './users.js';

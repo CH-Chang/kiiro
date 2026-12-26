@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation } from '@tanstack/react-router';
 import { lazy, Suspense, type CSSProperties } from 'react';
+import { Invitations } from '../features/ledgers/Invitations.js';
 import { QuickEntry } from '../features/record/QuickEntry.js';
 import { SuggestionPrompt } from '../features/suggestions/SuggestionPrompt.js';
 import { isNative } from '../platform/native-plugins.js';
@@ -69,6 +70,7 @@ export function AppShell() {
         </nav>
       </header>
       <DriveReconnect />
+      {!recording && <Invitations />}
       <main>
         <Outlet />
       </main>

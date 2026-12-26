@@ -1,11 +1,12 @@
 import type { AgentGrant, AgentGrants } from '@kiiro/core';
-import type { SqlDriver, SqlValue } from './driver.js';
+import { createStatement, type SqlDriver, type SqlValue } from './driver.js';
 
 const columns = '"id", "userId", "name", "createdAt"';
 
 export function createSqlAgentGrants(driver: SqlDriver): AgentGrants {
+  const statement = createStatement(driver.dialect);
   const all = async (parts: TemplateStringsArray, ...params: SqlValue[]) => {
-    const sql = parts.reduce((text, part, index) => `${text}${driver.dialect.placeholder(index)}${part}`);
+    const { sql } = statement(parts, ...params);
     return (await driver.all({ sql: sql.replace('*', columns), params })) as unknown as AgentGrant[];
   };
   return {
@@ -32,6 +33,9 @@ export function createSqlAgentGrants(driver: SqlDriver): AgentGrants {
       all`SELECT * FROM "agentGrants" WHERE "userId" = ${userId} AND "code" IS NULL ORDER BY "createdAt" DESC`,
     async revoke(userId, id) {
       await all`DELETE FROM "agentGrants" WHERE "userId" = ${userId} AND "id" = ${id} RETURNING *`;
+    },
+    async revokeAll(userId) {
+      await all`DELETE FROM "agentGrants" WHERE "userId" = ${userId} RETURNING *`;
     },
     async purge(createdBefore) {
       await all`DELETE FROM "agentGrants" WHERE "createdAt" < ${createdBefore} RETURNING *`;

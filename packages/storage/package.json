@@ -9,6 +9,10 @@
       "types": "./dist/memory/memory-store.d.ts",
       "default": "./dist/memory/memory-store.js"
     },
+    "./memory/account-security": {
+      "types": "./dist/memory/account-security.d.ts",
+      "default": "./dist/memory/account-security.js"
+    },
     "./memory/agent-grants": {
       "types": "./dist/memory/agent-grants.d.ts",
       "default": "./dist/memory/agent-grants.js"

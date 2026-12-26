@@ -1,10 +1,10 @@
-import type { AgentGrants } from '@kiiro/core';
+import type { AgentGrant, AgentGrants } from '@kiiro/core';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
-import { jwtVerify, SignJWT, type JWTPayload } from 'jose';
 import { z } from 'zod';
 import { sessionLifetime, type Session } from './auth.js';
+import type { Tokens } from './tokens.js';
 
 const requestLifetime = 600;
 const codeLifetime = 120;
@@ -77,27 +77,13 @@ const inspectionSchema = z.object({ request: z.string().max(8192) });
 
 interface OAuthOptions {
   grants: AgentGrants;
-  secret: string;
+  tokens: Tokens;
   originOf: (c: Context) => string;
   authenticate: (c: Context) => Promise<{ session: Session; input: unknown } | Response>;
+  approveGrant: (session: Session, grant: AgentGrant, code: string) => Promise<boolean>;
 }
 
-export function createOAuth({ grants, secret, originOf, authenticate }: OAuthOptions) {
-  const key = new TextEncoder().encode(secret);
-
-  const sign = (audience: string, claims: JWTPayload, lifetime?: number) => {
-    const token = new SignJWT(claims).setProtectedHeader({ alg: 'HS256' }).setIssuer('kiiro').setAudience(audience).setIssuedAt();
-    return (lifetime ? token.setExpirationTime(`${lifetime}s`) : token).sign(key);
-  };
-  const open = async <T,>(audience: string, token: string | undefined, schema: z.ZodType<T>): Promise<T | null> => {
-    try {
-      const { payload } = await jwtVerify(token ?? '', key, { issuer: 'kiiro', audience, algorithms: ['HS256'] });
-      return schema.safeParse(payload).data ?? null;
-    } catch {
-      return null;
-    }
-  };
-
+export function createOAuth({ grants, tokens: { sign, open }, originOf, authenticate, approveGrant }: OAuthOptions) {
   const resourceOf = (c: Context) => `${originOf(c)}/mcp`;
   const isForUs = (c: Context, resource: string | undefined) => !resource || [resourceOf(c), originOf(c), `${originOf(c)}/`].includes(resource);
 
@@ -261,7 +247,7 @@ export function createOAuth({ grants, secret, originOf, authenticate }: OAuthOpt
     const id = crypto.randomUUID();
     const code = crypto.randomUUID();
     await grants.purge(now - sessionLifetime * 1000);
-    await grants.approve({ id, userId, name, createdAt: now }, code);
+    if (!(await approveGrant(call.session, { id, userId, name, createdAt: now }, code))) return c.json({ message: '請先登入' }, 401);
     const issued = await sign(audiences.code, { sub: userId, jti: id, code, clientHash, redirectUri, challenge }, codeLifetime);
     return c.json({ redirectTo: redirectBack(c, request, { code: issued }) });
   });

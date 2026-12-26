@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { createMemoryStore } from '@kiiro/storage/memory';
+import { createMemoryAccountSecurity } from '@kiiro/storage/memory/account-security';
 import { createMemoryAgentGrants } from '@kiiro/storage/memory/agent-grants';
 import { createMemoryNonceGuard } from '@kiiro/storage/memory/nonce-guard';
 import { Hono } from 'hono';
@@ -16,6 +17,7 @@ server.route(
     store: createMemoryStore(),
     claimNonce: createMemoryNonceGuard(),
     agentGrants: createMemoryAgentGrants(),
+    accountSecurity: createMemoryAccountSecurity(),
     readGuide: async () => 'guide',
     verifyIdentity: async (name) => ({
       subject: name,

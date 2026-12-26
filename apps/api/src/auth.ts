@@ -5,6 +5,7 @@ import { createRemoteJWKSet, jwtVerify, SignJWT } from 'jose';
 export interface Session {
   id: string;
   subject: string;
+  issuedAt: number;
   signingKey: CryptoKey;
 }
 
@@ -40,8 +41,8 @@ export function createSessions(secret: string, audience = 'kiiro', lifetime = se
   const deriveSigningKey = async (sessionId: string) => signText(await root, `signing:${sessionId}`);
 
   return {
-    async issue(subject: string, id: string = crypto.randomUUID()) {
-      const token = await new SignJWT()
+    async issue(subject: string, id: string = crypto.randomUUID(), at = Date.now()) {
+      const token = await new SignJWT({ at })
         .setProtectedHeader({ alg: 'HS256' })
         .setJti(id)
         .setSubject(subject)
@@ -57,9 +58,9 @@ export function createSessions(secret: string, audience = 'kiiro', lifetime = se
       if (!token) return null;
       try {
         const { payload } = await jwtVerify(token, key, { ...claims, algorithms: ['HS256'] });
-        const { jti: id, sub: subject } = payload;
+        const { jti: id, sub: subject, iat = 0, at = iat * 1000 } = payload;
         if (!id || !subject) return null;
-        return { id, subject, signingKey: await importSigningKey(await deriveSigningKey(id)) };
+        return { id, subject, issuedAt: Number(at), signingKey: await importSigningKey(await deriveSigningKey(id)) };
       } catch {
         return null;
       }

@@ -36,6 +36,9 @@ export function createMemoryAgentGrants(): AgentGrants {
     async revoke(userId, id) {
       if (grants.get(id)?.userId === userId) grants.delete(id);
     },
+    async revokeAll(userId) {
+      for (const grant of grants.values()) if (grant.userId === userId) grants.delete(grant.id);
+    },
     async purge(createdBefore) {
       for (const grant of grants.values()) if (grant.createdAt < createdBefore) grants.delete(grant.id);
       for (const [code, id] of waiting) if (!grants.has(id)) waiting.delete(code);

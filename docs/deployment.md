@@ -64,7 +64,15 @@ Pages 版開啟後選擇連線到伺服器或 Google Drive。伺服器需以 `WE
 
 部署後,在 Claude 或 ChatGPT 新增自訂連接器,網址填 `https://<網域>/mcp`。自架時若 HTTPS 由反向代理處理,需設定 `PUBLIC_ORIGIN`,例如 `https://kiiro.example.com`。
 
-更換 `SESSION_SECRET` 會登出所有人,並中斷所有 AI 連線。自架並使用 Google Sheets 時,AI 的授權只存在記憶體,重新啟動後需重新連線。
+更換 `SESSION_SECRET` 會登出所有人,並中斷所有 AI 連線;驗證器 App 的驗證碼也會失效,需以備用碼登入後重新設定。自架並使用 Google Sheets 時,AI 的授權只存在記憶體,重新啟動後需重新連線,也不提供兩步驟驗證與登出所有裝置。
+
+使用者同時遺失驗證器、備用碼與 Passkey 時,先確認身分,再由管理者對資料庫執行:
+
+```sql
+UPDATE "accountSecurity" SET "totpSecret" = NULL WHERE "userId" = '<使用者 id>';
+DELETE FROM "recoveryCodes" WHERE "userId" = '<使用者 id>';
+DELETE FROM "passkeys" WHERE "userId" = '<使用者 id>';
+```
 
 ## 對外安全
 

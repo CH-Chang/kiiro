@@ -22,6 +22,14 @@ export interface MemberView {
   email: string | null;
   photoUrl: string | null;
   role: LedgerRole;
+  accepted: boolean;
+}
+
+export interface Invitation {
+  ledgerId: string;
+  ledgerName: string;
+  inviter: string;
+  role: LedgerRole;
 }
 
 type AssignableRole = Exclude<LedgerRole, 'owner'>;
@@ -55,9 +63,12 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
     const members = await store.memberships.find({ where: { ledgerId } });
     const users = await store.users.find({ where: { id: members.map((member) => member.userId) } });
     const byId = new Map(users.map((user) => [user.id, user]));
-    return members.flatMap(({ userId, role }) => {
+    return members.flatMap(({ userId, role, accepted }) => {
       const user = byId.get(userId);
-      return user ? [{ userId, role, name: user.name, email: viewerRole === 'viewer' ? null : user.email, photoUrl: user.photoUrl }] : [];
+      if (!user) return [];
+      const email = viewerRole === 'viewer' ? null : user.email;
+      const { name, photoUrl } = accepted ? user : { name: email ?? '受邀成員', photoUrl: null };
+      return [{ userId, role, accepted, name, email, photoUrl }];
     });
   };
 
@@ -75,7 +86,7 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
 
   return {
     async list(userId: string): Promise<LedgerView[]> {
-      const memberships = await store.memberships.find({ where: { userId } });
+      const memberships = await store.memberships.find({ where: { userId, accepted: true } });
       const ledgers = await store.ledgers.find({ where: { id: memberships.map((item) => item.ledgerId) } });
       const byLedger = new Map(memberships.map((item) => [item.ledgerId, item]));
       return ledgers
@@ -91,6 +102,7 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
         ledgerId: ledger.id,
         userId,
         role: 'owner',
+        accepted: true,
       };
       await store.commit([save('ledgers', ledger), save('memberships', membership)]);
       return toView(ledger, membership);
@@ -177,10 +189,34 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
       if (!ledger) throw new DomainError('not-found', '邀請碼無效或已更換');
       const id = membershipId(ledger.id, userId);
       const existing = await store.memberships.get(id);
-      if (existing) return toView(ledger, existing);
-      const membership: Membership = { id, ledgerId: ledger.id, userId, role: 'editor' };
+      if (existing?.accepted) return toView(ledger, existing);
+      const membership: Membership = { id, ledgerId: ledger.id, userId, role: existing?.role ?? 'editor', accepted: true };
       await store.commit([save('memberships', membership)]);
       return toView(ledger, membership);
+    },
+
+    async invitations(userId: string): Promise<Invitation[]> {
+      const pending = await store.memberships.find({ where: { userId, accepted: false } });
+      if (!pending.length) return [];
+      const ledgerId = pending.map((item) => item.ledgerId);
+      const [ledgers, owners] = await Promise.all([
+        store.ledgers.find({ where: { id: ledgerId } }),
+        store.memberships.find({ where: { ledgerId, role: 'owner' } }),
+      ]);
+      const users = await store.users.find({ where: { id: owners.map((owner) => owner.userId) } });
+      return pending.flatMap(({ ledgerId, role }) => {
+        const ledger = ledgers.find((item) => item.id === ledgerId);
+        const ownerId = owners.find((item) => item.ledgerId === ledgerId)?.userId;
+        const owner = users.find((user) => user.id === ownerId);
+        return ledger && owner ? [{ ledgerId, ledgerName: ledger.name, inviter: `${owner.name}(${owner.email})`, role }] : [];
+      });
+    },
+
+    async answerInvitation(userId: string, ledgerId: string, accepted: boolean): Promise<void> {
+      const membership = await store.memberships.get(membershipId(ledgerId, userId));
+      if (!membership) throw new DomainError('not-found', '邀請已取消');
+      if (membership.accepted) return;
+      await store.commit([accepted ? save('memberships', { ...membership, accepted }) : remove('memberships', membership.id)]);
     },
 
     async members(userId: string, ledgerId: string): Promise<MemberView[]> {
@@ -191,7 +227,7 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
     async addMember(
       userId: string,
       ledgerId: string,
-      input: { name: string; email: string; role: AssignableRole },
+      input: { email: string; role: AssignableRole },
     ): Promise<MemberView[]> {
       await requireRole(store, userId, ledgerId, 'owner');
       if (!(await requireLedger(store, ledgerId)).shared) {
@@ -204,14 +240,14 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
         id: createId(),
         googleSubject: null,
         email,
-        name: requireText(input.name, '成員名稱', 100),
+        name: email.split('@')[0],
         photoUrl: null,
       };
       const id = membershipId(ledgerId, user.id);
-      if (await store.memberships.get(id)) throw new DomainError('conflict', '此成員已在帳本中');
+      if (await store.memberships.get(id)) throw new DomainError('conflict', '已經邀請過這個 Email');
       await store.commit([
         ...(existing ? [] : [save('users', user)]),
-        save('memberships', { id, ledgerId, userId: user.id, role }),
+        save('memberships', { id, ledgerId, userId: user.id, role, accepted: false }),
       ]);
       return membersOf(ledgerId, 'owner');
     },
@@ -232,6 +268,7 @@ export function createLedgerUsecases({ store, createId, createInviteCode }: Depe
       if (ledgerId === personalLedgerId(userId)) throw new DomainError('invalid', '個人帳本無法轉移');
       if (memberId === userId) throw new DomainError('invalid', '你已是此帳本的擁有者');
       const member = await requireMember(ledgerId, memberId);
+      if (!member.accepted) throw new DomainError('invalid', '對方尚未接受邀請');
       await store.commit([
         save('memberships', { ...owner, role: 'editor' }),
         save('memberships', { ...member, role: 'owner' }),

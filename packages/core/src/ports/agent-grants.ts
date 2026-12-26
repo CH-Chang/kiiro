@@ -13,5 +13,6 @@ export interface AgentGrants {
   isActive(id: string): Promise<boolean>;
   list(userId: string): Promise<AgentGrant[]>;
   revoke(userId: string, id: string): Promise<void>;
+  revokeAll(userId: string): Promise<void>;
   purge(createdBefore: number): Promise<void>;
 }

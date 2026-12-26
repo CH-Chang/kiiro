@@ -1,4 +1,5 @@
 import { createGateway, type User } from '@kiiro/core';
+import type { AuthenticationResponseJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { signRequest } from '@kiiro/core/signing';
 import { isStandalone } from '../platform/runtime.js';
 import { sessionCredentials, type CredentialStore, type IssuedCredentials } from '../platform/session-credentials.js';
@@ -84,18 +85,37 @@ export async function callServer<T>(
 interface ServerConfig {
   googleClientId: string;
   driveSessions?: boolean;
+  accountSecurity?: boolean;
 }
+
+export interface SecondFactor {
+  token: string;
+  passkey: PublicKeyCredentialRequestOptionsJSON | null;
+}
+
+type IssuedSession = Omit<IssuedCredentials, 'server'> & { user: User };
+
+const saveSession = async ({ user, ...credentials }: IssuedSession, server: string) => {
+  await sessionCredentials.save({ ...credentials, server });
+  return user;
+};
 
 export const fetchConfig = (server = currentServer()) => request<ServerConfig | null>(server, 'config');
 
-export async function startServerSession(credential: string): Promise<User> {
+export async function startServerSession(credential: string): Promise<{ user: User } | { secondFactor: SecondFactor }> {
   const server = currentServer();
-  const { user, ...credentials } = await request<{ user: User; signingKey: string; token?: string }>(server, 'session', {
+  const result = await request<IssuedSession | { secondFactor: SecondFactor }>(server, 'session', {
     method: 'POST',
-    body: JSON.stringify({ credential, bearer: isStandalone }),
+    body: JSON.stringify({ credential, bearer: isStandalone, secondFactor: true }),
   });
-  await sessionCredentials.save({ ...credentials, server });
-  return user;
+  return 'secondFactor' in result ? result : { user: await saveSession(result, server) };
+}
+
+export async function verifySecondFactor(
+  answer: { token: string } & ({ code: string } | { passkey: AuthenticationResponseJSON }),
+): Promise<User> {
+  const server = currentServer();
+  return saveSession(await request<IssuedSession>(server, 'session/verify', { method: 'POST', body: JSON.stringify(answer) }), server);
 }
 
 export async function renewServerSession() {

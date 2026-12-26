@@ -27,12 +27,12 @@ export function MembersPanel({ ledger }: { ledger: LedgerView }) {
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<MemberView | null>(null);
   const [transferring, setTransferring] = useState<MemberView | null>(null);
-  const [draft, setDraft] = useState({ name: '', email: '', role: 'editor' as AssignableRole });
+  const [draft, setDraft] = useState({ email: '', role: 'editor' as AssignableRole });
   const isOwner = ledger.role === 'owner';
 
   const add = useAction((api) => api.ledgers.addMember(ledger.id, draft), () => {
     setAdding(false);
-    setDraft({ name: '', email: '', role: 'editor' });
+    setDraft({ email: '', role: 'editor' });
   });
   const change = useAction(
     async (api, { member, role }: RoleChange) => {
@@ -51,7 +51,7 @@ export function MembersPanel({ ledger }: { ledger: LedgerView }) {
         isOwner && (
           <Button onClick={() => setAdding(true)}>
             <UserPlus size={16} aria-hidden />
-            新增成員
+            邀請成員
           </Button>
         )
       }
@@ -68,12 +68,16 @@ export function MembersPanel({ ledger }: { ledger: LedgerView }) {
                       {member.name}
                       {self && '(你)'}
                     </p>
-                    {member.email && <p className="truncate text-sm text-muted">{member.email}</p>}
+                    {member.accepted === false ? (
+                      <p className="text-sm text-muted">等待對方同意</p>
+                    ) : (
+                      member.email && <p className="truncate text-sm text-muted">{member.email}</p>
+                    )}
                   </div>
                   {isOwner && member.role !== 'owner' ? (
                     <Select
                       aria-label={`${member.name} 的權限`}
-                      options={[...assignableRoles, { value: 'owner', label: '轉移擁有權' }]}
+                      options={member.accepted === false ? assignableRoles : [...assignableRoles, { value: 'owner', label: '轉移擁有權' }]}
                       value={member.role}
                       disabled={change.isPending}
                       onChange={(role) => {
@@ -100,17 +104,16 @@ export function MembersPanel({ ledger }: { ledger: LedgerView }) {
 
       {adding && (
         <FormDialog
-          title="新增成員"
-          submitLabel="新增"
+          title="邀請成員"
+          submitLabel="邀請"
           busy={add.isPending}
           error={add.error}
           onClose={() => setAdding(false)}
           onSubmit={() => add.mutate()}
         >
-          <TextField label="名稱" required maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           <TextField
             label="Google 帳號 Email"
-            hint="對方用這個帳號登入後就會看到帳本"
+            hint="對方登入後要按「加入」,才看得到帳本"
             type="email"
             required
             value={draft.email}

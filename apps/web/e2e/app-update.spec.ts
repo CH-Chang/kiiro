@@ -13,6 +13,8 @@ interface UpdateBridgeState {
   finishInstall: () => void;
 }
 
+nativeTest.use({ bypassCSP: true });
+
 declare global {
   interface Window {
     __updateBridge?: UpdateBridgeState;

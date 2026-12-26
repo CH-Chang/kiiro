@@ -1,5 +1,5 @@
 import { addDays, periodKey, periodRange, todayInTaipei, type IsoDate } from '../domain/calendar.js';
-import { postingId, type Card, type Transaction } from '../domain/entities.js';
+import { membershipId, postingId, type Card, type Posting, type Transaction } from '../domain/entities.js';
 import { DomainError } from '../domain/errors.js';
 import { habitWindow, suggestPurchases, type PurchaseSuggestion } from '../domain/habits.js';
 import { paymentTools, sourcesOf } from '../domain/presets.js';
@@ -127,8 +127,9 @@ const affectedBy = (card: Card, changedOn: IsoDate) => {
   return (item: Transaction) => item.date >= from || postingDate(card, item) >= statementStart;
 };
 
-function replay(card: Card, transactions: Transaction[], changedOn: IsoDate, added?: Transaction) {
-  const isAffected = affectedBy(card, changedOn);
+type IsAffected = (item: Transaction) => boolean;
+
+function replay(card: Card, transactions: Transaction[], isAffected: IsAffected, locked: Set<string>, added?: Transaction) {
   const items = added ? [...transactions, added] : transactions;
   const usage = usageOf(card, items, (item) => !isAffected(item));
   return items
@@ -137,7 +138,7 @@ function replay(card: Card, transactions: Transaction[], changedOn: IsoDate, add
     .flatMap((transaction) => {
       const purchase = toPurchase(transaction);
       trackSpend(usage, card, purchase, -1);
-      const rewards = calculateRewards(card, purchase, usage);
+      const rewards = locked.has(transaction.id) ? transaction.rewards : calculateRewards(card, purchase, usage);
       trackSpend(usage, card, purchase);
       trackRewards(usage, rewards);
       const unchanged = transaction !== added && JSON.stringify(rewards) === JSON.stringify(transaction.rewards);
@@ -213,14 +214,34 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     };
   };
 
+  const lockedIn = async (userId: string, postings: Posting[]) => {
+    const ids = [...new Set(postings.map(({ ledgerId }) => membershipId(ledgerId, userId)))];
+    const memberships = ids.length ? await store.memberships.find({ where: { id: ids, accepted: true } }) : [];
+    const editable = new Set(memberships.filter(({ role }) => role !== 'viewer').map(({ ledgerId }) => ledgerId));
+    return new Set(postings.filter(({ ledgerId }) => !editable.has(ledgerId)).map(({ transactionId }) => transactionId));
+  };
+
+  const requireEditable = async (userId: string, postings: Posting[]) => {
+    if ((await lockedIn(userId, postings)).size) {
+      throw new DomainError('forbidden', '這筆帳記在你沒有編輯權限的共用帳本,無法修改或刪除');
+    }
+  };
+
   const othersOnCard = async (cardId: string, excludedId: string) =>
     (await store.transactions.find({ where: { cardId } })).filter((item) => item.id !== excludedId);
+
+  const replayFrom = async (card: Card, transactions: Transaction[], from: IsoDate, added?: Transaction) => {
+    const isAffected = affectedBy(card, from);
+    const transactionId = transactions.filter(isAffected).map((item) => item.id);
+    const postings = transactionId.length ? await store.postings.find({ where: { transactionId } }) : [];
+    return replay(card, transactions, isAffected, await lockedIn(card.userId, postings), added);
+  };
 
   const recalculate = async (card: Card, excludedId: string, from: IsoDate, added?: Transaction) => {
     if (!isCumulative(card)) {
       return added ? [save('transactions', { ...added, rewards: calculateRewards(card, toPurchase(added), new Map()) })] : [];
     }
-    return replay(card, await othersOnCard(card.id, excludedId), from, added);
+    return replayFrom(card, await othersOnCard(card.id, excludedId), from, added);
   };
 
   const releaseCard = async (transaction: Transaction): Promise<Change[]> => {
@@ -268,6 +289,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
       if (!ledgerIds.length) throw new DomainError('invalid', '請至少選擇一個帳本');
 
       const postings = current ? await store.postings.find({ where: { transactionId: current.id } }) : [];
+      await requireEditable(userId, postings);
       const posted = new Set(postings.map((posting) => posting.ledgerId));
       await Promise.all(
         ledgerIds
@@ -305,6 +327,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     async delete(userId: string, transactionId: string): Promise<void> {
       const transaction = requireOwned(await store.transactions.get(transactionId), userId, '交易');
       const postings = await store.postings.find({ where: { transactionId } });
+      await requireEditable(userId, postings);
       await store.commit([
         ...(await releaseCard(transaction)),
         ...postings.map((posting) => remove('postings', posting.id)),
@@ -347,7 +370,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
 
     async recalculate(userId: string, cardId: string, from: IsoDate): Promise<number> {
       const card = requireOwned(await store.cards.get(cardId), userId, '卡片');
-      const updated = replay(card, await store.transactions.find({ where: { cardId } }), requireDate(from));
+      const updated = await replayFrom(card, await store.transactions.find({ where: { cardId } }), requireDate(from));
       await store.commit(updated);
       return updated.length;
     },

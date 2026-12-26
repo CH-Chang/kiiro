@@ -188,7 +188,8 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
   });
   const removing = useAction((api) => api.transactions.delete(form.id));
 
-  const writable = ledgers.filter((ledger) => ledger.role !== 'viewer' || form.ledgerIds.includes(ledger.id));
+  const writable = ledgers.filter((ledger) => ledger.role !== 'viewer');
+  const locked = editing && initial.ledgerIds.some((ledgerId) => !writable.some((ledger) => ledger.id === ledgerId));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -296,12 +297,13 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
             </Panel>
           )}
           <ErrorNote error={saving.error ?? comparison.error} />
+          {locked && <p className="text-sm text-muted">這筆帳記在你沒有編輯權限的共用帳本,無法修改或刪除。</p>}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-3xl font-bold">
               <span className="mr-2 text-sm font-normal text-muted">實付</span>$<FlapAmount value={net} />
             </p>
             <div className="flex gap-2">
-              {editing && (
+              {editing && !locked && (
                 <Button variant="danger" onClick={() => setDeleting(true)}>
                   <Trash2 size={16} aria-hidden />
                   刪除
@@ -311,7 +313,7 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
                 type="submit"
                 variant="primary"
                 busy={saving.isPending}
-                disabled={!form.ledgerIds.length || !tool || (sources.length > 0 && !usesBalance && !cardId)}
+                disabled={locked || !form.ledgerIds.length || !tool || (sources.length > 0 && !usesBalance && !cardId)}
                 className="min-w-28"
               >
                 儲存

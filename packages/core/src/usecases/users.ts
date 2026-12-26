@@ -33,7 +33,7 @@ export const createUserUsecases = ({ store, createId }: Dependencies) => ({
     await store.commit([
       save('users', user),
       save('ledgers', { id: ledgerId, name: '日常個人帳本', shared: false, statementDay: null, closings: [], inviteCode: null }),
-      save('memberships', { id: membershipId(ledgerId, user.id), ledgerId, userId: user.id, role: 'owner' }),
+      save('memberships', { id: membershipId(ledgerId, user.id), ledgerId, userId: user.id, role: 'owner', accepted: true }),
     ]);
     return user;
   },

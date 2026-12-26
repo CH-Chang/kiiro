@@ -17,6 +17,13 @@ export interface SqlDriver {
   batch(statements: readonly SqlStatement[]): Promise<void>;
 }
 
+export const createStatement =
+  ({ placeholder }: SqlDialect) =>
+  (parts: TemplateStringsArray, ...params: SqlValue[]): SqlStatement => ({
+    sql: parts.reduce((text, part, index) => `${text}${placeholder(index)}${part}`),
+    params,
+  });
+
 export const sqliteDialect: SqlDialect = {
   placeholder: () => '?',
   inList: (column) => `${column} IN (SELECT value FROM json_each(?))`,

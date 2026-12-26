@@ -21,7 +21,7 @@ export async function requireRole(
   minimum: LedgerRole,
 ): Promise<Membership> {
   const membership = await store.memberships.get(membershipId(ledgerId, userId));
-  if (!membership) throw new DomainError('not-found', '找不到此帳本');
+  if (!membership?.accepted) throw new DomainError('not-found', '找不到此帳本');
   if (rank[membership.role] < rank[minimum]) throw new DomainError('forbidden', '你沒有執行此操作的權限');
   return membership;
 }

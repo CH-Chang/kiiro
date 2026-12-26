@@ -1,5 +1,5 @@
-import { signText, importSigningKey } from '@kiiro/core/signing';
 import { z } from 'zod';
+import { createSealer } from './sealing.js';
 
 const tokenUrl = 'https://oauth2.googleapis.com/token';
 const tokensSchema = z.object({
@@ -20,33 +20,13 @@ export interface DriveAuthorizer {
   refresh(sealedRefreshToken: string): Promise<DriveTokens | null>;
 }
 
-const toBase64Url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-
-const fromBase64Url = (text: string) =>
-  Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (character) => character.charCodeAt(0));
-
 export function createDriveAuthorizer(
   clientId: string,
   clientSecret: string,
   sessionSecret: string,
   fetcher: typeof fetch = (...args) => fetch(...args),
 ): DriveAuthorizer {
-  const sealingKey = importSigningKey(sessionSecret)
-    .then((root) => signText(root, 'drive-refresh-token'))
-    .then((secret) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)))
-    .then((bytes) => crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']));
-
-  const seal = async (value: string) => {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await sealingKey, new TextEncoder().encode(value));
-    return `${toBase64Url(iv)}.${toBase64Url(new Uint8Array(data))}`;
-  };
-
-  const unseal = async (sealed: string) => {
-    const [iv, data] = sealed.split('.').map(fromBase64Url);
-    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await sealingKey, data));
-  };
+  const { seal, unseal } = createSealer(sessionSecret, 'drive-refresh-token');
 
   const request = async (parameters: Record<string, string>) => {
     const response = await fetcher(tokenUrl, {

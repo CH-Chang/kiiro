@@ -402,11 +402,62 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
       expect(await app.transactions.listLedger(bob, personalLedgerId(bob))).toHaveLength(1);
     });
 
+    it('waits for the invited person before sharing anything', async () => {
+      const ledger = await app.ledgers.create(alice, { name: '家庭', shared: true, statementDay: null });
+      const list = await app.ledgers.addMember(alice, ledger.id, { email: 'bob@example.com', role: 'viewer' });
+      expect(list.find((member) => member.userId === bob)).toMatchObject({ accepted: false, name: 'bob@example.com', photoUrl: null });
+      expect((await app.ledgers.list(bob)).map((item) => item.id)).not.toContain(ledger.id);
+      await expect(app.transactions.listLedger(bob, ledger.id)).rejects.toMatchObject({ code: 'not-found' });
+      await expect(app.ledgers.transferOwnership(alice, ledger.id, bob)).rejects.toMatchObject({ code: 'invalid' });
+
+      expect(await app.ledgers.invitations(bob)).toMatchObject([{ ledgerId: ledger.id, ledgerName: '家庭', role: 'viewer' }]);
+      await app.ledgers.answerInvitation(bob, ledger.id, true);
+      expect(await app.ledgers.invitations(bob)).toEqual([]);
+      expect((await app.ledgers.list(bob)).find((item) => item.id === ledger.id)?.role).toBe('viewer');
+      await app.ledgers.answerInvitation(bob, ledger.id, false);
+      expect((await app.ledgers.list(bob)).map((item) => item.id)).toContain(ledger.id);
+    });
+
+    it('forgets a declined invitation', async () => {
+      const ledger = await app.ledgers.create(alice, { name: '家庭', shared: true, statementDay: null });
+      await app.ledgers.addMember(alice, ledger.id, { email: 'bob@example.com', role: 'editor' });
+      await app.ledgers.answerInvitation(bob, ledger.id, false);
+      expect(await app.ledgers.members(alice, ledger.id)).toHaveLength(1);
+      await expect(app.ledgers.answerInvitation(bob, ledger.id, true)).rejects.toMatchObject({ code: 'not-found' });
+    });
+
+    it('leaves entries of a former ledger alone when rewards are recalculated', async () => {
+      const ledger = await shareLedger();
+      const rule: RewardRule = { id: 'r', name: '加碼', rate: 1, unit: 'cash', unitValue: 1, stackGroup: 'bonus', match: {} };
+      const card = await app.cards.create(bob, cardInput({ rules: [rule] }));
+      const entry = purchase({ cardId: card.id, paymentToolId: 'line-pay' });
+      await app.transactions.save(bob, { ...entry, ledgerIds: [ledger.id] });
+      await app.transactions.save(bob, { ...entry, id: 'own', ledgerIds: [personalLedgerId(bob)] });
+      await app.ledgers.removeMember(alice, ledger.id, bob);
+      await app.cards.update(bob, card.id, cardInput({ rules: [{ ...rule, rate: 50 }] }));
+      expect(await app.transactions.recalculate(bob, card.id, '2026-01-01')).toBe(1);
+      expect(await app.transactions.listLedger(alice, ledger.id)).toMatchObject([{ reward: 10 }]);
+      expect(await app.transactions.listLedger(bob, personalLedgerId(bob))).toMatchObject([{ reward: 500 }]);
+    });
+
+    it.each(['demoted', 'removed'])('keeps a %s member from changing earlier entries', async (reason) => {
+      const ledger = await shareLedger();
+      const entry = purchase({ ledgerIds: [ledger.id, personalLedgerId(bob)] });
+      await app.transactions.save(bob, entry);
+      if (reason === 'demoted') await app.ledgers.changeRole(alice, ledger.id, bob, 'viewer');
+      else await app.ledgers.removeMember(alice, ledger.id, bob);
+      const forbidden = { code: 'forbidden' };
+      await expect(app.transactions.save(bob, { ...entry, amount: 1 })).rejects.toMatchObject(forbidden);
+      await expect(app.transactions.save(bob, { ...entry, ledgerIds: [personalLedgerId(bob)] })).rejects.toMatchObject(forbidden);
+      await expect(app.transactions.delete(bob, entry.id)).rejects.toMatchObject(forbidden);
+      expect(await app.transactions.listLedger(alice, ledger.id)).toMatchObject([{ amount: 1000 }]);
+    });
+
     it('links an invited email to its Google account on first sign-in', async () => {
       const ledger = await shareLedger();
-      await app.ledgers.addMember(alice, ledger.id, { name: 'Carol', email: 'Carol@example.com', role: 'viewer' });
+      await app.ledgers.addMember(alice, ledger.id, { email: 'Carol@example.com', role: 'viewer' });
       const carol = await signIn('carol');
-      expect((await app.ledgers.list(carol)).map((item) => item.id)).toContain(ledger.id);
+      expect((await app.ledgers.invitations(carol)).map((item) => item.ledgerId)).toEqual([ledger.id]);
     });
   });
 

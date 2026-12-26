@@ -58,13 +58,19 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
 
 export function AppLockGate({ children }: { children: ReactNode }) {
   const enabled = useAppLock((state) => state.enabled) && isNative;
+  const blocksScreenshots = useAppLock((state) => !state.allowScreenshots) && isNative;
   const [locked, setLocked] = useState(enabled);
   const [opened, setOpened] = useState(!enabled);
   const [covered, setCovered] = useState(false);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!blocksScreenshots) return;
     void PrivacyScreen.enable();
+    return () => void PrivacyScreen.disable();
+  }, [blocksScreenshots]);
+
+  useEffect(() => {
+    if (!enabled) return;
     let hiddenAt = Infinity;
     const onVisibilityChange = () => {
       setCovered(document.hidden);
@@ -72,10 +78,7 @@ export function AppLockGate({ children }: { children: ReactNode }) {
       else if (Date.now() - hiddenAt >= graceTime) setLocked(true);
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      void PrivacyScreen.disable();
-    };
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, [enabled]);
 
   const unlock = () => {

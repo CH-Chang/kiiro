@@ -107,6 +107,7 @@ export function AccountSecurityPanel() {
                     ))}
                   </ul>
                 )}
+                {isStandalone && <p className="text-muted">Passkey 只能在瀏覽器使用。請打開伺服器網址,到設定的「帳號安全」新增。</p>}
                 <div className="flex flex-wrap gap-2">
                   {canAddPasskey && 'PublicKeyCredential' in window && <Button onClick={() => open('passkey')}>新增 Passkey</Button>}
                   <Button onClick={() => open('renew')}>更換備用碼</Button>
@@ -117,7 +118,7 @@ export function AccountSecurityPanel() {
               </>
             ) : (
               <>
-                <p>登入時除了 Google 帳號,還要輸入手機驗證器的驗證碼。</p>
+                <p>登入時除了 Google 帳號,還要輸入手機驗證器的驗證碼。開啟後可以再加 Passkey,用指紋或臉部代替驗證碼。</p>
                 <Button variant="primary" onClick={() => setSettingUp(true)}>
                   開啟兩步驟驗證
                 </Button>

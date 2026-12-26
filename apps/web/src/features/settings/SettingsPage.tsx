@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { ChevronRight, LogOut, RefreshCw } from '../../shared/ui/icons.js';
+import { LogOut, RefreshCw } from '../../shared/ui/icons.js';
 import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { signOut } from '../../app/sign-out.js';
 import { isNative } from '../../platform/native-plugins.js';
@@ -72,13 +71,6 @@ export function SettingsPage() {
   return (
     <Page title="設定">
       <div className="max-w-2xl space-y-5">
-        <Link
-          to="/channels"
-          className="flex min-h-14 items-center justify-between rounded-xl border border-line bg-surface px-4 font-medium md:hidden"
-        >
-          通路與類別
-          <ChevronRight size={18} aria-hidden />
-        </Link>
         <Panel title="個人資料">
           <form onSubmit={rename} className="space-y-4">
             <p className="break-all text-sm text-muted">{user.email}</p>

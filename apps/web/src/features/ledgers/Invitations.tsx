@@ -36,7 +36,14 @@ export function Invitations() {
           </div>
         </div>
       ))}
-      <ErrorNote error={answering.error} />
+      {answering.error && (
+        <div className="flex items-center gap-2">
+          <ErrorNote error={answering.error} />
+          <Button variant="quiet" onClick={() => answering.reset()}>
+            關閉
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

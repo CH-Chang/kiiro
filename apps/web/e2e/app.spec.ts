@@ -342,7 +342,7 @@ test('spins the card wheel to pick a card and shows its rules', async ({ page })
   const chosen = wheel.locator('[aria-pressed=true]');
   const first = await chosen.getAttribute('aria-label');
 
-  await expect(chosen).toHaveCSS('z-index', '100');
+  await expect(wheel).toHaveAttribute('style', /--angle: -?0deg/);
   const box = (await wheel.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 100);
   await page.mouse.down();

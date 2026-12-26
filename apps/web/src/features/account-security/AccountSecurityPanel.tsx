@@ -144,11 +144,20 @@ export function AccountSecurityPanel() {
           busy={confirming.isPending}
           error={confirming.error ?? disablingWithPasskey.error}
           onClose={() => setAction(null)}
-          onSubmit={() => confirming.mutate(action)}
+          onSubmit={() => {
+            disablingWithPasskey.reset();
+            confirming.mutate(action);
+          }}
         >
           <p className="text-sm">{actions[action].description}</p>
           {action === 'disable' && !isStandalone && status.data?.passkeys.some(({ rpId }) => rpId === location.hostname) && (
-            <Button onClick={() => disablingWithPasskey.mutate()} busy={disablingWithPasskey.isPending}>
+            <Button
+              onClick={() => {
+                confirming.reset();
+                disablingWithPasskey.mutate();
+              }}
+              busy={disablingWithPasskey.isPending}
+            >
               改用 Passkey 驗證
             </Button>
           )}

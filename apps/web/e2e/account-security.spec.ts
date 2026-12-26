@@ -20,8 +20,8 @@ const enable = async (page: Page) => {
   await setup.getByLabel('驗證碼', { exact: true }).fill(totp(secret, -1));
   await setup.getByRole('button', { name: '開啟', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '備用碼' });
+  await expect(dialog.getByRole('listitem')).toHaveCount(8);
   const codes = await dialog.getByRole('listitem').allInnerTexts();
-  expect(codes).toHaveLength(8);
   await dialog.getByRole('button', { name: '我已存好' }).click();
   return { secret, codes };
 };

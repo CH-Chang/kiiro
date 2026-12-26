@@ -35,15 +35,16 @@ jobs:
       fail-fast: false
       matrix:
         project: [phone, tablet, desktop]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm --filter "@kiiro/web" exec playwright install --with-deps chromium-headless-shell
-      - run: pnpm --filter "@kiiro/web" test:e2e --project=${{ matrix.project }}
+      - run: pnpm --filter "@kiiro/web" test:e2e --project=${{ matrix.project }} --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: e2e-${{ matrix.project }}
+          name: e2e-${{ matrix.project }}-${{ matrix.shard }}
           path: apps/web/test-results
           retention-days: 3

@@ -9,6 +9,20 @@ cd apps/web && npx cap sync android && npx cap open android
 
 正式簽章的 APK 由 GitHub Actions 發佈到 [Releases](https://github.com/CH-Chang/kiiro/releases)。
 
+## 原生版與網頁版
+
+同一個 App 內有兩種介面。第一次開啟時選擇,之後開啟會直接進入上次選的介面,也可以在「設定 → 外觀」切換,登入狀態會保留。
+
+原生版需要連線到伺服器。付款通知、App 鎖、兩步驟驗證與 Passkey 的設定、登錄提醒、位置推薦和 Google Drive 只在網頁版提供。
+
+| 模組 | 內容 |
+| --- | --- |
+| `app` | 入口、網頁版與系統整合 |
+| `screens` | 原生版畫面 |
+| `design` | 原生版元件、色彩與動畫 |
+| `data` | API、快取、登入與設定 |
+| `packages/domain` | 和網頁共用的日期與回饋規則 |
+
 ## 連線方式
 
 第一次開啟時選擇「連線到伺服器」並填入網址,或選擇「Google Drive」。伺服器必須使用 HTTPS。之後可在「設定 → 帳號」更換。建置時設定 `VITE_API_URL` 可預先填入網址。

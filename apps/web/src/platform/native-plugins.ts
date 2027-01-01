@@ -22,6 +22,10 @@ interface QrScannerPlugin {
   scan(): Promise<{ text?: string }>;
 }
 
+interface AppInterfacePlugin {
+  useNative(): Promise<void>;
+}
+
 export interface PaymentPatterns {
   includePattern: string;
   excludePattern: string;
@@ -77,6 +81,7 @@ export const SecureStorage = registerPlugin<SecureStoragePlugin>('SecureStorage'
 export const GoogleAuth = registerPlugin<GoogleAuthPlugin>('GoogleAuth');
 export const Passkey = registerPlugin<PasskeyPlugin>('Passkey');
 export const QrScanner = registerPlugin<QrScannerPlugin>('QrScanner');
+export const AppInterface = registerPlugin<AppInterfacePlugin>('AppInterface');
 export const AppUpdate = registerPlugin<AppUpdatePlugin>('AppUpdate');
 export const PaymentNotifications = registerPlugin<PaymentNotificationsPlugin>('PaymentNotifications', {
   web: () => import('./payment-notifications-web.js').then((module) => module.webPaymentNotifications),

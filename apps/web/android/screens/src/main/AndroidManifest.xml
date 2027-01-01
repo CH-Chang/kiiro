@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity
+            android:name=".NativeActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.Kiiro"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ChooserActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Kiiro" />
+    </application>
+</manifest>

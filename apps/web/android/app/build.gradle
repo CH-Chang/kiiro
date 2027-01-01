@@ -1,10 +1,15 @@
 apply plugin: 'com.android.application'
+apply plugin: 'com.google.dagger.hilt.android'
 
 def keystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
 
 android {
     namespace = "app.kiiro.ledger"
-    compileSdk = rootProject.ext.compileSdkVersion
+    compileSdk {
+        version = release(rootProject.ext.compileSdkVersion) {
+            minorApiLevel = 1
+        }
+    }
     defaultConfig {
         applicationId "app.kiiro.ledger"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -47,6 +52,11 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    implementation project(':data')
+    implementation project(':screens')
+    implementation libs.hilt.android
+    annotationProcessor libs.hilt.compiler
+    annotationProcessor libs.kotlin.metadata
     implementation "androidx.credentials:credentials:$androidxCredentialsVersion"
     implementation "androidx.credentials:credentials-play-services-auth:$androidxCredentialsVersion"
     implementation "com.google.android.libraries.identity.googleid:googleid:$googleIdVersion"

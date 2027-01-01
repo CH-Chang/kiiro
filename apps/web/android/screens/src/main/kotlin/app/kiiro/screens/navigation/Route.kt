@@ -63,7 +63,7 @@ sealed interface Route : NavKey {
     }
 }
 
-enum class SettingsSection { Account, Security, Recording, Appearance, About }
+enum class SettingsSection { Account, Security, Recording, Notifications, Appearance, About }
 
 enum class Tab(val title: String, val route: Route) {
     Calendar("日曆", Route.Calendar),

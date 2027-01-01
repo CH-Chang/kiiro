@@ -22,8 +22,15 @@ interface QrScannerPlugin {
   scan(): Promise<{ text?: string }>;
 }
 
+export interface LockSettings {
+  enabled: boolean;
+  allowScreenshots: boolean;
+}
+
 interface AppInterfacePlugin {
   useNative(): Promise<void>;
+  getLock(): Promise<{ lock?: LockSettings }>;
+  setLock(lock: LockSettings): Promise<void>;
 }
 
 export interface PaymentPatterns {

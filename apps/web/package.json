@@ -7,7 +7,7 @@
     "catalog": "node scripts/build-catalog.mjs",
     "catalog:faces": "node scripts/measure-faces.mjs",
     "dev": "pnpm run catalog && vite",
-    "build": "pnpm run catalog && tsc && vite build",
+    "build": "pnpm run catalog && tsc && vite build && vite build --config vite.drive-engine.config.ts",
     "build:standalone": "node scripts/build-standalone.mjs",
     "preview": "vite preview",
     "test": "vitest run --pool=threads",

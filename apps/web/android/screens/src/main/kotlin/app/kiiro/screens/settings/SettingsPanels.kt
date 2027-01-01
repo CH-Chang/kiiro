@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kiiro.data.model.User
+import app.kiiro.data.session.DataSource
 import app.kiiro.data.settings.ThemeChoice
 import app.kiiro.design.Button
 import app.kiiro.design.ButtonKind
@@ -35,8 +36,11 @@ import app.kiiro.design.Text
 import app.kiiro.design.TextInput
 import app.kiiro.design.TextLink
 import app.kiiro.screens.login.InterfaceSwitch
+import app.kiiro.screens.nearby.NearbyPanel
+import app.kiiro.screens.security.AccountSecurityPanel
+import app.kiiro.screens.security.AppLockPanel
+import app.kiiro.screens.update.UpdateCheck
 
-private const val RELEASES = "https://github.com/CH-Chang/kiiro/releases/latest"
 private const val GOOGLE_CONNECTIONS = "https://myaccount.google.com/connections"
 private val themes = listOf(Option(ThemeChoice.System, "跟隨系統"), Option(ThemeChoice.Light, "淺色"), Option(ThemeChoice.Dark, "深色"))
 
@@ -60,14 +64,15 @@ fun AccountPanels(user: User, model: SettingsViewModel = hiltViewModel()) {
     }
     Panel("連線方式") {
         Stack {
-            Text(model.server, style = Kiiro.type.sm)
+            Text(if (model.source == DataSource.Drive) "Google Drive" else model.server, style = Kiiro.type.sm)
             Text("更換時會先登出,原本的帳目不會刪除,也不會搬到新的地方。", style = Kiiro.type.sm, color = Kiiro.colors.muted)
-            Button("登出並更換連線方式", { leaving.run<Unit> { model.changeServer() } }, enabled = !leaving.busy)
+            Button("登出並更換連線方式", { leaving.run<Unit> { model.changeConnection() } }, enabled = !leaving.busy)
         }
     }
     Panel("帳目與登入") {
         Stack {
-            Text("帳目存在 KIIRO 伺服器。", style = Kiiro.type.sm)
+            val location = if (model.source == DataSource.Drive) "帳目存在你的 Google Drive,檔名是「KIIRO 帳本」。" else "帳目存在 KIIRO 伺服器。"
+            Text(location, style = Kiiro.type.sm)
             TextLink("到 Google 帳號中斷 KIIRO 的連結", { links.openUri(GOOGLE_CONNECTIONS) })
             ErrorNote(leaving.error)
             Button("登出", { leaving.run<Unit> { model.signOut() } }, busy = leaving.busy, icon = Icons.icon_log_out)
@@ -78,13 +83,14 @@ fun AccountPanels(user: User, model: SettingsViewModel = hiltViewModel()) {
 @Composable
 fun SecurityPanels(model: SettingsViewModel = hiltViewModel()) {
     var clearing by remember { mutableStateOf(false) }
+    AccountSecurityPanel()
+    AppLockPanel()
     Panel("這台裝置的卡片資料") {
         Stack {
             Text("卡號末四碼和到期日加密後只存在這台裝置,更換裝置時需要重新輸入。", style = Kiiro.type.sm)
             Button("清除這台裝置的卡片資料", { clearing = true }, kind = ButtonKind.Danger)
         }
     }
-    WebOnly("兩步驟驗證、Passkey、App 鎖")
     if (!clearing) return
     val erasing = remember { model.action() }
     FormSheet(
@@ -97,14 +103,6 @@ fun SecurityPanels(model: SettingsViewModel = hiltViewModel()) {
         danger = true,
     ) {
         Text("會刪除這台裝置上的所有末四碼和到期日,到期提醒也會停止。帳目不受影響。")
-    }
-}
-
-@Composable
-private fun WebOnly(features: String) = Panel("網頁版的功能") {
-    Stack {
-        Text("$features 目前要在網頁版設定。", style = Kiiro.type.sm)
-        InterfaceSwitch()
     }
 }
 
@@ -128,7 +126,7 @@ fun PaymentToolsPanel(model: SettingsViewModel = hiltViewModel()) {
             Button("新增", { adding.run<Unit>({ name = "" }) { model.addTool(name) } }, enabled = name.isNotBlank(), busy = adding.busy)
         }
     }
-    WebOnly("付款通知、登錄提醒和位置推薦")
+    NearbyPanel()
 }
 
 @Composable
@@ -152,11 +150,11 @@ fun AboutPanel(model: SettingsViewModel = hiltViewModel()) {
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty().removePrefix("v") }
     Stack {
         Text("版本 $version", style = Kiiro.type.figure(Kiiro.type.base))
-        Button("下載最新版本", { links.openUri(RELEASES) }, icon = Icons.icon_download)
+        UpdateCheck()
         Divider()
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            TextLink("使用者條款", { links.openUri("${model.server}/terms") })
-            TextLink("隱私權聲明", { links.openUri("${model.server}/privacy") })
+            TextLink("使用者條款", { links.openUri("${model.site}/terms") })
+            TextLink("隱私權聲明", { links.openUri("${model.site}/privacy") })
         }
     }
 }

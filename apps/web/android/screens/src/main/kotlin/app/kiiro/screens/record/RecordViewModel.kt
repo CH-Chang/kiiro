@@ -9,6 +9,8 @@ import app.kiiro.data.KiiroException
 import app.kiiro.data.model.Entry
 import app.kiiro.data.model.Quote
 import app.kiiro.data.model.TransactionInput
+import app.kiiro.data.nearby.NearbyChannels
+import app.kiiro.data.nearby.NearbyRepository
 import app.kiiro.data.repository.Book
 import app.kiiro.data.repository.ChannelRepository
 import app.kiiro.data.repository.LedgerBook
@@ -50,6 +52,7 @@ class RecordViewModel @Inject constructor(
     private val transactions: TransactionRepository,
     private val channels: ChannelRepository,
     private val settings: SettingsStore,
+    private val nearbyPlaces: NearbyRepository,
 ) : ActionViewModel() {
     val loading = action()
     val saving = action()
@@ -62,6 +65,8 @@ class RecordViewModel @Inject constructor(
         val today = todayInTaipei()
         transactions.entries(id, DateRange(addDays(today, -HISTORY_DAYS), today)).map { it.data.orEmpty() }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val nearby = nearbyPlaces.nearby.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NearbyChannels())
 
     var initial by mutableStateOf<TransactionInput?>(null)
         private set
@@ -91,8 +96,9 @@ class RecordViewModel @Inject constructor(
         }
     }
 
-    fun save(input: TransactionInput, remembersCard: Boolean, onSaved: (Entry) -> Unit) = saving.run(onSaved) {
+    fun save(input: TransactionInput, isNew: Boolean, remembersCard: Boolean, onSaved: (Entry) -> Unit) = saving.run(onSaved) {
         transactions.save(input).also {
+            if (isNew && input.date == todayInTaipei()) input.channelId?.let(nearbyPlaces::rememberVisit)
             settings.updatePreferences { saved ->
                 if (remembersCard) saved.copy(paymentToolId = input.paymentToolId, cardId = input.cardId, usesBalance = input.cardId == null)
                 else saved.copy(paymentToolId = input.paymentToolId)

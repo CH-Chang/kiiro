@@ -1,9 +1,7 @@
 package app.kiiro.screens
 
-import android.app.NotificationManager
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -24,55 +22,50 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.fragment.app.FragmentActivity
 import androidx.navigation3.runtime.rememberNavBackStack
 import app.kiiro.data.model.User
+import app.kiiro.data.payments.DetectedPayment
 import app.kiiro.data.session.Session
+import app.kiiro.data.settings.ConnectionMode
+import app.kiiro.data.settings.Settings
 import app.kiiro.data.settings.ThemeChoice
 import app.kiiro.design.BrandMark
 import app.kiiro.design.Button
 import app.kiiro.design.ErrorNote
 import app.kiiro.design.KiiroTheme
 import app.kiiro.design.PaperBackground
-import app.kiiro.domain.todayInTaipei
 import app.kiiro.screens.login.ConnectionScreen
 import app.kiiro.screens.login.LoginScreen
 import app.kiiro.screens.navigation.Navigator
 import app.kiiro.screens.navigation.Route
 import app.kiiro.screens.navigation.Shell
+import app.kiiro.screens.payments.PaymentRecords
+import app.kiiro.screens.payments.PermissionsGate
+import app.kiiro.screens.registration.RegistrationReminders
+import app.kiiro.screens.security.AppLockGate
+import app.kiiro.screens.update.AppUpdatePrompt
 import dagger.hilt.android.AndroidEntryPoint
-import kotlin.time.Clock
-import kotlin.time.Instant
-
-private const val EXTRAS = "app.kiiro.ledger"
+import javax.inject.Inject
 
 @AndroidEntryPoint
-class NativeActivity : ComponentActivity() {
+class NativeActivity : FragmentActivity() {
+    @Inject
+    lateinit var payments: PaymentRecords
+
     private val model by viewModels<AppViewModel>()
-    private var payment by mutableStateOf<Route.Record?>(null)
+    private var payment by mutableStateOf<DetectedPayment?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) payment = paymentFrom(intent)
+        if (savedInstanceState == null) payment = payments.take(intent)
         setContent { App() }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        payment = paymentFrom(intent)
-    }
-
-    private fun paymentFrom(intent: Intent): Route.Record? {
-        val amount = intent.getDoubleExtra("$EXTRAS.AMOUNT", 0.0)
-        if (amount <= 0) return null
-        getSystemService(NotificationManager::class.java).cancel(intent.getIntExtra("$EXTRAS.NOTIFICATION", 0))
-        val postedAt = intent.getLongExtra("$EXTRAS.POSTED_AT", Clock.System.now().toEpochMilliseconds())
-        return Route.Record(
-            amount = amount,
-            date = todayInTaipei(Instant.fromEpochMilliseconds(postedAt)),
-            note = intent.getStringExtra("$EXTRAS.ITEM")?.ifEmpty { null },
-            paymentToolId = intent.getStringExtra("$EXTRAS.TOOL")?.ifEmpty { null },
-        )
+        payments.take(intent)?.let { payment = it }
     }
 
     @Composable
@@ -93,11 +86,16 @@ class NativeActivity : ComponentActivity() {
         }
         KiiroTheme(dark, settings.idleMotion) {
             PaperBackground {
-                when (val current = session) {
-                    is Session.Restoring -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { BrandMark(moving = true) }
-                    is Session.Failed -> RestoreFailed(current.error.message)
-                    is Session.SignedIn -> SignedIn(current.user)
-                    is Session.SignedOut -> if (settings.serverUrl.isEmpty()) ConnectionScreen() else LoginScreen(settings.serverUrl)
+                AppLockGate {
+                    PermissionsGate {
+                        when (val current = session) {
+                            is Session.Restoring -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { BrandMark(moving = true) }
+                            is Session.Failed -> RestoreFailed(current.error.message)
+                            is Session.SignedIn -> SignedIn(current.user)
+                            is Session.SignedOut -> SignedOut(settings)
+                        }
+                    }
+                    AppUpdatePrompt()
                 }
             }
         }
@@ -108,10 +106,18 @@ class NativeActivity : ComponentActivity() {
         val stack = rememberNavBackStack(Route.Calendar)
         val navigator = remember(stack) { Navigator(stack) }
         LaunchedEffect(payment) {
-            payment?.let(navigator::open)
+            val detected = payment ?: return@LaunchedEffect
+            navigator.open(payments.resolve(detected))
             payment = null
         }
+        RegistrationReminders()
         Shell(user, navigator)
+    }
+
+    @Composable
+    private fun SignedOut(settings: Settings) {
+        val needsServer = settings.mode == ConnectionMode.Server && settings.serverUrl.isEmpty()
+        if (needsServer) ConnectionScreen() else LoginScreen(settings.serverUrl, settings.mode)
     }
 
     @Composable

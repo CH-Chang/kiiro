@@ -25,7 +25,14 @@ private fun <K : Any> tally(entries: List<Entry>, today: String, keyOf: (Entry) 
     return totals
 }
 
-fun rankChannels(channels: List<Channel>, entries: List<Entry>, cards: List<Card>, today: String): List<Channel> {
+fun rankChannels(
+    channels: List<Channel>,
+    entries: List<Entry>,
+    nearby: List<Channel>,
+    cards: List<Card>,
+    today: String,
+): List<Channel> {
+    val closeness = nearby.withIndex().associate { (index, channel) -> channel.id to nearby.size - index }
     val visits = tally(entries, today, Entry::channelName)
     val rates = channels.associate { channel ->
         channel.id to cards
@@ -33,7 +40,11 @@ fun rankChannels(channels: List<Channel>, entries: List<Entry>, cards: List<Card
             .filter { channel.id in it.match.channelIds }
             .maxOfOrNull { it.rate * it.unitValue }
     }
-    return channels.sortedWith(compareByDescending<Channel> { visits[it.name] ?: 0.0 }.thenByDescending { rates[it.id] ?: 0.0 })
+    return channels.sortedWith(
+        compareByDescending<Channel> { closeness[it.id] ?: 0 }
+            .thenByDescending { visits[it.name] ?: 0.0 }
+            .thenByDescending { rates[it.id] ?: 0.0 },
+    )
 }
 
 fun rankCards(cards: List<Card>, quotes: Map<String, Quote>, entries: List<Entry>, channelName: String?, today: String): List<Card> {

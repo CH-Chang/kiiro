@@ -62,6 +62,7 @@ import app.kiiro.screens.channels.ChannelDialog
 import app.kiiro.screens.channels.ChannelPicker
 import app.kiiro.screens.common.QueryView
 import app.kiiro.screens.navigation.Navigator
+import app.kiiro.screens.nearby.GoogleMapsLabel
 import app.kiiro.screens.navigation.Route
 import app.kiiro.screens.navigation.Tab
 
@@ -89,6 +90,7 @@ fun RecordScreen(route: Route.Record, user: User, navigator: Navigator, onReward
 @Composable
 private fun RecordContent(form: RecordForm, book: Book, user: User, navigator: Navigator, model: RecordViewModel, onReward: (Double) -> Unit) {
     val entries by model.history.collectAsStateWithLifecycle()
+    val nearby by model.nearby.collectAsStateWithLifecycle()
     val history = remember(entries, user.id) { entries.filter { it.userId == user.id } }
     val today = remember { todayInTaipei() }
     var deleting by remember { mutableStateOf(false) }
@@ -104,8 +106,10 @@ private fun RecordContent(form: RecordForm, book: Book, user: User, navigator: N
                 TextControl(form.form.note, { note -> form.update { it.copy(note = note) } }, label = "備註", placeholder = "可以不填", maxLength = 200)
             }
             FormRow("通路") {
-                val ranked = remember(book.channels, history, book.ownedCards) { rankChannels(book.channels, history, book.ownedCards, today) }
-                ChannelRow(form, book, ranked.map { Option(it.id, it.name) }, navigator)
+                val ranked = remember(book.channels, history, nearby.channels, book.ownedCards) {
+                    rankChannels(book.channels, history, nearby.channels, book.ownedCards, today)
+                }
+                ChannelRow(form, book, ranked.map { Option(it.id, it.name) }, nearby.fromGoogle, navigator)
             }
             FormRow("付款") { PaymentRow(form, book, model) }
             form.posting?.let { FormRow("入帳日") { PostingRow(form, it) } }
@@ -122,7 +126,7 @@ private fun RecordContent(form: RecordForm, book: Book, user: User, navigator: N
         ErrorNote(model.saving.error ?: model.comparisonError)
         if (form.isLocked) Text("這筆帳記在你沒有編輯權限的共用帳本,無法修改或刪除。", style = Kiiro.type.sm, color = Kiiro.colors.muted)
         SaveRow(form, model, { deleting = true }) {
-            model.save(form.input, form.sources.isNotEmpty()) { saved ->
+            model.save(form.input, !form.editing, form.sources.isNotEmpty()) { saved ->
                 if (!form.editing && saved.reward > 0) onReward(saved.reward)
                 navigator.finishRecording()
             }
@@ -186,7 +190,7 @@ private val amountPattern = Regex("""\d{0,9}(\.\d{0,2})?""")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChannelRow(form: RecordForm, book: Book, ranked: List<Option<String>>, navigator: Navigator) {
+private fun ChannelRow(form: RecordForm, book: Book, ranked: List<Option<String>>, fromGoogle: Boolean, navigator: Navigator) {
     var picking by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     val selected = ranked.find { it.value == form.form.channelId }
@@ -196,6 +200,7 @@ private fun ChannelRow(form: RecordForm, book: Book, ranked: List<Option<String>
         if (ranked.size > CHANNEL_SHORTLIST) Button("全部 ${ranked.size} 個通路", { picking = true })
         Button("新增通路", { adding = true }, kind = ButtonKind.Quiet, icon = Icons.icon_plus)
         TextLink("管理通路", { navigator.show(Tab.Channels) })
+        if (fromGoogle) GoogleMapsLabel()
     }
     if (picking) {
         ChannelPicker(book, listOfNotNull(form.form.channelId), { picking = false }) {

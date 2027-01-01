@@ -25,6 +25,7 @@ import app.kiiro.design.Text
 import app.kiiro.design.Typography
 import app.kiiro.design.entrance
 import app.kiiro.design.formatAmount
+import app.kiiro.screens.nearby.GoogleMapsLabel
 
 @Composable
 fun SuggestionPrompt(model: ShellViewModel, navigator: Navigator) {
@@ -49,9 +50,9 @@ fun SuggestionPrompt(model: ShellViewModel, navigator: Navigator) {
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("這個時間你常記,最近有 ${suggestion.days} 天", style = Kiiro.type.xs, color = colors.muted)
-                val name = if (suggestion.channelId == null) suggestion.note else suggestion.channelName
-                Text("$name $${formatAmount(suggestion.amount)}", weight = Typography.Bold, maxLines = 1)
+                Text(suggestion.reason, style = Kiiro.type.xs, color = colors.muted)
+                val amount = suggestion.amount?.let { " $${formatAmount(it)}" }.orEmpty()
+                Text(suggestion.name + amount, weight = Typography.Bold, maxLines = 1)
             }
             IconButton(Icons.icon_x, "今天不用", { model.dismiss(suggestion) }, iconSize = 16.dp)
         }
@@ -66,12 +67,13 @@ fun SuggestionPrompt(model: ShellViewModel, navigator: Navigator) {
                         cardId = suggestion.cardId,
                         channelId = suggestion.channelId,
                         paymentToolId = suggestion.paymentToolId,
-                        usesBalance = suggestion.cardId == null,
+                        usesBalance = suggestion.cardId == null && suggestion.paymentToolId != null,
                     ),
                 )
             },
             Modifier.fillMaxWidth(),
             ButtonKind.Primary,
         )
+        if (suggestion.fromGoogle) GoogleMapsLabel()
     }
 }

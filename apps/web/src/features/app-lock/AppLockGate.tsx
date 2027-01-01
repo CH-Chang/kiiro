@@ -10,6 +10,7 @@ import { ErrorNote } from '../../shared/ui/Feedback.js';
 import { useAppLock } from '../../stores/app-lock.js';
 import { secretStore } from '../cards/use-card-secrets.js';
 import { authenticate, ScreenLockMissingError } from './authenticate.js';
+import { shareLock } from './share-lock.js';
 
 const graceTime = 60_000;
 
@@ -56,7 +57,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   );
 }
 
-export function AppLockGate({ children }: { children: ReactNode }) {
+function LockedContent({ children }: { children: ReactNode }) {
   const enabled = useAppLock((state) => state.enabled) && isNative;
   const blocksScreenshots = useAppLock((state) => !state.allowScreenshots) && isNative;
   const [locked, setLocked] = useState(enabled);
@@ -92,4 +93,12 @@ export function AppLockGate({ children }: { children: ReactNode }) {
       {locked && <LockScreen onUnlock={unlock} />}
     </>
   );
+}
+
+export function AppLockGate({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(!isNative);
+  useEffect(() => {
+    if (isNative) void shareLock().then(() => setReady(true));
+  }, []);
+  return ready && <LockedContent>{children}</LockedContent>;
 }

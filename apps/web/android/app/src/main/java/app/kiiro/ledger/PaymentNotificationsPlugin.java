@@ -10,6 +10,13 @@ import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.provider.Settings;
 import androidx.core.app.NotificationManagerCompat;
+import app.kiiro.data.KiiroException;
+import app.kiiro.data.payments.DetectedPayment;
+import app.kiiro.data.payments.PaymentInbox;
+import app.kiiro.data.payments.PaymentMatch;
+import app.kiiro.data.payments.PaymentRule;
+import app.kiiro.data.payments.PaymentSample;
+import app.kiiro.data.payments.PaymentSamples;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -32,7 +39,7 @@ public class PaymentNotificationsPlugin extends Plugin {
 
     @Override
     public void load() {
-        preferences = getContext().getSharedPreferences(PaymentListenerService.PREFERENCES, Context.MODE_PRIVATE);
+        preferences = getContext().getSharedPreferences(PaymentInbox.PREFERENCES, Context.MODE_PRIVATE);
         pending = takePayment(getActivity().getIntent());
     }
 
@@ -90,7 +97,7 @@ public class PaymentNotificationsPlugin extends Plugin {
 
     @PluginMethod
     public void getRules(PluginCall call) throws JSONException {
-        String rules = preferences.getString(PaymentListenerService.RULES, null);
+        String rules = preferences.getString(PaymentInbox.RULES, null);
         JSObject result = new JSObject();
         if (rules != null) result.put("rules", new JSArray(rules));
         call.resolve(result);
@@ -105,22 +112,22 @@ public class PaymentNotificationsPlugin extends Plugin {
         }
         try {
             PaymentRule.parse(rules.toString());
-        } catch (JSONException | IllegalArgumentException invalid) {
+        } catch (KiiroException invalid) {
             call.reject(invalid.getMessage());
             return;
         }
-        preferences.edit().putString(PaymentListenerService.RULES, rules.toString()).apply();
+        preferences.edit().putString(PaymentInbox.RULES, rules.toString()).apply();
         call.resolve();
     }
 
     @PluginMethod
     public void match(PluginCall call) {
         try {
-            PaymentRule.Match match = new PaymentRule(call.getData()).find(call.getString("text", ""));
+            PaymentMatch match = PaymentRule.match(call.getData().toString(), call.getString("text", ""));
             call.resolve(
-                new JSObject().put("status", match.status).put("amount", match.amount).put("item", match.item)
+                new JSObject().put("status", match.getStatus().getKey()).put("amount", match.getAmount()).put("item", match.getItem())
             );
-        } catch (IllegalArgumentException invalid) {
+        } catch (KiiroException invalid) {
             call.reject(invalid.getMessage());
         }
     }
@@ -128,8 +135,8 @@ public class PaymentNotificationsPlugin extends Plugin {
     @PluginMethod
     public void samples(PluginCall call) {
         JSArray samples = new JSArray();
-        for (PaymentListenerService.Sample sample : PaymentListenerService.samples()) {
-            samples.put(new JSObject().put("packageName", sample.packageName).put("text", sample.text));
+        for (PaymentSample sample : PaymentSamples.all()) {
+            samples.put(new JSObject().put("packageName", sample.getPackageName()).put("text", sample.getText()));
         }
         call.resolve(new JSObject().put("samples", samples));
     }
@@ -157,17 +164,13 @@ public class PaymentNotificationsPlugin extends Plugin {
     }
 
     private JSObject takePayment(Intent intent) {
-        if (intent == null || !intent.hasExtra(PaymentListenerService.EXTRA_AMOUNT)) return null;
-        int notification = intent.getIntExtra(PaymentListenerService.EXTRA_NOTIFICATION, 0);
-        if (notification == preferences.getInt(PaymentListenerService.LAST_OPENED, 0)) return null;
-        preferences.edit().putInt(PaymentListenerService.LAST_OPENED, notification).apply();
-        JSObject payment = new JSObject()
-            .put("amount", intent.getDoubleExtra(PaymentListenerService.EXTRA_AMOUNT, 0))
-            .put("item", intent.getStringExtra(PaymentListenerService.EXTRA_ITEM))
-            .put("text", intent.getStringExtra(PaymentListenerService.EXTRA_TEXT))
-            .put("paymentToolId", intent.getStringExtra(PaymentListenerService.EXTRA_TOOL))
-            .put("postedAt", intent.getLongExtra(PaymentListenerService.EXTRA_POSTED_AT, 0));
-        getContext().getSystemService(NotificationManager.class).cancel(notification);
-        return payment;
+        DetectedPayment payment = PaymentInbox.take(getContext(), intent);
+        if (payment == null) return null;
+        return new JSObject()
+            .put("amount", payment.getAmount())
+            .put("item", payment.getItem())
+            .put("text", payment.getText())
+            .put("paymentToolId", payment.getPaymentToolId())
+            .put("postedAt", payment.getPostedAt());
     }
 }

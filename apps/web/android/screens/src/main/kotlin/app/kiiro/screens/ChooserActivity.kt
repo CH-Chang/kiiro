@@ -34,8 +34,8 @@ import app.kiiro.design.rise
 import app.kiiro.screens.login.RadioRow
 
 private val descriptions = listOf(
-    Triple(AppInterface.Native, "原生版", "專為 Android 重寫,開啟和操作更快。需要連線到 KIIRO 伺服器。"),
-    Triple(AppInterface.Web, "網頁版", "和瀏覽器相同的介面,功能最完整,支援 Google Drive。"),
+    Triple(AppInterface.Native, "原生版", "專為 Android 重寫,開啟和操作更快。"),
+    Triple(AppInterface.Web, "網頁版", "和瀏覽器相同的介面。"),
 )
 
 class ChooserActivity : ComponentActivity() {

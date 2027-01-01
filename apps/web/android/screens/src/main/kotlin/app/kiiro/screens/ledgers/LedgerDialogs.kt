@@ -104,7 +104,7 @@ fun LedgerDialog(ledger: Ledger?, cards: List<Card>, model: LedgersViewModel, on
         )
         SwitchField("忽略回饋", ignoreRewards, { ignoreRewards = it }, hint = "月曆與報表不扣除回饋,卡片額度照算")
         if (!ignoreRewards && shown.isNotEmpty()) IgnoredRules(shown, ignoredRules) { ignoredRules = it }
-        if (ledger?.personal != true) CheckField("和其他人共用", shared, { shared = it })
+        if (model.canShare && ledger?.personal != true) CheckField("和其他人共用", shared, { shared = it })
     }
 }
 

@@ -17,6 +17,10 @@ core = "1.19.1"
 credentials = "1.6.0"
 googleId = "1.2.1"
 junit = "4.13.2"
+fragment = "1.9.1"
+biometric = "1.4.0"
+playServicesAuth = "22.0.0"
+webkit = "1.17.1"
 scanner = "16.1.0"
 zxing = "3.5.3"
 
@@ -52,6 +56,10 @@ credentials-play = { module = "androidx.credentials:credentials-play-services-au
 google-id = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleId" }
 scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "scanner" }
 zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
+biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+play-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }
+webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
+fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

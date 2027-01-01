@@ -10,6 +10,12 @@ import kotlinx.serialization.Serializable
 enum class ThemeChoice { System, Light, Dark }
 
 @Serializable
+enum class ConnectionMode { Server, Drive }
+
+@Serializable
+data class Visit(val channelId: String, val latitude: Double, val longitude: Double, val at: Long)
+
+@Serializable
 data class Preferences(
     val ledgerId: String? = null,
     val paymentToolId: String = "line-pay",
@@ -18,6 +24,8 @@ data class Preferences(
     val registrationsCollapsed: Boolean = false,
     val activeRulesOnly: Boolean = false,
     val dismissedSuggestions: List<String> = emptyList(),
+    val locationEnabled: Boolean = false,
+    val visits: List<Visit> = emptyList(),
 )
 
 @Serializable
@@ -25,6 +33,9 @@ data class Settings(
     val theme: ThemeChoice = ThemeChoice.Light,
     val idleMotion: Boolean = true,
     val serverUrl: String = BuildConfig.SERVER_URL,
+    val mode: ConnectionMode = ConnectionMode.Server,
+    val driveOpened: Boolean = false,
+    val permissionsAsked: Boolean = false,
     val preferences: Preferences = Preferences(),
 )
 
@@ -37,6 +48,12 @@ class SettingsStore @Inject constructor(private val store: DataStore<Settings>) 
     suspend fun setIdleMotion(enabled: Boolean) = update { it.copy(idleMotion = enabled) }
 
     suspend fun setServer(url: String) = update { it.copy(serverUrl = url) }
+
+    suspend fun setMode(mode: ConnectionMode) = update { it.copy(mode = mode) }
+
+    suspend fun setDriveOpened(opened: Boolean) = update { it.copy(driveOpened = opened) }
+
+    suspend fun finishPermissions() = update { it.copy(permissionsAsked = true) }
 
     suspend fun updatePreferences(change: (Preferences) -> Preferences) =
         update { it.copy(preferences = change(it.preferences)) }

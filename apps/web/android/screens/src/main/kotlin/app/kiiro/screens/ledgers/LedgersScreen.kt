@@ -59,7 +59,7 @@ fun LedgersScreen(user: User, navigator: Navigator, model: LedgersViewModel = hi
     Page(
         "帳本",
         actions = {
-            Button("加入帳本", { dialog = LedgerDialogKind.Join })
+            if (model.canShare) Button("加入帳本", { dialog = LedgerDialogKind.Join })
             Button("新增帳本", { dialog = LedgerDialogKind.Create }, kind = ButtonKind.Primary, icon = Icons.icon_plus)
         },
     ) {
@@ -70,8 +70,8 @@ fun LedgersScreen(user: User, navigator: Navigator, model: LedgersViewModel = hi
                 if (current != null) {
                     key(current.id) {
                         CurrentLedger(current, navigator) { dialog = it }
-                        current.inviteCode?.let { InvitePanel(current, it, model) }
-                        if (current.shared) MembersPanel(current, user, model)
+                        if (model.canShare) current.inviteCode?.let { InvitePanel(current, it, model) }
+                        if (model.canShare && current.shared) MembersPanel(current, user, model)
                     }
                 }
             }

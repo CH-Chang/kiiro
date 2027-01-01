@@ -2,6 +2,9 @@ package app.kiiro.data.api
 
 import app.kiiro.data.cache.CachedResponse
 import app.kiiro.data.cache.ResponseDao
+import app.kiiro.data.drive.DriveEngine
+import app.kiiro.data.session.DataSource
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -9,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
@@ -22,19 +26,40 @@ import kotlinx.serialization.serializer
 
 private const val UNREADABLE = "伺服器回傳的資料無法讀取,請更新 App"
 
+private const val OWNER = "owner"
+
 data class Loadable<out T>(val data: T? = null, val error: ApiException? = null)
 
 @Singleton
 class Gateway @Inject constructor(
     private val api: ApiClient,
+    private val drive: DriveEngine,
     private val cache: ResponseDao,
     @PublishedApi internal val json: Json,
 ) {
     private val revision = MutableStateFlow(0)
+    private val account = AtomicInteger()
+
+    @Volatile
+    private var source = DataSource.Server
 
     fun refresh() = revision.update { it + 1 }
 
-    suspend fun clear() = cache.clear()
+    suspend fun clear() {
+        account.incrementAndGet()
+        cache.clear()
+    }
+
+    internal fun use(source: DataSource) {
+        this.source = source
+    }
+
+    internal suspend fun claim(userId: String) {
+        val owner = "$source:$userId"
+        if (cache.observe(OWNER).first() == owner) return
+        clear()
+        cache.save(CachedResponse(OWNER, owner))
+    }
 
     fun encode(vararg arguments: JsonElement) = JsonArray(arguments.toList()).toString()
 
@@ -54,7 +79,10 @@ class Gateway @Inject constructor(
         refresh()
     }
 
-    suspend fun call(path: String, arguments: String) = api.call(path, arguments)
+    suspend fun call(path: String, arguments: String): String = when (source) {
+        DataSource.Server -> api.call(path, arguments)
+        DataSource.Drive -> api.track { drive.call(path, arguments) }
+    }
 
     fun <T> decode(deserializer: DeserializationStrategy<T>, body: String): T = try {
         json.decodeFromString(deserializer, body)
@@ -76,10 +104,11 @@ class Gateway @Inject constructor(
         }
         val failure = revision.transformLatest {
             emit(null)
+            val started = account.get()
             try {
                 val body = call(path, arguments)
                 decode(deserializer, body)
-                cache.save(CachedResponse(request, body))
+                if (started == account.get()) cache.save(CachedResponse(request, body))
             } catch (error: ApiException) {
                 emit(error)
             }

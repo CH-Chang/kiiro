@@ -37,6 +37,8 @@ dependencies {
     implementation(libs.credentials)
     implementation(libs.credentials.play)
     implementation(libs.google.id)
+    implementation(libs.play.auth)
+    implementation(libs.webkit)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     ksp(libs.room.compiler)

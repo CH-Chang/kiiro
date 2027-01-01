@@ -58,6 +58,7 @@ import app.kiiro.screens.common.Celebration
 import app.kiiro.screens.common.LocalCatalog
 import app.kiiro.screens.ledgers.LedgersScreen
 import app.kiiro.screens.ledgers.ReportScreen
+import app.kiiro.screens.login.DriveReconnect
 import app.kiiro.screens.record.QuickBar
 import app.kiiro.screens.record.RecordScreen
 import app.kiiro.screens.rules.RulesScreen
@@ -74,6 +75,7 @@ fun Shell(user: User, navigator: Navigator, model: ShellViewModel = hiltViewMode
         Box(Modifier.fillMaxSize()) {
             Column {
                 TopBar(navigator, model)
+                DriveReconnect()
                 if (!recording) Invitations(model)
                 Pages(user, navigator, { reward = it }, Modifier.weight(1f))
             }

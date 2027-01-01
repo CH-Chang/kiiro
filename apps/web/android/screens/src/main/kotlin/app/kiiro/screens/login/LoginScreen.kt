@@ -27,9 +27,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import app.kiiro.data.session.SecondFactor
+import app.kiiro.data.settings.ConnectionMode
 import app.kiiro.design.Button
 import app.kiiro.design.ButtonKind
 import app.kiiro.design.ErrorNote
+import app.kiiro.design.Icons
 import app.kiiro.design.Kiiro
 import app.kiiro.design.Labelled
 import app.kiiro.design.MarkedText
@@ -39,9 +42,15 @@ import app.kiiro.design.TextInput
 import app.kiiro.design.TextLink
 import app.kiiro.design.Typography
 import app.kiiro.design.rise
+import app.kiiro.screens.common.PUBLIC_SITE
+
+private val connections = listOf(
+    Triple(ConnectionMode.Server, "連線到伺服器", "自己架設或部署在 Cloudflare 的 KIIRO,可以共用帳本。"),
+    Triple(ConnectionMode.Drive, "Google Drive", "不需要伺服器,帳目存成你自己的試算表,適合個人使用。"),
+)
 
 @Composable
-fun LoginScreen(server: String, model: LoginViewModel = hiltViewModel()) = Column(
+fun LoginScreen(server: String, mode: ConnectionMode, model: LoginViewModel = hiltViewModel()) = Column(
     Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
     Arrangement.Center,
 ) {
@@ -53,38 +62,52 @@ fun LoginScreen(server: String, model: LoginViewModel = hiltViewModel()) = Colum
         Text("一起記帳,也看清楚每張卡替你省下多少。", Modifier.padding(top = 20.dp, bottom = 32.dp), color = Kiiro.colors.muted)
     }
     Column(Modifier.rise(1), Arrangement.spacedBy(24.dp)) {
-        if (model.secondFactor == null) SignIn(server, model) else SecondFactorForm(server, model)
+        val factor = model.secondFactor
+        if (factor == null) SignIn(server, mode, model) else SecondFactorForm(server, factor, model)
     }
 }
 
 @Composable
-private fun SignIn(server: String, model: LoginViewModel) {
+private fun SignIn(server: String, mode: ConnectionMode, model: LoginViewModel) {
     val activity = checkNotNull(LocalActivity.current)
     val links = LocalUriHandler.current
+    val site = if (mode == ConnectionMode.Drive) PUBLIC_SITE else server
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("登入並同步", weight = Typography.Bold)
-        Text("可和家人、室友共用帳本。", style = Kiiro.type.sm, color = Kiiro.colors.muted)
-        Button("使用 Google 登入", { model.signIn(server, activity) }, kind = ButtonKind.Primary, busy = model.signingIn.busy)
+        if (mode == ConnectionMode.Drive) {
+            Text("只存在我的 Google Drive", weight = Typography.Bold)
+            Text("帳目存成你自己的試算表,適合個人使用。KIIRO 只能存取自己建立的檔案。", style = Kiiro.type.sm, color = Kiiro.colors.muted)
+            Button("連接 Google Drive", { model.openDrive(activity) }, busy = model.signingIn.busy, icon = Icons.icon_hard_drive)
+        } else {
+            Text("登入並同步", weight = Typography.Bold)
+            Text("可和家人、室友共用帳本。", style = Kiiro.type.sm, color = Kiiro.colors.muted)
+            Button("使用 Google 登入", { model.signIn(server, activity) }, kind = ButtonKind.Primary, busy = model.signingIn.busy)
+        }
     }
     Column {
         Text("登入即表示你同意使用者條款,並已閱讀隱私權聲明。", style = Kiiro.type.xs, color = Kiiro.colors.muted)
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            TextLink("使用者條款", { links.openUri("$server/terms") })
-            TextLink("隱私權聲明", { links.openUri("$server/privacy") })
+            TextLink("使用者條款", { links.openUri("$site/terms") })
+            TextLink("隱私權聲明", { links.openUri("$site/privacy") })
         }
     }
-    ErrorNote(model.signingIn.error)
+    ErrorNote(model.signingIn.error ?: model.connecting.error)
     Column {
-        Text(server, style = Kiiro.type.xs, color = Kiiro.colors.muted)
-        TextLink("更換連線方式", model::changeServer)
+        if (mode == ConnectionMode.Server) Text(server, style = Kiiro.type.xs, color = Kiiro.colors.muted)
+        TextLink("更換連線方式", model::changeConnection)
     }
 }
 
 @Composable
-private fun SecondFactorForm(server: String, model: LoginViewModel) {
+private fun SecondFactorForm(server: String, factor: SecondFactor, model: LoginViewModel) {
+    val activity = checkNotNull(LocalActivity.current)
+    val busy = model.verifying.busy || model.usingPasskey.busy
+    val hasPasskey = factor.passkey != null
     var code by remember { mutableStateOf("") }
-    val verify = { model.verify(server, code) }
+    val verify = { if (!busy && code.isNotBlank()) model.verify(server, code) }
     Text("兩步驟驗證", weight = Typography.Bold)
+    if (hasPasskey) {
+        Button("使用 Passkey", { model.usePasskey(server, activity) }, kind = ButtonKind.Primary, enabled = !busy, busy = model.usingPasskey.busy)
+    }
     Labelled("驗證碼", hint = "驗證器 App 的 6 位數,或一組備用碼") {
         TextControl(
             value = code,
@@ -95,16 +118,19 @@ private fun SecondFactorForm(server: String, model: LoginViewModel) {
             actions = KeyboardActions(onGo = { verify() }),
         )
     }
-    ErrorNote(model.verifying.error)
+    ErrorNote(model.verifying.error ?: model.usingPasskey.error)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button("驗證", verify, kind = ButtonKind.Primary, enabled = code.isNotBlank(), busy = model.verifying.busy)
-        Button("返回", model::cancelSecondFactor, kind = ButtonKind.Quiet, enabled = !model.verifying.busy)
+        val kind = if (hasPasskey) ButtonKind.Secondary else ButtonKind.Primary
+        Button("驗證", verify, kind = kind, enabled = code.isNotBlank() && !busy, busy = model.verifying.busy)
+        Button("返回", model::cancelSecondFactor, kind = ButtonKind.Quiet, enabled = !busy)
     }
 }
 
 @Composable
 fun ConnectionScreen(model: LoginViewModel = hiltViewModel()) {
+    var mode by remember { mutableStateOf(ConnectionMode.Server) }
     var address by remember { mutableStateOf("") }
+    val isServer = mode == ConnectionMode.Server
     Column(
         Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
         Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
@@ -112,22 +138,32 @@ fun ConnectionScreen(model: LoginViewModel = hiltViewModel()) {
         Column(Modifier.rise(0), Arrangement.spacedBy(12.dp)) {
             Text("KIIRO", weight = Typography.Bold)
             MarkedText("帳要記在哪裡?", Kiiro.type.x3l, Typography.Bold)
-            Text("輸入你的 KIIRO 伺服器。要用 Google Drive 請切換到網頁版。", style = Kiiro.type.sm, color = Kiiro.colors.muted)
+            Text("之後可以在設定裡更換。", style = Kiiro.type.sm, color = Kiiro.colors.muted)
         }
-        TextInput(
+        Column(Modifier.rise(1)) {
+            for ((value, name, description) in connections) RadioRow(name, description, value == mode) { mode = value }
+        }
+        if (isServer) TextInput(
             "伺服器網址",
             address,
             {
                 address = it
                 model.connecting.reset()
             },
-            Modifier.rise(1),
+            Modifier.rise(2),
             hint = "只支援 https",
             placeholder = "kiiro.example.com",
             keyboard = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
         )
         ErrorNote(model.connecting.error)
-        Button("測試並繼續", { model.connect(address) }, Modifier.fillMaxWidth().rise(2), ButtonKind.Primary, address.isNotBlank(), model.connecting.busy)
-        InterfaceSwitch(Modifier.rise(3))
+        Button(
+            if (isServer) "測試並繼續" else "繼續",
+            { if (isServer) model.connect(address) else model.useDrive() },
+            Modifier.fillMaxWidth().rise(3),
+            ButtonKind.Primary,
+            !isServer || address.isNotBlank(),
+            model.connecting.busy,
+        )
+        InterfaceSwitch(Modifier.rise(4))
     }
 }

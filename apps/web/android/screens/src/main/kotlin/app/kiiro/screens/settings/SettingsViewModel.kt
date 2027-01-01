@@ -4,11 +4,13 @@ import androidx.lifecycle.viewModelScope
 import app.kiiro.data.repository.CardSecretRepository
 import app.kiiro.data.repository.ChannelRepository
 import app.kiiro.data.repository.LedgerBook
+import app.kiiro.data.session.DataSource
 import app.kiiro.data.session.Session
 import app.kiiro.data.session.SessionRepository
 import app.kiiro.data.settings.SettingsStore
 import app.kiiro.data.settings.ThemeChoice
 import app.kiiro.screens.common.ActionViewModel
+import app.kiiro.screens.common.PUBLIC_SITE
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,7 +29,10 @@ class SettingsViewModel @Inject constructor(
     val settings = store.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val tools = ledgerBook.book.map { book -> book.data?.tools.orEmpty().filter { it.userId.isNotEmpty() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val server get() = (sessions.session.value as? Session.SignedIn)?.server.orEmpty()
+    private val session get() = sessions.session.value as? Session.SignedIn
+    val source get() = session?.source ?: DataSource.Server
+    val server get() = session?.server.orEmpty()
+    val site get() = server.ifEmpty { PUBLIC_SITE }
 
     fun setTheme(theme: ThemeChoice) {
         viewModelScope.launch { store.setTheme(theme) }
@@ -41,10 +46,7 @@ class SettingsViewModel @Inject constructor(
 
     suspend fun signOut() = sessions.signOut()
 
-    suspend fun changeServer() {
-        sessions.signOut()
-        store.setServer("")
-    }
+    suspend fun changeConnection() = sessions.changeConnection()
 
     suspend fun addTool(name: String) {
         channels.addPaymentTool(name)

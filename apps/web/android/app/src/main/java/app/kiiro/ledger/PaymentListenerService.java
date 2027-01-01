@@ -9,52 +9,27 @@ import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import androidx.core.app.NotificationCompat;
+import app.kiiro.data.KiiroException;
+import app.kiiro.data.payments.MatchStatus;
+import app.kiiro.data.payments.PaymentInbox;
+import app.kiiro.data.payments.PaymentMatch;
+import app.kiiro.data.payments.PaymentRule;
+import app.kiiro.data.payments.PaymentSamples;
 import java.text.NumberFormat;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import org.json.JSONException;
 
 public class PaymentListenerService extends NotificationListenerService {
-
-    static final String PREFERENCES = "payment-notifications";
-    static final String RULES = "rules";
-    static final String LAST_OPENED = "last-opened";
-    static final String EXTRA_AMOUNT = "app.kiiro.ledger.AMOUNT";
-    static final String EXTRA_ITEM = "app.kiiro.ledger.ITEM";
-    static final String EXTRA_TEXT = "app.kiiro.ledger.TEXT";
-    static final String EXTRA_TOOL = "app.kiiro.ledger.TOOL";
-    static final String EXTRA_POSTED_AT = "app.kiiro.ledger.POSTED_AT";
-    static final String EXTRA_NOTIFICATION = "app.kiiro.ledger.NOTIFICATION";
 
     private static final String CHANNEL = "payment-prompts";
     private static final int REMEMBERED = 20;
     private static final long REPEAT_WINDOW = 10 * 60_000L;
-    private static final Deque<Sample> SAMPLES = new ArrayDeque<>();
 
     private final Map<Integer, Long> handled = new LinkedHashMap<>();
-
-    static final class Sample {
-
-        final String packageName;
-        final String text;
-
-        Sample(String packageName, String text) {
-            this.packageName = packageName;
-            this.text = text;
-        }
-    }
-
-    static List<Sample> samples() {
-        synchronized (SAMPLES) {
-            return new ArrayList<>(SAMPLES);
-        }
-    }
 
     @Override
     public void onNotificationPosted(StatusBarNotification posted) {
@@ -63,16 +38,16 @@ public class PaymentListenerService extends NotificationListenerService {
         if ((notification.flags & (Notification.FLAG_GROUP_SUMMARY | Notification.FLAG_ONGOING_EVENT)) != 0) return;
 
         List<PaymentRule> rules = savedRules();
-        rules.removeIf((rule) -> !rule.enabled || !rule.packageName.equals(posted.getPackageName()));
+        rules.removeIf((rule) -> !rule.getEnabled() || !rule.getPackageName().equals(posted.getPackageName()));
         if (rules.isEmpty()) return;
 
         String text = textOf(notification.extras);
         if (text.isEmpty() || isRepeat(Objects.hash(posted.getKey(), text), posted.getPostTime())) return;
-        remember(new Sample(posted.getPackageName(), text));
+        PaymentSamples.remember(posted.getPackageName(), text);
 
         for (PaymentRule rule : rules) {
-            PaymentRule.Match match = rule.find(text);
-            if (!match.status.equals(PaymentRule.MATCHED)) continue;
+            PaymentMatch match = find(rule, text);
+            if (match == null || match.getStatus() != MatchStatus.Matched) continue;
             ask(rule, match, text, posted.getPostTime());
             return;
         }
@@ -87,9 +62,19 @@ public class PaymentListenerService extends NotificationListenerService {
 
     private List<PaymentRule> savedRules() {
         try {
-            return PaymentRule.parse(getSharedPreferences(PREFERENCES, MODE_PRIVATE).getString(RULES, "[]"));
-        } catch (JSONException | IllegalArgumentException invalid) {
+            return new ArrayList<>(
+                PaymentRule.parse(getSharedPreferences(PaymentInbox.PREFERENCES, MODE_PRIVATE).getString(PaymentInbox.RULES, "[]"))
+            );
+        } catch (KiiroException invalid) {
             return new ArrayList<>();
+        }
+    }
+
+    private static PaymentMatch find(PaymentRule rule, String text) {
+        try {
+            return rule.find(text);
+        } catch (KiiroException invalid) {
+            return null;
         }
     }
 
@@ -100,31 +85,24 @@ public class PaymentListenerService extends NotificationListenerService {
         return (title + "\n" + body).trim();
     }
 
-    private static void remember(Sample sample) {
-        synchronized (SAMPLES) {
-            SAMPLES.addFirst(sample);
-            if (SAMPLES.size() > REMEMBERED) SAMPLES.removeLast();
-        }
-    }
-
-    private void ask(PaymentRule rule, PaymentRule.Match match, String text, long postedAt) {
+    private void ask(PaymentRule rule, PaymentMatch match, String text, long postedAt) {
         NotificationManager manager = getSystemService(NotificationManager.class);
         manager.createNotificationChannel(
             new NotificationChannel(CHANNEL, getString(R.string.payment_channel), NotificationManager.IMPORTANCE_HIGH)
         );
         int id = Objects.hash(text, postedAt);
-        String amount = NumberFormat.getNumberInstance(Locale.TAIWAN).format(match.amount);
+        String amount = NumberFormat.getNumberInstance(Locale.TAIWAN).format(match.getAmount());
 
         Intent record = new Intent(this, MainActivity.class)
             .setAction(Intent.ACTION_VIEW)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(EXTRA_AMOUNT, match.amount)
-            .putExtra(EXTRA_ITEM, match.item)
-            .putExtra(EXTRA_TEXT, text)
-            .putExtra(EXTRA_TOOL, rule.paymentToolId)
-            .putExtra(EXTRA_POSTED_AT, postedAt)
-            .putExtra(EXTRA_NOTIFICATION, id);
-        Intent dismiss = new Intent(this, PaymentDismissReceiver.class).putExtra(EXTRA_NOTIFICATION, id);
+            .putExtra(PaymentInbox.AMOUNT, match.getAmount())
+            .putExtra(PaymentInbox.ITEM, match.getItem())
+            .putExtra(PaymentInbox.TEXT, text)
+            .putExtra(PaymentInbox.TOOL, rule.getPaymentToolId())
+            .putExtra(PaymentInbox.POSTED_AT, postedAt)
+            .putExtra(PaymentInbox.NOTIFICATION, id);
+        Intent dismiss = new Intent(this, PaymentDismissReceiver.class).putExtra(PaymentInbox.NOTIFICATION, id);
         int flags = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
         PendingIntent open = PendingIntent.getActivity(this, id, record, flags);
 
@@ -133,7 +111,7 @@ public class PaymentListenerService extends NotificationListenerService {
             new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_payment)
                 .setContentTitle(getString(R.string.payment_prompt, amount))
-                .setContentText(match.item.isEmpty() ? text.replace('\n', ' ') : match.item)
+                .setContentText(match.getItem().isEmpty() ? text.replace('\n', ' ') : match.getItem())
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)

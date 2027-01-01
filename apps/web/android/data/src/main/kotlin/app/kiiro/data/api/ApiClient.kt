@@ -90,21 +90,27 @@ class ApiClient @Inject constructor(
         setBody(ByteArrayContent(body, ContentType.Application.Json))
     }
 
-    private suspend fun send(server: String, path: String, build: HttpRequestBuilder.() -> Unit): String {
+    internal suspend fun <T> track(work: suspend () -> T): T {
         running.update { it + 1 }
+        try {
+            return work()
+        } finally {
+            running.update { it - 1 }
+        }
+    }
+
+    private suspend fun send(server: String, path: String, configure: HttpRequestBuilder.() -> Unit): String = track {
         try {
             val response = http.request {
                 url.takeFrom("$server/api/$path")
-                build()
+                configure()
             }
             val text = response.bodyAsText()
-            if (response.status.isSuccess()) return text
+            if (response.status.isSuccess()) return@track text
             val failure = failureFrom(text)
             throw ApiException(response.status.value, failure.message ?: FAILED, failure.serverTime)
         } catch (error: IOException) {
             throw ApiException(0, OFFLINE)
-        } finally {
-            running.update { it - 1 }
         }
     }
 

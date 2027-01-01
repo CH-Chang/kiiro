@@ -26,8 +26,15 @@ class RecordTest {
 
     @Test
     fun ranksVisitedChannelsFirst() {
-        val ranked = rankChannels(book().channels, listOf(entry("1", 60.0, channel = "50嵐")), emptyList(), TODAY)
+        val ranked = rankChannels(book().channels, listOf(entry("1", 60.0, channel = "50嵐")), emptyList(), emptyList(), TODAY)
         assertEquals(listOf("tea", "pxmart"), ranked.map { it.id })
+    }
+
+    @Test
+    fun ranksNearbyChannelsBeforeVisitedOnes() {
+        val channels = book().channels
+        val ranked = rankChannels(channels, listOf(entry("1", 60.0, channel = "50嵐")), channels.take(1), emptyList(), TODAY)
+        assertEquals(listOf("pxmart", "tea"), ranked.map { it.id })
     }
 
     @Test

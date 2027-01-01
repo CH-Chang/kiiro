@@ -3,6 +3,8 @@ package app.kiiro.screens.navigation
 import androidx.lifecycle.viewModelScope
 import app.kiiro.data.api.ApiClient
 import app.kiiro.data.model.Suggestion
+import app.kiiro.data.nearby.NearbyRepository
+import app.kiiro.data.nearby.NearbySuggestion
 import app.kiiro.data.repository.CatalogRepository
 import app.kiiro.data.repository.LedgerBook
 import app.kiiro.data.repository.LedgerRepository
@@ -24,7 +26,25 @@ import kotlinx.coroutines.launch
 
 private val refreshInterval = 15.minutes
 
-private val Suggestion.key get() = "${todayInTaipei()}:${channelId ?: note}"
+data class Prompt(
+    val reason: String,
+    val channelId: String?,
+    val channelName: String,
+    val note: String,
+    val amount: Double?,
+    val cardId: String?,
+    val paymentToolId: String?,
+    val fromGoogle: Boolean = false,
+) {
+    val name get() = if (channelId == null) note else channelName
+    val key get() = "${todayInTaipei()}:${channelId ?: note}"
+}
+
+private fun NearbySuggestion.toPrompt() =
+    Prompt("你在附近,要記一筆嗎?", channelId, channelName, note, amount, cardId, paymentToolId, fromGoogle)
+
+private fun Suggestion.toPrompt() =
+    Prompt("這個時間你常記,最近有 $days 天", channelId, channelName, note, amount, cardId, paymentToolId)
 
 @HiltViewModel
 class ShellViewModel @Inject constructor(
@@ -32,6 +52,7 @@ class ShellViewModel @Inject constructor(
     private val ledgers: LedgerRepository,
     private val transactions: TransactionRepository,
     private val settings: SettingsStore,
+    nearby: NearbyRepository,
     api: ApiClient,
     catalogs: CatalogRepository,
 ) : ActionViewModel() {
@@ -50,10 +71,12 @@ class ShellViewModel @Inject constructor(
             }
             delay(refreshInterval)
         }
-    }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val suggestion = combine(habits, settings.settings) { habits, settings ->
-        habits.find { it.key !in settings.preferences.dismissedSuggestions }
+    private val visited = nearby.suggestion.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val suggestion = combine(visited, habits, settings.settings) { visited, habits, settings ->
+        (listOfNotNull(visited?.toPrompt()) + habits.map { it.toPrompt() }).find { it.key !in settings.preferences.dismissedSuggestions }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val answering = action()
@@ -64,11 +87,11 @@ class ShellViewModel @Inject constructor(
         viewModelScope.launch { ledgerBook.selectLedger(id) }
     }
 
-    fun dismiss(suggestion: Suggestion) {
+    fun dismiss(prompt: Prompt) {
         val today = todayInTaipei()
         viewModelScope.launch {
             settings.updatePreferences { saved ->
-                saved.copy(dismissedSuggestions = saved.dismissedSuggestions.filter { it.startsWith(today) } + suggestion.key)
+                saved.copy(dismissedSuggestions = saved.dismissedSuggestions.filter { it.startsWith(today) } + prompt.key)
             }
         }
     }

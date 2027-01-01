@@ -10,6 +10,7 @@ import app.kiiro.data.model.Member
 import app.kiiro.data.repository.LedgerBook
 import app.kiiro.data.repository.LedgerRepository
 import app.kiiro.data.repository.TransactionRepository
+import app.kiiro.data.session.DataSource
 import app.kiiro.data.session.Session
 import app.kiiro.data.session.SessionRepository
 import app.kiiro.domain.DateRange
@@ -29,7 +30,9 @@ class LedgersViewModel @Inject constructor(
     private val sessions: SessionRepository,
 ) : ActionViewModel() {
     val book = ledgerBook.book.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    val server get() = (sessions.session.value as? Session.SignedIn)?.server.orEmpty()
+    private val session get() = sessions.session.value as? Session.SignedIn
+    val server get() = session?.server.orEmpty()
+    val canShare get() = session?.source == DataSource.Server
 
     fun members(ledger: Ledger): Flow<Loadable<List<Member>>> = ledgers.members(ledger.id)
 

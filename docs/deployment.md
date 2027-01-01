@@ -46,7 +46,7 @@ Worker 與 Docker 都支援;Worker 仍需要 D1 防止請求重送。把試算�
 
 | 流程 | 觸發 | 結果 |
 |---|---|---|
-| `pages.yml` | 推送 `master` 的網頁改動,或手動 | 發佈到 GitHub Pages |
+| `pages.yml` | 推送 `v*` 標籤,或手動 | 發佈到 GitHub Pages |
 | `apk.yml` | 推送 `v*` 標籤,或手動 | 正式簽章的 APK,發佈到 Releases;手動執行時需填版本號,例如 `v1.1.1` |
 | `worker.yml` | 推送 `v*` 標籤,或手動 | 建置網頁、套用 D1 migrations 並部署到 Cloudflare Worker |
 

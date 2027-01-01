@@ -3,13 +3,7 @@ name: Tests
 on:
   workflow_dispatch:
   push:
-    branches: [master]
-    paths:
-      - apps/**
-      - packages/**
-      - pnpm-lock.yaml
-      - .github/workflows/tests.yml
-      - '!apps/web/android/**'
+    tags: ['v*']
 
 permissions:
   contents: read

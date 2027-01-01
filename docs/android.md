@@ -13,7 +13,7 @@ cd apps/web && npx cap sync android && npx cap open android
 
 同一個 App 內有兩種介面。第一次開啟時選擇,之後開啟會直接進入上次選的介面,也可以在「設定 → 外觀」切換,登入狀態會保留。
 
-原生版需要連線到伺服器。付款通知、App 鎖、兩步驟驗證與 Passkey 的設定、登錄提醒、位置推薦和 Google Drive 只在網頁版提供。
+App 鎖和付款通知規則由兩種介面共用。Google Drive 帳本在原生版使用和網頁相同的程式計算,打包成 `drive-engine.js`。
 
 | 模組 | 內容 |
 | --- | --- |

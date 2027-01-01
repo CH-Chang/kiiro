@@ -45,6 +45,7 @@ jobs:
       - name: Publish release
         run: |
           mv apps/web/android/app/build/outputs/apk/release/app-release.apk "kiiro-$VERSION_NAME.apk"
-          gh release create "$VERSION_NAME" "kiiro-$VERSION_NAME.apk" --target "$GITHUB_SHA" --generate-notes
+          gh release create "$VERSION_NAME" "kiiro-$VERSION_NAME.apk" --target "$TARGET" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ github.ref_type == 'tag' && github.event.repository.default_branch || github.sha }}

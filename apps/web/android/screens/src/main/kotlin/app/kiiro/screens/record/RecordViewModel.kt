@@ -89,6 +89,8 @@ class RecordViewModel @Inject constructor(
         }
     }
 
+    fun refresh() = ledgerBook.refresh()
+
     fun load(route: Route.Record) {
         if (initial != null) return
         loading.run<Unit> {

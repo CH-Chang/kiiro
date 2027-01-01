@@ -28,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -97,10 +96,11 @@ fun CardFace(
         ratio < 1 -> Modifier.fillMaxHeight().aspectRatio(1 / CARD_RATIO, matchHeightConstraintsFirst = true)
         else -> Modifier.fillMaxSize()
     }
+    val tilt = rememberTilt()
     Box(modifier.aspectRatio(CARD_RATIO), contentAlignment = Alignment.Center) {
         Box(
             frame
-                .then(if (isCard) Modifier.shadow(if (thumbnail) 2.dp else 10.dp, cardShape).clip(cardShape) else Modifier)
+                .tilted(tilt, if (thumbnail) 2.dp else 10.dp, cardShape.takeIf { isCard })
                 .then(if (shown < 1f) Modifier.background(plastic) else Modifier),
         ) {
             if (shown < 1f) PrintedCard(bankName, name, thumbnail, 1 - shown)
@@ -131,6 +131,7 @@ fun CardFace(
                 )
             }
             overlay()
+            if (isCard) Gloss(tilt)
         }
     }
 }

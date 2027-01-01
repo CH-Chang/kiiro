@@ -1,5 +1,6 @@
 package app.kiiro.screens.login
 
+import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -47,14 +48,13 @@ private const val RIBBON_WIDTH = 0.15f
 private val marker = Color(0xFFFFD21F)
 private val plastic = Color(0xFF1B1B1D)
 
-private class HeroState {
+private class HeroState(var elapsed: Float) {
     var spin = 0f
     var spinTarget = 0f
     var tiltX = 0f
     var tiltY = 0f
     var targetX = 0f
     var targetY = 0f
-    var elapsed = 0f
 
     fun advance(seconds: Float) {
         val ease = 1 - exp(-seconds * 5)
@@ -98,10 +98,12 @@ private fun createFace(): Bitmap {
 }
 
 @Composable
-fun HeroCard(modifier: Modifier = Modifier) {
-    val scene = remember { HeroScene(createFace(), createRibbon()) }
+fun HeroCard(idleMotion: Boolean, modifier: Modifier = Modifier) {
+    val moving = remember(idleMotion) { idleMotion && ValueAnimator.areAnimatorsEnabled() }
+    val scene = remember(moving) { HeroScene(createFace(), createRibbon(), HeroState(if (moving) 0f else DRAW_SECONDS)) }
     val frame = remember { mutableIntStateOf(0) }
     LaunchedEffect(scene) {
+        if (!moving) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (true) {
             withFrameNanos { now ->
@@ -130,8 +132,7 @@ fun HeroCard(modifier: Modifier = Modifier) {
     )
 }
 
-private class HeroScene(private val face: Bitmap, private val ribbon: List<Point3>) {
-    val state = HeroState()
+private class HeroScene(private val face: Bitmap, private val ribbon: List<Point3>, val state: HeroState) {
     private val matrix = Matrix()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {

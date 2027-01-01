@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,7 +64,7 @@ fun LedgersScreen(user: User, navigator: Navigator, model: LedgersViewModel = hi
             Button("新增帳本", { dialog = LedgerDialogKind.Create }, kind = ButtonKind.Primary, icon = Icons.icon_plus)
         },
     ) {
-        QueryView(query) { book ->
+        QueryView(query, onRetry = model::refresh) { book ->
             val current = book.ledger
             Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 LedgerList(book.ledgers, current?.id, model::select)
@@ -102,7 +103,7 @@ private fun LedgerList(ledgers: List<Ledger>, currentId: String?, onSelect: (Str
                 Text(ledger.name, weight = if (isCurrent) Typography.Bold else null, maxLines = 1)
                 Text(if (ledger.shared) "共用" else "個人", style = Kiiro.type.sm, color = Kiiro.colors.muted)
             }
-            if (isCurrent) Icon(Icons.icon_check, size = 16.dp)
+            if (isCurrent) Icon(Icons.icon_check, Modifier.background(Kiiro.colors.ink, CircleShape).padding(4.dp), 16.dp, Kiiro.colors.marker)
         }
     }
 }

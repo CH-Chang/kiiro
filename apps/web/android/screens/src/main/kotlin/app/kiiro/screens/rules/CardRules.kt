@@ -86,7 +86,7 @@ fun CardRules(card: Card, book: Book, model: CardsViewModel) {
     }
     when (val current = dialog) {
         is RuleDialogState.Edit -> CardFormDialog(card, card.toInput(), model, close) { close() }
-        is RuleDialogState.Join -> MyCardDialog(card, secrets[card.id], model, close, close)
+        is RuleDialogState.Join -> secrets?.let { MyCardDialog(card, it[card.id], model, close, close) }
         is RuleDialogState.EditRule -> RuleDialog(card.toInput(), current.rule, book, saving.busy, saving.error, close, save)
         is RuleDialogState.Recalculate -> RecalculateDialog(card, current, model, close)
         is RuleDialogState.Delete -> DeleteDialog(card, model, close)

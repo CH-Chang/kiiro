@@ -62,7 +62,7 @@ fun RulesScreen(cardId: String?, navigator: Navigator, model: CardsViewModel = h
         },
     ) {
         CardTabs(showsRules = true, navigator)
-        QueryView(query) { book ->
+        QueryView(query, model::refresh) { book ->
             val cards = remember(book.cards) { viewCards(book.cards, emptyMap(), CardView(), todayInTaipei()) }
             val card = cards.find { it.id == selectedId } ?: cards.firstOrNull()
             if (card == null) {

@@ -4,6 +4,7 @@ import app.kiiro.data.KiiroException
 import app.kiiro.data.api.ApiClient
 import app.kiiro.data.api.ApiException
 import app.kiiro.data.api.Gateway
+import app.kiiro.data.api.UNREADABLE
 import app.kiiro.data.drive.DriveAccess
 import app.kiiro.data.drive.DriveEngine
 import app.kiiro.data.model.User
@@ -116,13 +117,13 @@ class SessionRepository @Inject constructor(
     }
 
     suspend fun clientId(server: String): String {
-        val config = json.decodeFromString<ServerConfig?>(api.get(server, "config"))
+        val config = gateway.decode<ServerConfig?>(api.get(server, "config"))
         return config?.googleClientId ?: throw ApiException(0, "伺服器尚未設定 Google 登入")
     }
 
     suspend fun signIn(server: String, credential: String): SecondFactor? {
         val request = SignInRequest(credential, bearer = true, secondFactor = true, passkey = true)
-        val issued = json.decodeFromString<IssuedSession>(api.post(server, "session", json.encodeToString(request)))
+        val issued = gateway.decode<IssuedSession>(api.post(server, "session", json.encodeToString(request)))
         issued.secondFactor?.let { return it }
         open(server, issued)
         return null
@@ -135,7 +136,7 @@ class SessionRepository @Inject constructor(
         answer(server, SecondFactorAnswer(secondFactor.token, passkey = json.parseToJsonElement(response)))
 
     private suspend fun answer(server: String, answer: SecondFactorAnswer) =
-        open(server, json.decodeFromString(api.post(server, "session/verify", json.encodeToString(answer))))
+        open(server, gateway.decode<IssuedSession>(api.post(server, "session/verify", json.encodeToString(answer))))
 
     suspend fun rename(name: String) {
         val user = gateway.fetch<User>("users/rename", gateway.encode(JsonPrimitive(name)))
@@ -147,8 +148,7 @@ class SessionRepository @Inject constructor(
         val health = read<ServerHealth>(server, "health")
         val config = read<ServerConfig>(server, "config")
         if (health?.ok != true || config?.googleClientId == null) throw KiiroException("這個網址不是 KIIRO 伺服器")
-        settings.setServer(server)
-        settings.setMode(ConnectionMode.Server)
+        settings.useServer(server)
     }
 
     private suspend inline fun <reified T> read(server: String, path: String): T? = try {
@@ -174,26 +174,27 @@ class SessionRepository @Inject constructor(
 
     suspend fun changeConnection() {
         signOut()
-        settings.setServer("")
-        settings.setMode(ConnectionMode.Server)
+        settings.disconnect()
     }
 
     private suspend fun open(server: String, issued: IssuedSession) {
+        val user = issued.user ?: throw ApiException(0, UNREADABLE)
         save(server, issued)
         settings.setDriveOpened(false)
-        current.value = enter(checkNotNull(issued.user), server, DataSource.Server)
+        current.value = enter(user, server, DataSource.Server)
     }
 
     private suspend fun renew(stored: Credentials) {
         if (Clock.System.now().toEpochMilliseconds() - stored.issuedAt < renewAfter.inWholeMilliseconds) return
         try {
-            save(stored.server, json.decodeFromString<IssuedSession>(api.call("session/renew", "[]")))
+            save(stored.server, gateway.decode<IssuedSession>(api.call("session/renew", "[]")))
         } catch (_: ApiException) {
             return
         }
     }
 
-    private suspend fun save(server: String, issued: IssuedSession) = credentials.save(
-        Credentials(server, checkNotNull(issued.signingKey), issued.token, Clock.System.now().toEpochMilliseconds()),
-    )
+    private suspend fun save(server: String, issued: IssuedSession) {
+        val signingKey = issued.signingKey ?: throw ApiException(0, UNREADABLE)
+        credentials.save(Credentials(server, signingKey, issued.token, Clock.System.now().toEpochMilliseconds()))
+    }
 }

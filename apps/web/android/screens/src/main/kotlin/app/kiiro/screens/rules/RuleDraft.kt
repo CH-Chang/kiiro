@@ -9,7 +9,7 @@ import app.kiiro.data.model.Matcher
 import app.kiiro.data.model.Rule
 import app.kiiro.data.model.SpendTarget
 import app.kiiro.data.model.toDomain
-import app.kiiro.design.formatPlain
+import app.kiiro.design.formatExact
 import app.kiiro.domain.CapBasis
 import app.kiiro.domain.Purchase
 import app.kiiro.domain.RewardCard
@@ -22,6 +22,7 @@ import app.kiiro.domain.RewardCap as DomainCap
 
 private const val BASE = "base"
 private const val BONUS = "bonus"
+private val webAddress = Regex("""https?://\S{1,500}""")
 private val sampleAmounts = listOf(300.0, 1_000.0, 3_000.0, 10_000.0)
 
 private fun newId() = UUID.randomUUID().toString()
@@ -39,8 +40,8 @@ enum class Stacking(val title: String) {
 class RuleDraft(private val card: CardInput, original: Rule?) {
     var rule by mutableStateOf(original ?: createRule())
         private set
-    var rate by mutableStateOf(original?.let { formatPlain(it.rate) }.orEmpty())
-    var unitValue by mutableStateOf(formatPlain(rule.unitValue))
+    var rate by mutableStateOf(original?.let { formatExact(it.rate) }.orEmpty())
+    var unitValue by mutableStateOf(formatExact(rule.unitValue))
         private set
     var cap by mutableStateOf(card.caps.find { it.id == original?.capId })
     var sharesValue by mutableStateOf(false)
@@ -58,8 +59,10 @@ class RuleDraft(private val card: CardInput, original: Rule?) {
         spendTarget = rule.spendTarget?.takeIf { it.amount > 0 || (it.count ?: 0) > 0 },
     )
 
+    val hasValidUrl get() = rule.requirement?.url.let { it == null || webAddress.matches(it) }
+
     val isValid get() = rule.name.isNotBlank() && rate.toDoubleOrNull().let { it != null && it in 0.0..100.0 } &&
-        result.unitValue > 0 && cap.let { it == null || it.limit > 0 }
+        result.unitValue > 0 && cap.let { it == null || it.limit > 0 } && hasValidUrl
 
     private fun differs(other: Rule) = other.id != rule.id && other.unit == rule.unit && other.unitValue != result.unitValue
 
@@ -114,7 +117,7 @@ class RuleDraft(private val card: CardInput, original: Rule?) {
     fun changeUnit(unit: RewardUnit) {
         val value = card.rules.find { it.unit == unit }?.unitValue ?: if (unit == RewardUnit.Mile) 0.4 else 1.0
         update { it.copy(unit = unit) }
-        unitValue = formatPlain(value)
+        unitValue = formatExact(value)
         sharesValue = false
     }
 

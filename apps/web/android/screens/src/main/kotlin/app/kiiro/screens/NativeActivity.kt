@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,16 +28,18 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import app.kiiro.data.model.User
 import app.kiiro.data.payments.DetectedPayment
 import app.kiiro.data.session.Session
-import app.kiiro.data.settings.ConnectionMode
 import app.kiiro.data.settings.Settings
 import app.kiiro.data.settings.ThemeChoice
 import app.kiiro.design.BrandMark
 import app.kiiro.design.Button
+import app.kiiro.design.ButtonKind
 import app.kiiro.design.ErrorNote
 import app.kiiro.design.KiiroTheme
 import app.kiiro.design.PaperBackground
 import app.kiiro.screens.login.ConnectionScreen
+import app.kiiro.screens.login.InterfaceSwitch
 import app.kiiro.screens.login.LoginScreen
+import app.kiiro.screens.navigation.LeavePrompt
 import app.kiiro.screens.navigation.Navigator
 import app.kiiro.screens.navigation.Route
 import app.kiiro.screens.navigation.Shell
@@ -87,6 +90,7 @@ class NativeActivity : FragmentActivity() {
         KiiroTheme(dark, settings.idleMotion) {
             PaperBackground {
                 AppLockGate {
+                    if (session !is Session.SignedIn) LeavePrompt()
                     PermissionsGate {
                         when (val current = session) {
                             is Session.Restoring -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { BrandMark(moving = true) }
@@ -115,10 +119,8 @@ class NativeActivity : FragmentActivity() {
     }
 
     @Composable
-    private fun SignedOut(settings: Settings) {
-        val needsServer = settings.mode == ConnectionMode.Server && settings.serverUrl.isEmpty()
-        if (needsServer) ConnectionScreen() else LoginScreen(settings.serverUrl, settings.mode)
-    }
+    private fun SignedOut(settings: Settings) =
+        if (settings.needsConnection) ConnectionScreen(settings.serverUrl) else LoginScreen(settings)
 
     @Composable
     private fun RestoreFailed(message: String?) = Column(
@@ -127,7 +129,11 @@ class NativeActivity : FragmentActivity() {
         Alignment.CenterHorizontally,
     ) {
         BrandMark()
-        ErrorNote(message)
-        Button("重試", model::restore)
+        ErrorNote(model.leaving.error ?: message)
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            Button("重試", model::restore, Modifier.fillMaxWidth(), ButtonKind.Primary)
+            Button("更換連線方式", model::changeConnection, Modifier.fillMaxWidth(), busy = model.leaving.busy)
+            InterfaceSwitch(Modifier.fillMaxWidth())
+        }
     }
 }

@@ -35,6 +35,7 @@ import app.kiiro.design.ButtonKind
 import app.kiiro.design.ErrorNote
 import app.kiiro.design.Icons
 import app.kiiro.design.Kiiro
+import app.kiiro.design.LocalLocked
 import app.kiiro.design.Sheet
 import app.kiiro.design.Text
 
@@ -44,6 +45,7 @@ fun AppUpdatePrompt(model: UpdateViewModel = hiltViewModel()) {
     LaunchedEffect(model) { model.checkOnStart() }
     PermissionRequest(model)
     val update = offer ?: return
+    if (LocalLocked.current) return
     val installing = model.installing
     Sheet("有新版本", model::dismiss) {
         Text("目前版本 ${formatVersion(model.currentVersion)}，可更新至 ${formatVersion(update.version)}。", style = Kiiro.type.sm)

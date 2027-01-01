@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -52,13 +53,19 @@ import app.kiiro.domain.monthKey
 import app.kiiro.domain.todayInTaipei
 import app.kiiro.domain.weekdayOf
 
+private val ListHeight = 320.dp
+
 private class NearAnchor(private val gap: Int, private val margin: Int) : PopupPositionProvider {
+    var opensUpward by mutableStateOf(false)
+        private set
+
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val x = anchorBounds.left.coerceIn(margin, (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin))
         val below = anchorBounds.bottom + gap
         val above = anchorBounds.top - gap - popupContentSize.height
         val fitsBelow = below + popupContentSize.height + margin <= windowSize.height
-        return IntOffset(x, if (fitsBelow || above < margin) below else above)
+        opensUpward = !fitsBelow && above >= margin
+        return IntOffset(x, if (opensUpward) above else below)
     }
 }
 
@@ -75,12 +82,13 @@ private fun Popover(onDismiss: () -> Unit, modifier: Modifier = Modifier, conten
                     alpha = shown.value
                     translationY = -6.dp.toPx() * (1 - shown.value)
                     scaleY = 0.94f + 0.06f * shown.value
-                    transformOrigin = TransformOrigin(0.5f, 0f)
+                    transformOrigin = TransformOrigin(0.5f, if (position.opensUpward) 1f else 0f)
                 }
                 .shadow(16.dp, Corner)
                 .background(colors.surface)
                 .border(1.dp, colors.line, Corner)
                 .then(modifier),
+            propagateMinConstraints = true,
         ) {
             content()
         }
@@ -88,7 +96,16 @@ private fun Popover(onDismiss: () -> Unit, modifier: Modifier = Modifier, conten
 }
 
 @Composable
-private fun Trigger(text: String, isEmpty: Boolean, open: Boolean, icon: Int, onClick: () -> Unit, modifier: Modifier, turns: Boolean) {
+private fun Trigger(
+    text: String,
+    isEmpty: Boolean,
+    open: Boolean,
+    icon: Int,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    turns: Boolean,
+    leading: (@Composable () -> Unit)? = null,
+) {
     val colors = Kiiro.colors
     val rotation by animateFloatAsState(if (open && turns) 180f else 0f, tween(300), label = "trigger")
     Row(
@@ -99,11 +116,13 @@ private fun Trigger(text: String, isEmpty: Boolean, open: Boolean, icon: Int, on
             .underlined(open)
             .onPress(action = onClick)
             .padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, Modifier.weight(1f, fill = false), color = if (isEmpty) colors.muted else Color.Unspecified, maxLines = 1)
-        Spacer(Modifier.weight(0.001f))
+        Row(Modifier.weight(1f, fill = false).padding(end = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            leading?.invoke()
+            Text(text, color = if (isEmpty) colors.muted else Color.Unspecified, maxLines = 1)
+        }
         Icon(icon, Modifier.graphicsLayer { rotationZ = rotation }, size = 15.dp, color = colors.muted)
     }
 }
@@ -120,13 +139,16 @@ fun <T> Select(
     var open by remember { mutableStateOf(false) }
     var width by remember { mutableIntStateOf(0) }
     val current = options.find { it.value == selected }
-    Box(modifier.onSizeChanged { width = it.width }.semantics { label?.let { contentDescription = it } }) {
-        Trigger(current?.name ?: placeholder, current == null, open, R.drawable.icon_chevron_down, { open = true }, Modifier, turns = true)
+    Box(modifier.onSizeChanged { width = it.width }.semantics { label?.let { contentDescription = it } }, propagateMinConstraints = true) {
+        Trigger(current?.name ?: placeholder, current == null, open, R.drawable.icon_chevron_down, { open = true }, Modifier, turns = true, leading = current?.icon)
         if (!open) return@Box
-        Popover({ open = false }, Modifier.widthIn(min = with(LocalDensity.current) { width.toDp() }, max = 320.dp).heightIn(max = 320.dp)) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(4.dp)) {
+        val density = LocalDensity.current
+        val anchorWidth = with(density) { width.toDp() }
+        val scroll = rememberScrollState(with(density) { (ControlHeight * (options.indexOf(current) + 0.5f) - ListHeight / 2).roundToPx() }.coerceAtLeast(0))
+        Popover({ open = false }, Modifier.widthIn(anchorWidth, maxOf(anchorWidth, 320.dp)).heightIn(max = ListHeight)) {
+            Column(Modifier.verticalScroll(scroll).width(IntrinsicSize.Max).padding(4.dp)) {
                 for (option in options) {
-                    SelectRow(option.name, option.value == selected) {
+                    SelectRow(option, option.value == selected) {
                         open = false
                         if (option.value != selected) onSelect(option.value)
                     }
@@ -137,7 +159,7 @@ fun <T> Select(
 }
 
 @Composable
-private fun SelectRow(name: String, selected: Boolean, onClick: () -> Unit) = Row(
+private fun SelectRow(option: Option<*>, selected: Boolean, onClick: () -> Unit) = Row(
     Modifier
         .fillMaxWidth()
         .heightIn(min = ControlHeight)
@@ -145,10 +167,11 @@ private fun SelectRow(name: String, selected: Boolean, onClick: () -> Unit) = Ro
         .background(if (selected) Kiiro.colors.sunken else Color.Transparent)
         .onPress(action = onClick)
         .padding(horizontal = 10.dp),
-    horizontalArrangement = Arrangement.spacedBy(16.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(name, Modifier.weight(1f), Kiiro.type.sm, weight = if (selected) FontWeight.Medium else null, maxLines = 1)
+    option.icon?.invoke()
+    Text(option.name, Modifier.weight(1f), Kiiro.type.sm, weight = if (selected) FontWeight.Medium else null, maxLines = 1)
     if (selected) Icon(R.drawable.icon_check, size = 14.dp)
 }
 
@@ -166,7 +189,7 @@ fun DateControl(
     clearable: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
-    Box(modifier.fillMaxWidth()) {
+    Box(modifier.fillMaxWidth(), propagateMinConstraints = true) {
         Trigger(value?.replace("-", " / ") ?: "未設定", value == null, open, R.drawable.icon_calendar_days, { open = true }, Modifier, turns = false)
         if (!open) return@Box
         Popover({ open = false }, Modifier.width(288.dp).padding(12.dp)) {

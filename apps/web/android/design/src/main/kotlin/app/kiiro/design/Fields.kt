@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -77,6 +78,7 @@ fun TextControl(
     enabled: Boolean = true,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     actions: KeyboardActions = KeyboardActions.Default,
+    style: TextStyle = Kiiro.type.base,
 ) {
     val colors = Kiiro.colors
     val interaction = remember { MutableInteractionSource() }
@@ -91,6 +93,7 @@ fun TextControl(
             .underlined(focused)
             .defaultMinSize(minHeight = ControlHeight)
             .padding(horizontal = 12.dp, vertical = 11.dp),
+        style = style,
         label = label,
         placeholder = placeholder,
         singleLine = singleLine,
@@ -147,11 +150,12 @@ fun TextInput(
     singleLine: Boolean = true,
     secret: Boolean = false,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
+    style: TextStyle = Kiiro.type.base,
 ) = Labelled(label, modifier, hint) {
-    TextControl(value, onChange, Modifier, label, placeholder, maxLength, singleLine, secret, keyboard = keyboard)
+    TextControl(value, onChange, Modifier, label, placeholder, maxLength, singleLine, secret, keyboard = keyboard, style = style)
 }
 
-data class Option<out T>(val value: T, val name: String)
+data class Option<out T>(val value: T, val name: String, val icon: (@Composable () -> Unit)? = null)
 
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, role: Role = Role.RadioButton) {
@@ -192,13 +196,21 @@ fun <T> MultiChoice(options: List<Option<T>>, selected: Collection<T>, onChange:
     }
 
 @Composable
-fun CheckField(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, hint: String? = null) {
+fun CheckField(
+    label: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+    enabled: Boolean = true,
+) {
     val colors = Kiiro.colors
     val mark by animateFloatAsState(if (checked) 1f else 0f, tween(350, easing = Motion.Spring), label = "check")
     Row(
         modifier
             .heightIn(min = ControlHeight)
-            .toggleable(checked, null, indication = null, role = Role.Checkbox, onValueChange = onChange),
+            .alpha(if (enabled) 1f else 0.5f)
+            .toggleable(checked, null, indication = null, enabled = enabled, role = Role.Checkbox, onValueChange = onChange),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

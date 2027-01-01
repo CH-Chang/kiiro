@@ -63,7 +63,7 @@ fun ChannelsScreen(navigator: Navigator, model: ChannelsViewModel = hiltViewMode
             Button("新增通路", { dialog = OpenDialog.Edit(null) }, kind = ButtonKind.Primary, icon = Icons.icon_plus)
         },
     ) {
-        QueryView(query) { book ->
+        QueryView(query, onRetry = model::refresh) { book ->
             if (book.channels.isEmpty()) {
                 EmptyState("加入常去的店家,就能比較刷哪張卡回饋最高。")
             } else {

@@ -53,7 +53,7 @@ fun AccountSecurityPanel() {
     if (!model.isAvailable) return
     Panel("帳號安全") {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            QueryView(model.status) { status -> StatusView(status, model) { dialog = it } }
+            QueryView(model.status, onRetry = model::retry) { status -> StatusView(status, model) { dialog = it } }
             ErrorNote(model.removing.error)
             Divider()
             Text("裝置遺失或懷疑帳號被盜用時,登出所有裝置並中斷所有 AI 助理。", style = Kiiro.type.sm)

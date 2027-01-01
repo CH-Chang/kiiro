@@ -17,7 +17,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -34,7 +36,10 @@ class DriveAccess @Inject constructor(@ApplicationContext context: Context) {
     private val mutex = Mutex()
     private val expired = MutableStateFlow(false)
 
+    private val failures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     val needsReconnect = expired.asStateFlow()
+    val rejections = failures.asSharedFlow()
 
     suspend fun authorize(askConsent: suspend (IntentSender) -> Intent?) {
         val result = request()
@@ -50,6 +55,7 @@ class DriveAccess @Inject constructor(@ApplicationContext context: Context) {
         val token = result.accessToken
         if (result.hasResolution() || token == null) {
             expired.value = true
+            failures.tryEmit(Unit)
             throw ApiException(401, EXPIRED)
         }
         token

@@ -27,7 +27,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -153,10 +157,20 @@ fun Loading(modifier: Modifier = Modifier) = Column(modifier, verticalArrangemen
     repeat(3) { Skeleton(Modifier.fillMaxWidth().height(64.dp)) }
 }
 
+val LocalLocked = compositionLocalOf { false }
+
 @Composable
-fun Sheet(title: String, onClose: () -> Unit, scrollable: Boolean = true, content: @Composable ColumnScope.() -> Unit) = Dialog(
+fun Sheet(title: String, onClose: () -> Unit, scrollable: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    val locked = LocalLocked.current
+    var opened by remember { mutableStateOf(!locked) }
+    LaunchedEffect(locked) { if (!locked) opened = true }
+    if (opened) SheetWindow(title, onClose, scrollable, content)
+}
+
+@Composable
+private fun SheetWindow(title: String, onClose: () -> Unit, scrollable: Boolean, content: @Composable ColumnScope.() -> Unit) = Dialog(
     onDismissRequest = onClose,
-    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
 ) {
     val view = LocalView.current
     LaunchedEffect(view) {
@@ -171,7 +185,7 @@ fun Sheet(title: String, onClose: () -> Unit, scrollable: Boolean = true, conten
     LaunchedEffect(Unit) { shown.animateTo(1f, tween(520, easing = Motion.Glide)) }
     val colors = Kiiro.colors
     val maxHeight = LocalWindowInfo.current.containerDpSize.height * 0.92f
-    Box(Modifier.fillMaxSize().onPress(action = onClose), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier
                 .graphicsLayer { translationY = size.height * (1 - shown.value) }
@@ -180,7 +194,6 @@ fun Sheet(title: String, onClose: () -> Unit, scrollable: Boolean = true, conten
                 .heightIn(max = maxHeight)
                 .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
                 .background(colors.surface)
-                .onPress {}
                 .navigationBarsPadding()
                 .imePadding(),
         ) {

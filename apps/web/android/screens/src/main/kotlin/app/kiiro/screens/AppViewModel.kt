@@ -16,6 +16,8 @@ class AppViewModel @Inject constructor(private val sessions: SessionRepository, 
     val session = sessions.session
     val settings = settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    val leaving = action()
+
     init {
         if (session.value is Session.Restoring) restore()
     }
@@ -23,4 +25,6 @@ class AppViewModel @Inject constructor(private val sessions: SessionRepository, 
     fun restore() {
         viewModelScope.launch { sessions.restore() }
     }
+
+    fun changeConnection() = leaving.run<Unit> { sessions.changeConnection() }
 }

@@ -61,6 +61,7 @@ import app.kiiro.domain.monthKey
 import app.kiiro.domain.todayInTaipei
 import app.kiiro.domain.weekdayOf
 import app.kiiro.screens.cards.CardsViewModel
+import app.kiiro.screens.login.sideMarked
 
 private val dayHeight = 44.dp
 private val dayGap = 4.dp
@@ -116,7 +117,7 @@ fun PlanChoice(card: Card, model: CardsViewModel) {
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (switches.isEmpty()) Text("選擇方案後,才會計算方案的回饋。", style = Kiiro.type.sm)
+            if (switches.isEmpty()) Text("選擇方案後,才會計算方案的回饋。", Modifier.sideMarked(true).padding(start = 16.dp), style = Kiiro.type.sm)
             if (card.planPolicy == PlanPolicy.Daily) {
                 PlanCalendar(plans, switches, month, today, !changing.busy, change)
             } else {

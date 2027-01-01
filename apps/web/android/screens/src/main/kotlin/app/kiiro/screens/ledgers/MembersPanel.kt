@@ -47,8 +47,8 @@ fun MembersPanel(ledger: Ledger, user: User, model: LedgersViewModel) {
     var removing by remember { mutableStateOf<Member?>(null) }
     var transferring by remember { mutableStateOf<Member?>(null) }
     val isOwner = ledger.role == LedgerRole.Owner
-    Panel("成員", action = { if (isOwner) Button("邀請成員", { adding = true }) }) {
-        QueryView(members) { list ->
+    Panel("成員", action = { if (isOwner) Button("邀請成員", { adding = true }, icon = Icons.icon_user_plus) }) {
+        QueryView(members, onRetry = model::refresh) { list ->
             DividedColumn(list) { member ->
                 MemberRow(member, member.userId == user.id, isOwner, { removing = member }) { role ->
                     if (role == LedgerRole.Owner) transferring = member

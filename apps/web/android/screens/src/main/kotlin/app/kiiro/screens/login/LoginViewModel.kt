@@ -10,7 +10,6 @@ import app.kiiro.data.security.PasskeyClient
 import app.kiiro.data.session.GoogleSignIn
 import app.kiiro.data.session.SecondFactor
 import app.kiiro.data.session.SessionRepository
-import app.kiiro.data.settings.ConnectionMode
 import app.kiiro.data.settings.SettingsStore
 import app.kiiro.screens.common.ActionViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -67,7 +66,7 @@ class LoginViewModel @Inject constructor(
 
     fun connect(address: String) = connecting.run<Unit> { sessions.connect(address) }
 
-    fun useDrive() = connecting.run<Unit> { settings.setMode(ConnectionMode.Drive) }
+    fun useDrive() = connecting.run<Unit> { settings.useDrive() }
 
     fun changeConnection() = connecting.run<Unit> { sessions.changeConnection() }
 }

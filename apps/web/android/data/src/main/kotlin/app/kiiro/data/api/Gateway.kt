@@ -24,7 +24,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.serializer
 
-private const val UNREADABLE = "伺服器回傳的資料無法讀取,請更新 App"
+internal const val UNREADABLE = "伺服器回傳的資料無法讀取,請更新 App"
 
 private const val OWNER = "owner"
 
@@ -83,6 +83,8 @@ class Gateway @Inject constructor(
         DataSource.Server -> api.call(path, arguments)
         DataSource.Drive -> api.track { drive.call(path, arguments) }
     }
+
+    inline fun <reified T> decode(body: String): T = decode(serializer<T>(), body)
 
     fun <T> decode(deserializer: DeserializationStrategy<T>, body: String): T = try {
         json.decodeFromString(deserializer, body)

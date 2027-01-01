@@ -54,7 +54,7 @@ fun CalendarScreen(user: User, navigator: Navigator, model: CalendarViewModel = 
     ) {
         ExpiryNotice(navigator)
         RegistrationNotice()
-        QueryView(summary) { MonthView(it, selected, user, navigator, model::select) }
+        QueryView(summary, onRetry = model::refresh) { MonthView(it, selected, user, navigator, model::select) }
     }
 }
 

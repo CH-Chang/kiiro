@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.kiiro.data.session.SecondFactor
 import app.kiiro.data.settings.ConnectionMode
+import app.kiiro.data.settings.Settings
 import app.kiiro.design.Button
 import app.kiiro.design.ButtonKind
 import app.kiiro.design.ErrorNote
@@ -43,6 +43,7 @@ import app.kiiro.design.TextLink
 import app.kiiro.design.Typography
 import app.kiiro.design.rise
 import app.kiiro.screens.common.PUBLIC_SITE
+import app.kiiro.screens.common.rememberLinkOpener
 
 private val connections = listOf(
     Triple(ConnectionMode.Server, "連線到伺服器", "自己架設或部署在 Cloudflare 的 KIIRO,可以共用帳本。"),
@@ -50,11 +51,11 @@ private val connections = listOf(
 )
 
 @Composable
-fun LoginScreen(server: String, mode: ConnectionMode, model: LoginViewModel = hiltViewModel()) = Column(
+fun LoginScreen(settings: Settings, model: LoginViewModel = hiltViewModel()) = Column(
     Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
     Arrangement.Center,
 ) {
-    HeroCard(Modifier.fillMaxWidth().height(256.dp))
+    HeroCard(settings.idleMotion, Modifier.fillMaxWidth().height(256.dp))
     Column(Modifier.rise(0)) {
         Text("KIIRO", weight = Typography.Bold)
         Text("留白生活,", Modifier.padding(top = 16.dp), Kiiro.type.x4l, weight = Typography.Bold)
@@ -63,14 +64,14 @@ fun LoginScreen(server: String, mode: ConnectionMode, model: LoginViewModel = hi
     }
     Column(Modifier.rise(1), Arrangement.spacedBy(24.dp)) {
         val factor = model.secondFactor
-        if (factor == null) SignIn(server, mode, model) else SecondFactorForm(server, factor, model)
+        if (factor == null) SignIn(settings.serverUrl, settings.mode, model) else SecondFactorForm(settings.serverUrl, factor, model)
     }
 }
 
 @Composable
 private fun SignIn(server: String, mode: ConnectionMode, model: LoginViewModel) {
     val activity = checkNotNull(LocalActivity.current)
-    val links = LocalUriHandler.current
+    val openLink = rememberLinkOpener()
     val site = if (mode == ConnectionMode.Drive) PUBLIC_SITE else server
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (mode == ConnectionMode.Drive) {
@@ -86,8 +87,8 @@ private fun SignIn(server: String, mode: ConnectionMode, model: LoginViewModel) 
     Column {
         Text("登入即表示你同意使用者條款,並已閱讀隱私權聲明。", style = Kiiro.type.xs, color = Kiiro.colors.muted)
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            TextLink("使用者條款", { links.openUri("$site/terms") })
-            TextLink("隱私權聲明", { links.openUri("$site/privacy") })
+            TextLink("使用者條款", { openLink("$site/terms") })
+            TextLink("隱私權聲明", { openLink("$site/privacy") })
         }
     }
     ErrorNote(model.signingIn.error ?: model.connecting.error)
@@ -95,6 +96,7 @@ private fun SignIn(server: String, mode: ConnectionMode, model: LoginViewModel) 
         if (mode == ConnectionMode.Server) Text(server, style = Kiiro.type.xs, color = Kiiro.colors.muted)
         TextLink("更換連線方式", model::changeConnection)
     }
+    InterfaceSwitch()
 }
 
 @Composable
@@ -127,9 +129,9 @@ private fun SecondFactorForm(server: String, factor: SecondFactor, model: LoginV
 }
 
 @Composable
-fun ConnectionScreen(model: LoginViewModel = hiltViewModel()) {
+fun ConnectionScreen(savedAddress: String, model: LoginViewModel = hiltViewModel()) {
     var mode by remember { mutableStateOf(ConnectionMode.Server) }
-    var address by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf(savedAddress) }
     val isServer = mode == ConnectionMode.Server
     Column(
         Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),

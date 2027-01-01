@@ -44,6 +44,10 @@ class AccountSecurityViewModel @Inject constructor(
         }
     }
 
+    fun retry() {
+        viewModelScope.launch { refresh() }
+    }
+
     suspend fun beginTotp(): TotpSetup = security.beginTotp()
 
     suspend fun enableTotp(setup: TotpSetup, code: String): List<String> = security.enableTotp(setup.setup, code).also { refresh() }

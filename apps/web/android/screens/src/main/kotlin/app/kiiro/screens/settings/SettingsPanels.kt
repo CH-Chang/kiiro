@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,6 +34,7 @@ import app.kiiro.design.SwitchField
 import app.kiiro.design.Text
 import app.kiiro.design.TextInput
 import app.kiiro.design.TextLink
+import app.kiiro.screens.common.rememberLinkOpener
 import app.kiiro.screens.login.InterfaceSwitch
 import app.kiiro.screens.nearby.NearbyPanel
 import app.kiiro.screens.security.AccountSecurityPanel
@@ -49,7 +49,7 @@ private fun Stack(content: @Composable () -> Unit) = Column(verticalArrangement 
 
 @Composable
 fun AccountPanels(user: User, model: SettingsViewModel = hiltViewModel()) {
-    val links = LocalUriHandler.current
+    val openLink = rememberLinkOpener()
     val renaming = remember { model.action() }
     val leaving = remember { model.action() }
     var name by remember(user.name) { mutableStateOf(user.name) }
@@ -73,7 +73,7 @@ fun AccountPanels(user: User, model: SettingsViewModel = hiltViewModel()) {
         Stack {
             val location = if (model.source == DataSource.Drive) "帳目存在你的 Google Drive,檔名是「KIIRO 帳本」。" else "帳目存在 KIIRO 伺服器。"
             Text(location, style = Kiiro.type.sm)
-            TextLink("到 Google 帳號中斷 KIIRO 的連結", { links.openUri(GOOGLE_CONNECTIONS) })
+            TextLink("到 Google 帳號中斷 KIIRO 的連結", { openLink(GOOGLE_CONNECTIONS) })
             ErrorNote(leaving.error)
             Button("登出", { leaving.run<Unit> { model.signOut() } }, busy = leaving.busy, icon = Icons.icon_log_out)
         }
@@ -146,15 +146,15 @@ fun AppearancePanels(model: SettingsViewModel = hiltViewModel()) {
 @Composable
 fun AboutPanel(model: SettingsViewModel = hiltViewModel()) {
     val context = LocalContext.current
-    val links = LocalUriHandler.current
+    val openLink = rememberLinkOpener()
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty().removePrefix("v") }
     Stack {
         Text("版本 $version", style = Kiiro.type.figure(Kiiro.type.base))
         UpdateCheck()
         Divider()
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            TextLink("使用者條款", { links.openUri("${model.site}/terms") })
-            TextLink("隱私權聲明", { links.openUri("${model.site}/privacy") })
+            TextLink("使用者條款", { openLink("${model.site}/terms") })
+            TextLink("隱私權聲明", { openLink("${model.site}/privacy") })
         }
     }
 }

@@ -4,6 +4,7 @@ import app.kiiro.data.model.Cap
 import app.kiiro.data.model.Matcher
 import app.kiiro.data.model.PlanSwitch
 import app.kiiro.data.model.Requirement
+import app.kiiro.design.formatExact
 import app.kiiro.domain.CapBasis
 import app.kiiro.domain.Region
 import app.kiiro.domain.RewardPeriod
@@ -34,6 +35,26 @@ class RulesTest {
         assertEquals("國內消費 · 全聯 · LINE Pay · 每週五", describeRule(rule(match = matcher), book()))
         assertEquals("所有通路 · 所有付款方式", describeRule(rule(), book()))
         assertEquals("每月最多 200 點", describeCap(cap, RewardUnit.Point))
+    }
+
+    @Test
+    fun keepsExactNumbers() {
+        val saved = rule(rate = 0.125).copy(unitValue = 0.3333)
+        val draft = RuleDraft(card(rules = listOf(saved)).toInput(), saved)
+        assertEquals(saved, draft.result)
+        assertEquals("0.125", draft.rate)
+        assertEquals("10", formatExact(10.0))
+        assertEquals("0", formatExact(0.0))
+    }
+
+    @Test
+    fun checksRegistrationAddresses() {
+        val draft = RuleDraft(card().toInput(), rule())
+        assertTrue(draft.isValid)
+        draft.update { it.copy(requirement = Requirement(RewardPeriod.Month, emptyList(), "example.com")) }
+        assertFalse(draft.isValid)
+        draft.update { it.copy(requirement = Requirement(RewardPeriod.Month, emptyList(), "https://example.com")) }
+        assertTrue(draft.isValid)
     }
 
     @Test

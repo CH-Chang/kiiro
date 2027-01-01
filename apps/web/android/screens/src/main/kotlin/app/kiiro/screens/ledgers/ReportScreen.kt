@@ -1,10 +1,9 @@
 package app.kiiro.screens.ledgers
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,12 +13,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.kiiro.data.KiiroException
 import app.kiiro.data.model.Entry
 import app.kiiro.data.model.Ledger
 import app.kiiro.data.model.LedgerRole
@@ -27,7 +27,7 @@ import app.kiiro.data.model.Member
 import app.kiiro.data.model.User
 import app.kiiro.data.repository.Book
 import app.kiiro.design.Button
-import app.kiiro.design.DateInput
+import app.kiiro.design.DateControl
 import app.kiiro.design.DividedColumn
 import app.kiiro.design.EmptyState
 import app.kiiro.design.ErrorNote
@@ -35,6 +35,7 @@ import app.kiiro.design.FormSheet
 import app.kiiro.design.IconButton
 import app.kiiro.design.Icons
 import app.kiiro.design.Kiiro
+import app.kiiro.design.Labelled
 import app.kiiro.design.Option
 import app.kiiro.design.Page
 import app.kiiro.design.Panel
@@ -52,16 +53,13 @@ import app.kiiro.screens.common.QueryView
 import app.kiiro.screens.common.ShareBar
 import app.kiiro.screens.common.title
 import app.kiiro.screens.navigation.Navigator
-import java.io.IOException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable
 fun ReportScreen(user: User, navigator: Navigator, model: LedgersViewModel = hiltViewModel()) {
     val query by model.book.collectAsStateWithLifecycle()
     val ledger = query?.data?.ledger
     Page(ledger?.let { "${it.name} 報表" } ?: "報表", onBack = navigator::back) {
-        QueryView(query) { book -> ledger?.let { key(it.id) { LedgerReport(it, book, user, model) } } }
+        QueryView(query, onRetry = model::refresh) { book -> ledger?.let { key(it.id) { LedgerReport(it, book, user, model) } } }
     }
 }
 
@@ -77,7 +75,7 @@ private fun LedgerReport(ledger: Ledger, book: Book, user: User, model: LedgersV
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         SelectInput("期間", options, period, { period = it })
         period?.let { key(it) { EarlyClosing(ledger, it, today, model) } }
-        QueryView(entries) { Statement(ledger, book, user, period, it, members?.data.orEmpty(), model) }
+        QueryView(entries, onRetry = model::refresh) { Statement(ledger, book, user, period, it, members?.data.orEmpty(), model) }
     }
 }
 
@@ -87,9 +85,15 @@ private fun EarlyClosing(ledger: Ledger, period: String, today: String, model: L
     val action = remember { model.action() }
     val closing = ledger.schedule.closingOf(period)
     if (closing != null) {
-        Text("${formatDay(closing)} 提早結帳,之後的支出算到下一期。", style = Kiiro.type.sm)
-        Button("取消提早結帳", { action.run<Unit> { model.reopen(ledger, closing) } }, busy = action.busy)
-        ErrorNote(action.error)
+        val marker = Kiiro.colors.marker
+        Column(
+            Modifier.fillMaxWidth().drawBehind { drawRect(marker, size = Size(4.dp.toPx(), size.height)) }.padding(start = 20.dp),
+            Arrangement.spacedBy(8.dp),
+        ) {
+            Text("${formatDay(closing)} 提早結帳,之後的支出算到下一期。", style = Kiiro.type.sm)
+            Button("取消提早結帳", { action.run<Unit> { model.reopen(ledger, closing) } }, busy = action.busy)
+            ErrorNote(action.error)
+        }
         return
     }
     val (from, to) = periodRange(period, ledger.statementDay)
@@ -106,7 +110,7 @@ private fun EarlyClosing(ledger: Ledger, period: String, today: String, model: L
         chosen in from..to,
         action.error,
     ) {
-        DateInput("這期算到哪一天", chosen, { picked -> picked?.let { date = it } }, min = from)
+        Labelled("這期算到哪一天") { DateControl(chosen, { picked -> picked?.let { date = it } }, min = from, max = to) }
         Text("包含當天。隔天起的支出算到下一期,不影響信用卡的結帳日與回饋。", style = Kiiro.type.sm, color = Kiiro.colors.muted)
     }
 }
@@ -204,21 +208,8 @@ private fun TotalRow(total: GroupTotal, sum: Double) = Column(Modifier.padding(v
 
 @Composable
 private fun ExportButton(name: String, entries: List<Entry>, model: LedgersViewModel) = Column(horizontalAlignment = Alignment.End) {
-    val resolver = LocalContext.current.contentResolver
+    val context = LocalContext.current
     val exporting = remember { model.action() }
-    val saver = rememberLauncherForActivityResult(CreateDocument("text/csv")) { uri ->
-        if (uri != null) {
-            exporting.run<Unit> {
-                withContext(Dispatchers.IO) {
-                    try {
-                        resolver.openOutputStream(uri)?.use { it.write("\uFEFF${toCsv(entries)}".toByteArray()) }
-                    } catch (_: IOException) {
-                        throw KiiroException("無法儲存檔案,請換個位置再試")
-                    }
-                }
-            }
-        }
-    }
-    Button("匯出 CSV", { saver.launch(name) }, busy = exporting.busy, icon = Icons.icon_download)
+    Button("匯出 CSV", { exporting.run<Unit> { context.shareCsv(name, entries) } }, busy = exporting.busy, icon = Icons.icon_download)
     ErrorNote(exporting.error)
 }

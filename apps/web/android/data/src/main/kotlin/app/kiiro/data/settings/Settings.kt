@@ -34,10 +34,13 @@ data class Settings(
     val idleMotion: Boolean = true,
     val serverUrl: String = BuildConfig.SERVER_URL,
     val mode: ConnectionMode = ConnectionMode.Server,
+    val disconnected: Boolean = false,
     val driveOpened: Boolean = false,
     val permissionsAsked: Boolean = false,
     val preferences: Preferences = Preferences(),
-)
+) {
+    val needsConnection get() = mode == ConnectionMode.Server && (disconnected || serverUrl.isEmpty())
+}
 
 @Singleton
 class SettingsStore @Inject constructor(private val store: DataStore<Settings>) {
@@ -47,9 +50,11 @@ class SettingsStore @Inject constructor(private val store: DataStore<Settings>) 
 
     suspend fun setIdleMotion(enabled: Boolean) = update { it.copy(idleMotion = enabled) }
 
-    suspend fun setServer(url: String) = update { it.copy(serverUrl = url) }
+    suspend fun useServer(url: String) = update { it.copy(serverUrl = url, mode = ConnectionMode.Server, disconnected = false) }
 
-    suspend fun setMode(mode: ConnectionMode) = update { it.copy(mode = mode) }
+    suspend fun useDrive() = update { it.copy(mode = ConnectionMode.Drive, disconnected = false) }
+
+    suspend fun disconnect() = update { it.copy(mode = ConnectionMode.Server, disconnected = true) }
 
     suspend fun setDriveOpened(opened: Boolean) = update { it.copy(driveOpened = opened) }
 

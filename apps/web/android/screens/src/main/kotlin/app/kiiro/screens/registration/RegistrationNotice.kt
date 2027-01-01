@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -36,6 +35,7 @@ import app.kiiro.design.Typography
 import app.kiiro.design.onPress
 import app.kiiro.domain.todayInTaipei
 import app.kiiro.screens.cards.CardsViewModel
+import app.kiiro.screens.common.rememberLinkOpener
 
 @Composable
 fun RegistrationNotice(model: CardsViewModel = hiltViewModel()) {
@@ -71,14 +71,14 @@ fun RegistrationNotice(model: CardsViewModel = hiltViewModel()) {
 @Composable
 private fun RegistrationRow(registration: Registration, disabled: Boolean, busy: Boolean, onConfirm: () -> Unit) {
     val (card, rule, until) = registration
-    val links = LocalUriHandler.current
+    val openLink = rememberLinkOpener()
     Column(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
         Column {
             Text(rule.name, style = Kiiro.type.sm, weight = FontWeight.Medium)
             Text(listOfNotNull(card.name, until?.let { "到 $it" }).joinToString(" · "), style = Kiiro.type.sm, color = Kiiro.colors.muted)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            rule.requirement?.url?.let { url -> Button("前往登錄", { links.openUri(url) }) }
+            rule.requirement?.url?.let { url -> Button("前往登錄", { openLink(url) }) }
             Button("已登錄", onConfirm, enabled = !disabled, busy = busy)
         }
     }

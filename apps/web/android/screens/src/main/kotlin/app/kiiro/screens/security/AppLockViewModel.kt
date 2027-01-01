@@ -70,7 +70,7 @@ class AppLockViewModel @Inject constructor(
 
     fun leave() = leaving.run<Unit>({ open() }) {
         secrets.clear()
-        sessions.signOut()
+        sessions.changeConnection()
         change { it.copy(enabled = false) }
     }
 

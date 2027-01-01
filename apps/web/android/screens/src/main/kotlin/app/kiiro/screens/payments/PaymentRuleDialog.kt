@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -97,7 +98,15 @@ fun PaymentRuleDialog(rule: PaymentRule, isNew: Boolean, model: PaymentNotificat
 
 @Composable
 private fun PatternInput(label: String, hint: String, value: String, onChange: (String) -> Unit) =
-    TextInput(label, value, onChange, hint = hint, maxLength = PATTERN_LENGTH, keyboard = plainKeyboard)
+    TextInput(
+        label,
+        value,
+        onChange,
+        hint = hint,
+        maxLength = PATTERN_LENGTH,
+        keyboard = plainKeyboard,
+        style = Kiiro.type.xs.copy(fontFamily = FontFamily.Monospace),
+    )
 
 @Composable
 private fun PatternTest(draft: PaymentRule, model: PaymentNotificationsViewModel) {

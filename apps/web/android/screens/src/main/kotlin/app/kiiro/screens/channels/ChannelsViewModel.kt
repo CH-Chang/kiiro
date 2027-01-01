@@ -13,10 +13,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 
 @HiltViewModel
-class ChannelsViewModel @Inject constructor(ledgerBook: LedgerBook, private val channels: ChannelRepository) : ActionViewModel() {
+class ChannelsViewModel @Inject constructor(private val ledgerBook: LedgerBook, private val channels: ChannelRepository) : ActionViewModel() {
     val book = ledgerBook.book.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val saving = action()
     val removing = action()
+
+    fun refresh() = ledgerBook.refresh()
 
     fun save(channel: Channel?, name: String, categoryId: String, region: Region?, onSaved: (Channel) -> Unit) =
         saving.run(onSaved) { channels.save(name, categoryId, region, channel?.id) }

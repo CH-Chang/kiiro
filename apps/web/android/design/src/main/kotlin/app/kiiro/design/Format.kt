@@ -3,6 +3,7 @@ package app.kiiro.design
 import app.kiiro.domain.DateRange
 import app.kiiro.domain.lastDayOfMonth
 import app.kiiro.domain.weekdayOf
+import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -41,3 +42,5 @@ fun shiftMonth(month: String, offset: Int): String {
 }
 
 fun formatPlain(value: Double): String = formatAmount(value).replace(",", "")
+
+fun formatExact(value: Double): String = BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()

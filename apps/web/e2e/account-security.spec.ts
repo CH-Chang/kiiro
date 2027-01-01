@@ -11,12 +11,18 @@ const totp = (secret: string, offset: number) => {
   return String((digest.readUInt32BE(digest[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 };
 
+const waitForFreshCode = async (page: Page) => {
+  const remaining = 30_000 - (Date.now() % 30_000);
+  if (remaining < 10_000) await page.waitForTimeout(remaining);
+};
+
 const enable = async (page: Page) => {
   await openSettings(page, '安全與隱私');
   await page.getByRole('button', { name: '開啟兩步驟驗證' }).click();
   const setup = page.getByRole('dialog', { name: '開啟兩步驟驗證' });
   await expect(setup.getByRole('img', { name: '驗證器設定條碼' })).toBeVisible();
   const secret = (await setup.locator('code').innerText()).replace(/\s/g, '');
+  await waitForFreshCode(page);
   await setup.getByLabel('驗證碼', { exact: true }).fill(totp(secret, -1));
   await setup.getByRole('button', { name: '開啟', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '備用碼' });

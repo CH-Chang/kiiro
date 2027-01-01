@@ -73,7 +73,9 @@ fun Button(
                 content = content,
             )
         }
-        ProgressRibbon(busy, startDelay = 60, Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp))
+        Box(Modifier.matchParentSize(), contentAlignment = Alignment.BottomStart) {
+            ProgressRibbon(busy, startDelay = 60, Modifier.fillMaxWidth().height(4.dp))
+        }
     }
 }
 

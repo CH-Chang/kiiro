@@ -29,9 +29,10 @@ import app.kiiro.screens.navigation.Navigator
 import app.kiiro.screens.navigation.Route
 
 @Composable
-fun ExpiryNotice(navigator: Navigator, model: CardsViewModel = hiltViewModel()) {
+fun ExpiryNotice(navigator: Navigator, model: CardsViewModel = hiltViewModel(), onOpen: (String) -> Unit = { navigator.open(Route.Cards(it)) }) {
     val query by model.book.collectAsStateWithLifecycle()
-    val secrets by model.cardSecrets.collectAsStateWithLifecycle()
+    val saved by model.cardSecrets.collectAsStateWithLifecycle()
+    val secrets = saved.orEmpty()
     val cards = query?.data?.ownedCards.orEmpty()
     val expiring = remember(cards, secrets) {
         val today = todayInTaipei()
@@ -43,7 +44,7 @@ fun ExpiryNotice(navigator: Navigator, model: CardsViewModel = hiltViewModel()) 
     if (expiring.isEmpty()) return
     DividedColumn(expiring, Modifier.drawBehind { drawRect(marker, size = Size(4.dp.toPx(), size.height)) }.padding(start = 20.dp)) { (card, status) ->
         Row(
-            Modifier.heightIn(min = 48.dp).onPress { navigator.open(Route.Cards(card.id)) },
+            Modifier.heightIn(min = 48.dp).onPress { onOpen(card.id) },
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

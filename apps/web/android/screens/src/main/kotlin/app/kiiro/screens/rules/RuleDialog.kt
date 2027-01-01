@@ -73,7 +73,7 @@ fun RuleDialog(
         error,
     ) {
         TextInput("活動名稱", draft.rule.name, { name -> draft.update { it.copy(name = name) } }, maxLength = 100)
-        TextInput("回饋率 %", draft.rate, { draft.rate = it }, maxLength = 6, keyboard = decimalKeyboard)
+        TextInput("回饋率 %", draft.rate, { draft.rate = it }, maxLength = 12, keyboard = decimalKeyboard)
         UnitFields(draft)
         Sentence(draft, book)
         draft.active?.let { part ->
@@ -99,7 +99,7 @@ private fun UnitFields(draft: RuleDraft) {
             draft.unitValue,
             draft::changeUnitValue,
             hint = "20 元 1 哩,回饋率填 5".takeIf { unit == RewardUnit.Mile },
-            maxLength = 8,
+            maxLength = 12,
             keyboard = decimalKeyboard,
         )
     }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 
 data class DayTotal(val net: Double, val reward: Double, val entries: List<Entry>)
@@ -34,17 +35,22 @@ data class MonthSummary(val month: String, val showsRewards: Boolean, val entrie
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class CalendarViewModel @Inject constructor(book: LedgerBook, private val transactions: TransactionRepository) : ActionViewModel() {
+class CalendarViewModel @Inject constructor(private val book: LedgerBook, private val transactions: TransactionRepository) : ActionViewModel() {
     private val selection = MutableStateFlow(todayInTaipei())
     val selected = selection
 
-    val summary = combine(book.currentLedger, selection.map(::monthKey).distinctUntilChanged(), ::Pair)
+    private val loaded = combine(book.currentLedger, selection.map(::monthKey).distinctUntilChanged(), ::Pair)
         .flatMapLatest { (ledger, month) ->
             transactions.entries(ledger.id, monthRange(month)).map { (entries, error) ->
                 Loadable(entries?.let { MonthSummary(month, !ledger.ignoreRewards, it) }, error)
             }
         }
+        .onStart<Loadable<MonthSummary>?> { emit(null) }
+
+    val summary = combine(loaded, book.book) { month, book -> month ?: book.error?.takeIf { book.data == null }?.let { Loadable(error = it) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun refresh() = book.refresh()
 
     fun select(date: String) {
         selection.value = date

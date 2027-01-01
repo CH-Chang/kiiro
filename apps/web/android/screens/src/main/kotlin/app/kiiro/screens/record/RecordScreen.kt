@@ -74,7 +74,7 @@ fun RecordScreen(route: Route.Record, user: User, navigator: Navigator, onReward
     LaunchedEffect(Unit) { model.load(route) }
     Page(if (route.id == null) "記一筆" else "編輯支出", Modifier.imePadding(), navigator::back) {
         ErrorNote(model.loading.error)
-        QueryView(book) { loaded ->
+        QueryView(book, onRetry = model::refresh) { loaded ->
             val initial = model.initial
             if (initial != null) {
                 val form = remember(initial) { RecordForm(initial, loaded, route.id != null) }

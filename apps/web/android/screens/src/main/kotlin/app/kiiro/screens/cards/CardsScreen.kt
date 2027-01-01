@@ -3,6 +3,7 @@ package app.kiiro.screens.cards
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
@@ -31,6 +32,7 @@ import app.kiiro.design.Typography
 import app.kiiro.design.onPress
 import app.kiiro.design.underlined
 import app.kiiro.domain.todayInTaipei
+import app.kiiro.screens.common.BankLogo
 import app.kiiro.screens.common.QueryView
 import app.kiiro.screens.navigation.Navigator
 import app.kiiro.screens.navigation.Route
@@ -39,7 +41,8 @@ import app.kiiro.screens.navigation.Tab
 @Composable
 fun CardsScreen(cardId: String?, navigator: Navigator, model: CardsViewModel = hiltViewModel()) {
     val query by model.book.collectAsStateWithLifecycle()
-    val secrets by model.cardSecrets.collectAsStateWithLifecycle()
+    val saved by model.cardSecrets.collectAsStateWithLifecycle()
+    val secrets = saved.orEmpty()
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf(cardId) }
@@ -49,8 +52,11 @@ fun CardsScreen(cardId: String?, navigator: Navigator, model: CardsViewModel = h
         actions = { Button("新增卡片", { adding = true }, kind = ButtonKind.Primary, icon = Icons.icon_plus) },
     ) {
         CardTabs(showsRules = false, navigator)
-        ExpiryNotice(navigator, model)
-        QueryView(query) { book ->
+        ExpiryNotice(navigator, model) {
+            view = CardView()
+            selectedId = it
+        }
+        QueryView(query, model::refresh) { book ->
             if (book.ownedCards.isEmpty()) {
                 EmptyState("先設定卡片的回饋規則,再加入我的卡片,記帳時就會自動計算回饋。")
                 return@QueryView
@@ -65,13 +71,13 @@ fun CardsScreen(cardId: String?, navigator: Navigator, model: CardsViewModel = h
                 }
                 key(shown.map { it.id }) { CardWheel(shown, card.id, secrets, { selectedId = it }, { editing = true }) }
                 key(card.id) { MyCard(card, secrets[card.id], book, navigator, model) { editing = true } }
-                if (editing) MyCardDialog(card, secrets[card.id], model, { editing = false }) { editing = false }
+                if (editing && saved != null) MyCardDialog(card, secrets[card.id], model, { editing = false }) { editing = false }
                 if (shown.size > 1) CardComparison(shown, book) { selectedId = it }
             }
         }
     }
     val book = query?.data
-    if (adding && book != null) {
+    if (adding && book != null && saved != null) {
         AddMyCardDialog(book.cards, secrets, model, navigator, { adding = false }) {
             view = CardView()
             selectedId = it
@@ -96,7 +102,7 @@ private fun CardTab(title: String, selected: Boolean, onClick: () -> Unit) = Row
 
 @Composable
 private fun CardFilter(cards: List<Card>, view: CardView, onChange: (CardView) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-    val banks = listOf(Option("", "全部銀行")) + cards.map { it.bankName }.distinct().map { Option(it, it) }
+    val banks = listOf(Option("", "全部銀行")) + cards.associate { it.bankName to it.bankCode }.map { (name, code) -> Option(name, name) { BankLogo(code) } }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
         SelectInput("銀行", banks, view.bank, { onChange(view.copy(bank = it)) }, Modifier.weight(1f))
         SelectInput(
@@ -107,5 +113,8 @@ private fun CardFilter(cards: List<Card>, view: CardView, onChange: (CardView) -
             Modifier.weight(1f),
         )
     }
-    SelectInput("排序", CardOrder.entries.map { Option(it, it.title) }, view.order, { onChange(view.copy(order = it)) }, Modifier.fillMaxWidth(0.48f))
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+        SelectInput("排序", CardOrder.entries.map { Option(it, it.title) }, view.order, { onChange(view.copy(order = it)) }, Modifier.weight(1f))
+        Spacer(Modifier.weight(1f))
+    }
 }

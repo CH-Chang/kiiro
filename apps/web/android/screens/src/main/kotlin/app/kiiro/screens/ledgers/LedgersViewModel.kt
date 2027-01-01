@@ -34,6 +34,8 @@ class LedgersViewModel @Inject constructor(
     val server get() = session?.server.orEmpty()
     val canShare get() = session?.source == DataSource.Server
 
+    fun refresh() = ledgerBook.refresh()
+
     fun members(ledger: Ledger): Flow<Loadable<List<Member>>> = ledgers.members(ledger.id)
 
     fun entries(ledger: Ledger, range: DateRange?): Flow<Loadable<List<Entry>>> = transactions.entries(ledger.id, range)

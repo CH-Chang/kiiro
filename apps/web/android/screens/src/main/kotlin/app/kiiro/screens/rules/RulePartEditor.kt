@@ -22,7 +22,7 @@ import app.kiiro.design.Option
 import app.kiiro.design.SelectInput
 import app.kiiro.design.Text
 import app.kiiro.design.TextInput
-import app.kiiro.design.formatPlain
+import app.kiiro.design.formatExact
 import app.kiiro.design.weekdays
 import app.kiiro.domain.CapBasis
 import app.kiiro.domain.CardKind
@@ -47,7 +47,7 @@ private fun Hint(text: String) = Text(text, style = Kiiro.type.xs, color = Kiiro
 
 @Composable
 private fun NumberInput(label: String, value: Double?, onChange: (Double?) -> Unit) {
-    var text by remember { mutableStateOf(value?.takeIf { it > 0 }?.let(::formatPlain).orEmpty()) }
+    var text by remember { mutableStateOf(value?.takeIf { it > 0 }?.let(::formatExact).orEmpty()) }
     TextInput(
         label,
         text,
@@ -158,6 +158,7 @@ private fun RequirementEditor(draft: RuleDraft) {
         "登錄網址",
         requirement.url.orEmpty(),
         { url -> draft.update { it.copy(requirement = requirement.copy(url = url.trim().ifEmpty { null })) } },
+        hint = "登錄網址格式不正確".takeIf { !draft.hasValidUrl },
         maxLength = 500,
         keyboard = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
     )

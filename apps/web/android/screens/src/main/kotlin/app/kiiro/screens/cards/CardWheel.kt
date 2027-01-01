@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,9 +24,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +75,7 @@ fun CardWheel(cards: List<Card>, selectedId: String, secrets: Map<String, CardSe
     val step = if (isClosed) (2 * PI / count).toFloat() else PAIR_STEP
     val selected = cards.indexOfFirst { it.id == selectedId }
     val turn = remember { Animatable(selected - if (count > 1) 1.5f else 0f) }
+    var touched by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val currentSelection by rememberUpdatedState(selectedId)
@@ -84,6 +86,7 @@ fun CardWheel(cards: List<Card>, selectedId: String, secrets: Map<String, CardSe
     suspend fun spinTo(target: Int) = turn.animateTo(target.toFloat(), tween(600, easing = settling))
 
     fun settle(target: Int) {
+        touched = true
         val next = if (isClosed) target else target.coerceIn(0, count - 1)
         scope.launch { spinTo(next) }
         cards[next.mod(count)].id.takeIf { it != currentSelection }?.let(select)
@@ -93,7 +96,7 @@ fun CardWheel(cards: List<Card>, selectedId: String, secrets: Map<String, CardSe
     LaunchedEffect(turn) {
         var passed = selected
         snapshotFlow { turn.value.roundToInt() }.collect {
-            if (it != passed && turn.isRunning.not()) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            if (it != passed && touched) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             passed = it
         }
     }
@@ -109,6 +112,7 @@ fun CardWheel(cards: List<Card>, selectedId: String, secrets: Map<String, CardSe
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val velocity = VelocityTracker()
                     val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
+                    touched = true
                     horizontalDrag(start.id) { change ->
                         val moved = change.position.x - change.previousPosition.x
                         velocity.addPosition(change.uptimeMillis, change.position)

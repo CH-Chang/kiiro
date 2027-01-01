@@ -81,27 +81,22 @@ class Navigator(val stack: NavBackStack<NavKey>) {
     var isForward = true
         private set
 
-    fun open(route: Route) = move(route) { stack.add(route) }
+    val isHome get() = current == Route.Calendar
 
-    fun show(tab: Tab) = move(tab.route) { reset(tab.route) }
+    fun open(route: Route) {
+        if (route == current) return
+        isForward = route.depth >= current.depth
+        stack.add(route)
+        if (route == Route.Calendar) stack.subList(0, stack.lastIndex).clear()
+    }
 
-    fun finishRecording() = move(Route.Calendar) { reset(Route.Calendar) }
+    fun show(tab: Tab) = open(tab.route)
+
+    fun finishRecording() = open(Route.Calendar)
 
     fun back() {
         if (stack.size < 2) return
         isForward = false
         stack.removeAt(stack.lastIndex)
-    }
-
-    private fun move(route: Route, change: () -> Unit) {
-        if (route == current) return
-        isForward = route.depth >= current.depth
-        change()
-    }
-
-    private fun reset(route: Route) {
-        if (route != Route.Calendar) stack.add(route)
-        if (stack.first() != Route.Calendar) stack.add(0, Route.Calendar)
-        stack.subList(1, if (route == Route.Calendar) stack.size else stack.lastIndex).clear()
     }
 }

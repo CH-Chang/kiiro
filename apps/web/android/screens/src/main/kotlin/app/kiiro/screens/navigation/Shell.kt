@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -71,13 +72,15 @@ fun Shell(user: User, navigator: Navigator, model: ShellViewModel = hiltViewMode
     val loading by model.loading.collectAsStateWithLifecycle()
     val recording = navigator.current is Route.Record
     var reward by remember { mutableStateOf<Double?>(null) }
+    val scroll = remember(navigator) { PageScroll(navigator) }
+    LeavePrompt(navigator.isHome)
     CompositionLocalProvider(LocalCatalog provides catalog) {
         Box(Modifier.fillMaxSize()) {
             Column {
-                TopBar(navigator, model)
+                TopBar(navigator, model, Modifier.scrollShade(scroll))
                 DriveReconnect()
                 if (!recording) Invitations(model)
-                Pages(user, navigator, { reward = it }, Modifier.weight(1f))
+                Pages(user, navigator, { reward = it }, Modifier.weight(1f).nestedScroll(scroll))
             }
             if (!recording) {
                 Column(Modifier.align(Alignment.BottomCenter).imePadding()) {
@@ -92,10 +95,10 @@ fun Shell(user: User, navigator: Navigator, model: ShellViewModel = hiltViewMode
 }
 
 @Composable
-private fun TopBar(navigator: Navigator, model: ShellViewModel) {
+private fun TopBar(navigator: Navigator, model: ShellViewModel, modifier: Modifier) {
     val colors = Kiiro.colors
     val book by model.book.collectAsStateWithLifecycle()
-    Column(Modifier.background(colors.paper.copy(alpha = 0.9f)).statusBarsPadding().padding(top = 6.dp)) {
+    Column(modifier.background(colors.paper.copy(alpha = 0.9f)).statusBarsPadding().padding(top = 6.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -194,6 +197,11 @@ private fun Invitations(model: ShellViewModel) {
                 }
             }
         }
-        ErrorNote(model.answering.error)
+        model.answering.error?.let { error ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ErrorNote(error, Modifier.weight(1f))
+                Button("關閉", model.answering::reset, kind = ButtonKind.Quiet)
+            }
+        }
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -36,6 +37,7 @@ import app.kiiro.design.Button
 import app.kiiro.design.ButtonKind
 import app.kiiro.design.ErrorNote
 import app.kiiro.design.Kiiro
+import app.kiiro.design.LocalLocked
 import app.kiiro.design.PaperBackground
 import app.kiiro.design.Text
 import app.kiiro.design.Typography
@@ -54,7 +56,9 @@ fun AppLockGate(content: @Composable () -> Unit) {
     ScreenCapture(activity, lock)
     if (model.opened) {
         val locked = model.locked
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (locked) 0f else 1f }) { content() }
+        CompositionLocalProvider(LocalLocked provides locked) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (locked) 0f else 1f }) { content() }
+        }
     }
     if (model.locked) LockScreen(activity, model)
 }

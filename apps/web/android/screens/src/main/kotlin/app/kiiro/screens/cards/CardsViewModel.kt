@@ -43,7 +43,7 @@ fun Card.currentStatementStart() = startOfStatement(statementDay)
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class CardsViewModel @Inject constructor(
-    ledgerBook: LedgerBook,
+    private val ledgerBook: LedgerBook,
     private val cards: CardRepository,
     private val transactions: TransactionRepository,
     private val secrets: CardSecretRepository,
@@ -52,10 +52,12 @@ class CardsViewModel @Inject constructor(
     val book = ledgerBook.book.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val cardSecrets = ledgerBook.book.map { it.data?.cards }.filterNotNull().distinctUntilChanged()
         .flatMapLatest(secrets::observe)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val preferences = settings.settings.map { it.preferences }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val confirming = action()
+
+    fun refresh() = ledgerBook.refresh()
 
     fun capUsage(card: Card): Flow<Loadable<Map<String, Double>>> = transactions.capUsage(card.id, todayInTaipei())
 

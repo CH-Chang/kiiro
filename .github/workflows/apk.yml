@@ -25,17 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-          cache: gradle
-          cache-dependency-path: |
-            apps/web/android/**/*.gradle
-            apps/web/android/**/*.gradle.kts
-            apps/web/android/gradle/libs.versions.toml
-            packages/domain/*.gradle.kts
-            apps/web/android/gradle/wrapper/gradle-wrapper.properties
+      - uses: ./.github/actions/gradle
       - run: pnpm --filter "@kiiro/web..." build
         env:
           VITE_API_URL: ${{ vars.API_URL }}
@@ -45,7 +35,7 @@ jobs:
         run: |
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.p12"
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
-          bash ./gradlew :app:testDebugUnitTest :data:testDebugUnitTest :screens:testDebugUnitTest :app:assembleRelease --console=plain
+          bash ./gradlew :app:testDebugUnitTest :data:testDebugUnitTest :screens:testDebugUnitTest :app:assembleRelease --parallel --build-cache -Dorg.gradle.jvmargs=-Xmx4g --console=plain
           rm "$ANDROID_KEYSTORE_PATH"
         env:
           VITE_API_URL: ${{ vars.API_URL }}

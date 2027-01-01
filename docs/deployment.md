@@ -49,6 +49,10 @@ Worker 與 Docker 都支援;Worker 仍需要 D1 防止請求重送。把試算�
 | `pages.yml` | 推送 `v*` 標籤,或手動 | 發佈到 GitHub Pages |
 | `apk.yml` | 推送 `v*` 標籤,或手動 | 正式簽章的 APK,發佈到 Releases;手動執行時需填版本號,例如 `v1.1.1` |
 | `worker.yml` | 推送 `v*` 標籤,或手動 | 建置網頁、套用 D1 migrations 並部署到 Cloudflare Worker |
+| `tests.yml` | 推送 `v*` 標籤,或手動 | 單元、共用規則與端對端測試 |
+| `cache.yml` | `master` 的依賴檔有變動,或手動 | 更新各流程共用的依賴與編譯快取 |
+
+標籤產生的快取只有同一個標籤能用,所以共用快取由 `master` 產生。
 
 先在 repo 的 Settings → Pages 把來源設為 GitHub Actions。
 

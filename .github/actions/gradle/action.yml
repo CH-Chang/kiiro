@@ -1,0 +1,17 @@
+name: Gradle
+description: Set up Java with the shared Gradle cache
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: 21
+        cache: gradle
+        cache-dependency-path: |
+          apps/web/android/**/*.gradle
+          apps/web/android/**/*.gradle.kts
+          apps/web/android/gradle/libs.versions.toml
+          apps/web/android/gradle/wrapper/gradle-wrapper.properties
+          packages/domain/*.gradle.kts
+          packages/domain/gradle/wrapper/gradle-wrapper.properties

@@ -1,0 +1,39 @@
+name: Cache
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - pnpm-lock.yaml
+      - '**/*.gradle'
+      - '**/*.gradle.kts'
+      - '**/libs.versions.toml'
+      - '**/gradle-wrapper.properties'
+      - .github/actions/**
+      - .github/workflows/cache.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cache
+  cancel-in-progress: true
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/gradle
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm --filter "@kiiro/web..." build
+      - run: pnpm --filter "@kiiro/web" exec cap sync android
+      - run: bash ./gradlew jvmTest syncJs --build-cache --console=plain
+        working-directory: packages/domain
+      - run: bash ./gradlew :app:testDebugUnitTest :data:testDebugUnitTest :screens:testDebugUnitTest :app:assembleRelease --parallel --build-cache -Dorg.gradle.jvmargs=-Xmx4g --console=plain
+        working-directory: apps/web/android
+        env:
+          VITE_API_URL: ${{ vars.API_URL }}

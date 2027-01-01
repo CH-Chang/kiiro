@@ -27,15 +27,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-          cache: gradle
-          cache-dependency-path: |
-            packages/domain/*.gradle.kts
-            packages/domain/gradle/wrapper/gradle-wrapper.properties
-      - run: bash ./gradlew jvmTest syncJs --console=plain
+      - uses: ./.github/actions/gradle
+      - run: bash ./gradlew jvmTest syncJs --build-cache --console=plain
         working-directory: packages/domain
       - run: git diff --exit-code packages/domain/js
 

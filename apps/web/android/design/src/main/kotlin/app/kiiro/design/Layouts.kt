@@ -176,6 +176,7 @@ private fun SheetWindow(title: String, onClose: () -> Unit, scrollable: Boolean,
     LaunchedEffect(view) {
         val window = (view.parent as? DialogWindowProvider)?.window ?: return@LaunchedEffect
         window.setDimAmount(0.45f)
+        window.setWindowAnimations(R.style.SheetMotion)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             window.attributes = window.attributes.apply { blurBehindRadius = (6 * view.resources.displayMetrics.density).toInt() }

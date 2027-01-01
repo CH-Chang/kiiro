@@ -32,7 +32,7 @@ fun RadioRow(name: String, description: String, selected: Boolean, onSelect: () 
         Modifier
             .fillMaxWidth()
             .sideMarked(selected)
-            .selectable(selected, null, indication = null, role = Role.RadioButton, onClick = onSelect)
+            .selectable(selected, role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         Arrangement.spacedBy(4.dp),
     ) {

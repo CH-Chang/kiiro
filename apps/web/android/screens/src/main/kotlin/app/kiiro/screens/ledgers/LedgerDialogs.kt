@@ -1,5 +1,7 @@
 package app.kiiro.screens.ledgers
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -27,6 +30,7 @@ import app.kiiro.design.CheckField
 import app.kiiro.design.Corner
 import app.kiiro.design.DividedColumn
 import app.kiiro.design.Divider
+import app.kiiro.design.Expandable
 import app.kiiro.design.FormSheet
 import app.kiiro.design.Icon
 import app.kiiro.design.Icons
@@ -135,11 +139,12 @@ private fun IgnoredRules(cards: List<Card>, ignored: List<String>, onChange: (Li
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(summary, style = Kiiro.type.xs, color = Kiiro.colors.muted)
-                        Icon(if (isOpen) Icons.icon_chevron_down else Icons.icon_chevron_right, size = 14.dp)
+                        val rotation by animateFloatAsState(if (isOpen) 90f else 0f, tween(300), label = "rules")
+                        Icon(Icons.icon_chevron_right, Modifier.graphicsLayer { rotationZ = rotation }, 14.dp)
                     }
                 }
             }
-            if (isOpen) {
+            Expandable(isOpen) {
                 Divider()
                 Column(Modifier.padding(start = 24.dp, top = 4.dp, bottom = 8.dp)) {
                     for (rule in card.rules) {

@@ -3,6 +3,7 @@ package app.kiiro.design
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -116,8 +117,10 @@ object Kiiro {
 fun KiiroTheme(dark: Boolean = isSystemInDarkTheme(), idleMotion: Boolean = true, content: @Composable () -> Unit) {
     val context = LocalContext.current.applicationContext
     val typography = remember { Typography(figures = figureFont(context)) }
+    val palette = if (dark) darkPalette else lightPalette
     CompositionLocalProvider(
-        LocalPalette provides if (dark) darkPalette else lightPalette,
+        LocalPalette provides palette,
+        LocalIndication provides remember(palette) { Ripple(palette.ink) },
         LocalTypography provides typography,
         LocalIdleMotion provides idleMotion,
         content = content,

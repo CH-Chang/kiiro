@@ -176,7 +176,7 @@ private fun WheelCard(
                 scaleY = scaleX
             }
             .semantics { contentDescription = if (isSelected) "編輯 ${card.label}" else card.label }
-            .onPress(action = onClick),
+            .onPress(ripples = false, action = onClick),
     ) {
         CardFace(card.bankName, card.name, card.imageUrl, card.catalogId, lastFour = secret?.lastFour) {
             if (isSelected) Gleam()

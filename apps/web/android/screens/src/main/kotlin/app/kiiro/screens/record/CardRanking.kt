@@ -26,6 +26,7 @@ import app.kiiro.data.model.Quote
 import app.kiiro.design.Button
 import app.kiiro.design.Corner
 import app.kiiro.design.Divider
+import app.kiiro.design.Expandable
 import app.kiiro.design.Kiiro
 import app.kiiro.design.Sheet
 import app.kiiro.design.Text
@@ -116,7 +117,7 @@ private fun RankedCard(
                 ShareBar(saved / best, grows = false)
             }
         }
-        if (selected && quote != null) QuoteDetails(card, quote, isIgnored)
+        Expandable(selected && quote != null) { quote?.let { QuoteDetails(card, it, isIgnored) } }
     }
 }
 

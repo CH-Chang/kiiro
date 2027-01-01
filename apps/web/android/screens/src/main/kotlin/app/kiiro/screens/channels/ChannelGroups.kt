@@ -30,6 +30,7 @@ import app.kiiro.design.ButtonKind
 import app.kiiro.design.Chip
 import app.kiiro.design.Divider
 import app.kiiro.design.EmptyState
+import app.kiiro.design.Expandable
 import app.kiiro.design.Icon
 import app.kiiro.design.Icons
 import app.kiiro.design.Kiiro
@@ -39,7 +40,6 @@ import app.kiiro.design.Text
 import app.kiiro.design.TextInput
 import app.kiiro.design.Typography
 import app.kiiro.design.onPress
-import app.kiiro.design.rise
 import app.kiiro.screens.common.CategoryIcon
 import app.kiiro.screens.common.groupCategories
 import app.kiiro.screens.record.Badge
@@ -71,8 +71,8 @@ fun ChannelGroups(book: Book, search: String, selected: List<String> = emptyList
             key(group.category.id) {
                 val open = keyword.isNotEmpty() || toggled[group.category.id] ?: (book.channels.size <= OPEN_LIMIT)
                 GroupHeader(group, open, group.items.count { it.id in selected }, keyword.isEmpty()) { toggled[group.category.id] = !open }
-                if (open) {
-                    Column(Modifier.rise(0).padding(bottom = 12.dp)) {
+                Expandable(open) {
+                    Column(Modifier.padding(bottom = 12.dp)) {
                         for (section in group.sections) {
                             if (section.category != group.category) SectionHeader(section.category)
                             content(section.items)

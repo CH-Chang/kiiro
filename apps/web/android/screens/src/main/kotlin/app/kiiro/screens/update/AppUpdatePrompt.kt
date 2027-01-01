@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kiiro.data.update.Download
 import app.kiiro.data.update.formatVersion
@@ -42,7 +44,7 @@ import app.kiiro.design.Text
 @Composable
 fun AppUpdatePrompt(model: UpdateViewModel = hiltViewModel()) {
     val offer by model.offer.collectAsStateWithLifecycle()
-    LaunchedEffect(model) { model.checkOnStart() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { model.checkOnOpen() }
     PermissionRequest(model)
     val update = offer ?: return
     if (LocalLocked.current) return

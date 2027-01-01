@@ -27,6 +27,7 @@ dependencies {
     api(libs.compose.foundation)
     api(libs.compose.ui)
     implementation(libs.compose.google.fonts)
+    implementation(libs.compose.ripple)
     implementation(libs.activity.compose)
     implementation(libs.domain)
     implementation(libs.core)

@@ -18,6 +18,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import app.kiiro.design.Corner
 import app.kiiro.design.Kiiro
@@ -44,6 +46,7 @@ private fun between(progress: Float, vararg frames: Pair<Float, Float>): Float {
 @Composable
 fun Celebration(reward: Double, onEnd: () -> Unit) {
     val colors = Kiiro.colors
+    val haptics = LocalHapticFeedback.current
     val strokes = remember {
         List(STROKES) { Stroke(it * 360f / STROKES + Random.nextFloat() * 14, 130 + Random.nextFloat() * 150, it % 3 != 0) }
     }
@@ -51,6 +54,7 @@ fun Celebration(reward: Double, onEnd: () -> Unit) {
     val message = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         delay(PAGE_TRANSITION)
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         launch { spread.animateTo(1f, tween(1_000, easing = burst)) }
         message.animateTo(1f, tween(MESSAGE_TIME, easing = LinearEasing))
         onEnd()

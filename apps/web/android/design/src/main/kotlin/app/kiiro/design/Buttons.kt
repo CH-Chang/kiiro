@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -35,8 +36,8 @@ val Corner = RoundedCornerShape(2.dp)
 
 enum class ButtonKind { Primary, Secondary, Quiet, Danger }
 
-fun Modifier.onPress(enabled: Boolean = true, role: Role = Role.Button, label: String? = null, action: () -> Unit) =
-    clickable(interactionSource = null, indication = null, enabled = enabled, role = role, onClickLabel = label, onClick = action)
+fun Modifier.onPress(enabled: Boolean = true, role: Role = Role.Button, label: String? = null, ripples: Boolean = true, action: () -> Unit) =
+    if (ripples) clickable(enabled, label, role, onClick = action) else clickable(null, indication = null, enabled, label, role, onClick = action)
 
 @Composable
 fun Button(
@@ -62,7 +63,7 @@ fun Button(
             .defaultMinSize(minHeight = ControlHeight)
             .clip(Corner)
             .background(background)
-            .clickable(interaction, indication = null, enabled = enabled && !busy, role = Role.Button, onClick = onClick),
+            .clickable(interaction, Ripple(foreground), enabled = enabled && !busy, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         CompositionLocalProvider(LocalContentColor provides foreground) {
@@ -108,7 +109,7 @@ fun IconButton(
             .press(interaction)
             .alpha(if (enabled) 1f else 0.4f)
             .size(ControlHeight)
-            .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(interaction, Ripple(LocalContentColor.current.takeOrElse { Kiiro.colors.ink }, ControlHeight / 2), enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {

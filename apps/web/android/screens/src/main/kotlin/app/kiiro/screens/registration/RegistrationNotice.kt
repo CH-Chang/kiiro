@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kiiro.design.Button
 import app.kiiro.design.DividedColumn
 import app.kiiro.design.ErrorNote
+import app.kiiro.design.Expandable
 import app.kiiro.design.Icon
 import app.kiiro.design.Icons
 import app.kiiro.design.Kiiro
@@ -58,11 +59,12 @@ fun RegistrationNotice(model: CardsViewModel = hiltViewModel()) {
             Icon(Icons.icon_chevron_down, Modifier.graphicsLayer { rotationZ = rotation }, size = 18.dp)
         }
         ErrorNote(model.confirming.error)
-        if (collapsed) return@Column
-        DividedColumn(pending, Modifier.heightIn(max = 256.dp).verticalScroll(rememberScrollState())) { registration ->
-            RegistrationRow(registration, model.confirming.busy, model.confirming.busy && current == registration) {
-                current = registration
-                model.confirm(registration.card, registration.rule, met = true)
+        Expandable(!collapsed) {
+            DividedColumn(pending, Modifier.heightIn(max = 256.dp).verticalScroll(rememberScrollState())) { registration ->
+                RegistrationRow(registration, model.confirming.busy, model.confirming.busy && current == registration) {
+                    current = registration
+                    model.confirm(registration.card, registration.rule, met = true)
+                }
             }
         }
     }

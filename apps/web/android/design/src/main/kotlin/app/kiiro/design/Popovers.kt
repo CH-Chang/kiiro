@@ -1,5 +1,6 @@
 package app.kiiro.design
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,12 +72,23 @@ private class NearAnchor(private val gap: Int, private val margin: Int) : PopupP
 }
 
 @Composable
-private fun Popover(onDismiss: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun Popover(open: Boolean, onDismiss: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val colors = Kiiro.colors
     val density = LocalDensity.current
     val position = with(density) { remember { NearAnchor(6.dp.roundToPx(), 8.dp.roundToPx()) } }
-    Popup(position, onDismiss, PopupProperties(focusable = true)) {
-        val shown = entrance(duration = 260)
+    val shown = remember { Animatable(0f) }
+    var present by remember { mutableStateOf(false) }
+    LaunchedEffect(open) {
+        if (open) {
+            present = true
+            shown.animateTo(1f, tween(260, easing = Motion.Glide))
+        } else {
+            shown.animateTo(0f, tween(130))
+            present = false
+        }
+    }
+    if (!open && !present) return
+    Popup(position, onDismiss, PopupProperties(focusable = open)) {
         Box(
             Modifier
                 .graphicsLayer {
@@ -141,11 +154,10 @@ fun <T> Select(
     val current = options.find { it.value == selected }
     Box(modifier.onSizeChanged { width = it.width }.semantics { label?.let { contentDescription = it } }, propagateMinConstraints = true) {
         Trigger(current?.name ?: placeholder, current == null, open, R.drawable.icon_chevron_down, { open = true }, Modifier, turns = true, leading = current?.icon)
-        if (!open) return@Box
         val density = LocalDensity.current
         val anchorWidth = with(density) { width.toDp() }
-        val scroll = rememberScrollState(with(density) { (ControlHeight * (options.indexOf(current) + 0.5f) - ListHeight / 2).roundToPx() }.coerceAtLeast(0))
-        Popover({ open = false }, Modifier.widthIn(anchorWidth, maxOf(anchorWidth, 320.dp)).heightIn(max = ListHeight)) {
+        Popover(open, { open = false }, Modifier.widthIn(anchorWidth, maxOf(anchorWidth, 320.dp)).heightIn(max = ListHeight)) {
+            val scroll = rememberScrollState(with(density) { (ControlHeight * (options.indexOf(current) + 0.5f) - ListHeight / 2).roundToPx() }.coerceAtLeast(0))
             Column(Modifier.verticalScroll(scroll).width(IntrinsicSize.Max).padding(4.dp)) {
                 for (option in options) {
                     SelectRow(option, option.value == selected) {
@@ -191,8 +203,7 @@ fun DateControl(
     var open by remember { mutableStateOf(false) }
     Box(modifier.fillMaxWidth(), propagateMinConstraints = true) {
         Trigger(value?.replace("-", " / ") ?: "未設定", value == null, open, R.drawable.icon_calendar_days, { open = true }, Modifier, turns = false)
-        if (!open) return@Box
-        Popover({ open = false }, Modifier.width(288.dp).padding(12.dp)) {
+        Popover(open, { open = false }, Modifier.width(288.dp).padding(12.dp)) {
             MonthGrid(value, min, max, clearable) {
                 open = false
                 onChange(it)

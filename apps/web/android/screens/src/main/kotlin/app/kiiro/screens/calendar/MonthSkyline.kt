@@ -102,7 +102,7 @@ private fun Day(
         Modifier
             .width(dayWidth)
             .semantics(mergeDescendants = true) { contentDescription = description }
-            .selectable(selected, null, indication = null, onClick = onSelect)
+            .selectable(selected, onClick = onSelect)
             .drawBehind {
                 val height = 48.dp.toPx() * highlight
                 drawRect(colors.marker, Offset(0f, size.height - height), Size(size.width, height))

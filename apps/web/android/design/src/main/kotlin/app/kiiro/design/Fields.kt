@@ -3,10 +3,12 @@ package app.kiiro.design
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +40,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -158,9 +162,19 @@ fun TextInput(
 data class Option<out T>(val value: T, val name: String, val icon: (@Composable () -> Unit)? = null)
 
 @Composable
+private fun withFeedback(action: (Boolean) -> Unit): (Boolean) -> Unit {
+    val haptics = LocalHapticFeedback.current
+    return {
+        haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+        action(it)
+    }
+}
+
+@Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, role: Role = Role.RadioButton) {
     val colors = Kiiro.colors
     val interaction = remember { MutableInteractionSource() }
+    val onToggle = withFeedback { onClick() }
     val background by animateColorAsState(if (selected) colors.ink else Color.Transparent, tween(200), label = "chip")
     val foreground by animateColorAsState(if (selected) colors.paper else colors.ink, tween(200), label = "chip")
     Box(
@@ -170,7 +184,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
             .clip(Corner)
             .background(background)
             .border(1.dp, if (selected) colors.ink else colors.line, Corner)
-            .toggleable(selected, interaction, indication = null, role = role) { onClick() }
+            .toggleable(selected, interaction, Ripple(foreground), role = role, onValueChange = onToggle)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -205,12 +219,13 @@ fun CheckField(
     enabled: Boolean = true,
 ) {
     val colors = Kiiro.colors
+    val onToggle = withFeedback(onChange)
     val mark by animateFloatAsState(if (checked) 1f else 0f, tween(350, easing = Motion.Spring), label = "check")
     Row(
         modifier
             .heightIn(min = ControlHeight)
             .alpha(if (enabled) 1f else 0.5f)
-            .toggleable(checked, null, indication = null, enabled = enabled, role = Role.Checkbox, onValueChange = onChange),
+            .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onToggle),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -250,13 +265,17 @@ fun SwitchField(
     enabled: Boolean = true,
 ) {
     val colors = Kiiro.colors
+    val onToggle = withFeedback(onChange)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val stretch by animateFloatAsState(if (pressed) 4f else 0f, tween(160), label = "switch")
     val shift by animateFloatAsState(if (checked) 20f else 0f, tween(350, easing = Motion.Spring), label = "switch")
     val track by animateColorAsState(colors.ink.copy(alpha = if (checked) 1f else 0.45f), tween(300), label = "switch")
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = ControlHeight)
-            .toggleable(checked, null, indication = null, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+            .toggleable(checked, interaction, LocalIndication.current, enabled, Role.Switch, onToggle),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -265,7 +284,7 @@ fun SwitchField(
             hint?.let { Text(it, style = Kiiro.type.xs, color = colors.muted) }
         }
         Box(Modifier.size(44.dp, 24.dp).clip(CircleShape).background(track).padding(2.dp)) {
-            Box(Modifier.graphicsLayer { translationX = shift.dp.toPx() }.size(20.dp).clip(CircleShape).background(colors.paper))
+            Box(Modifier.graphicsLayer { translationX = (shift - stretch * shift / 20).dp.toPx() }.size((20 + stretch).dp, 20.dp).clip(CircleShape).background(colors.paper))
         }
     }
 }

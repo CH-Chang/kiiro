@@ -30,6 +30,7 @@ activity-compose = { module = "androidx.activity:activity-compose", version.ref 
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-google-fonts = { module = "androidx.compose.ui:ui-text-google-fonts" }
+compose-ripple = { module = "androidx.compose.material:material-ripple" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 core = { module = "androidx.core:core-ktx", version.ref = "core" }
 coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }

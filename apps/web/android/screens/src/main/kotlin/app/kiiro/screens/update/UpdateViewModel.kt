@@ -36,8 +36,8 @@ class UpdateViewModel @Inject constructor(
     var permission by mutableStateOf<CompletableDeferred<Unit>?>(null)
         private set
 
-    fun checkOnStart() {
-        viewModelScope.launch { updates.checkOnStart() }
+    fun checkOnOpen() {
+        viewModelScope.launch { updates.checkOnOpen() }
     }
 
     fun check() {

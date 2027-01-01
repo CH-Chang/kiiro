@@ -74,11 +74,12 @@ test('shares a ledger by invite code with a read-only member', async ({ page, br
 
   const guestName = `guest${crypto.randomUUID().slice(0, 8)}`;
   const guest = await openAs(browser, guestName);
-  await guest.goto('/ledgers');
-  await guest.getByRole('button', { name: '輸入邀請碼' }).click();
-  await guest.getByRole('dialog').getByLabel('邀請碼').fill(code);
+  await expect(page.getByRole('img', { name: '加入帳本的 QR Code' })).toBeVisible();
+  await guest.goto(`/ledgers?invite=${code}`);
+  await expect(guest.getByRole('dialog').getByLabel('邀請碼')).toHaveValue(code);
   await guest.getByRole('dialog').getByRole('button', { name: '加入' }).click();
   await expect(guest.getByRole('heading', { name: '家庭' })).toBeVisible();
+  await expect(guest).toHaveURL('/ledgers');
   await expect(guest.locator('code')).toHaveCount(0);
   await recordCash(guest, '88', '點心');
 

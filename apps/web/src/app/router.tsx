@@ -5,6 +5,7 @@ import {
   lazyRouteComponent,
   redirect,
 } from '@tanstack/react-router';
+import { toInviteCode } from '../features/ledgers/invite.js';
 import type { RecordSearch } from '../features/record/quick-entry.js';
 import { AppShell } from './AppShell.js';
 
@@ -63,6 +64,7 @@ const cardRoute = createRoute({ getParentRoute: () => cardsRoute, path: '$cardId
 const ledgersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/ledgers',
+  validateSearch: (search: Record<string, unknown>): { invite?: string } => ({ invite: toInviteCode(search.invite) }),
   component: lazyRouteComponent(() => import('../features/ledgers/LedgersPage.js'), 'LedgersPage'),
 });
 

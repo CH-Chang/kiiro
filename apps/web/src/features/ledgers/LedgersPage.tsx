@@ -1,27 +1,38 @@
 import { ignoredCardKey, ignoredRuleKey, type Card, type LedgerInput, type LedgerView } from '@kiiro/core';
-import { Link } from '@tanstack/react-router';
-import { Check, ChevronDown, ChevronRight, Copy, FileText, Pencil, Plus, RefreshCw, Trash2 } from '../../shared/ui/icons.js';
+import { useMutation } from '@tanstack/react-query';
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
+import { Check, ChevronDown, ChevronRight, Copy, FileText, Pencil, Plus, RefreshCw, ScanQrCode, Trash2 } from '../../shared/ui/icons.js';
 import { useState } from 'react';
+import { serverOrigin } from '../../app/server-gateway.js';
+import { isNative, QrScanner } from '../../platform/native-plugins.js';
 import { useAction, useCards, useCurrentLedger, useLedgers } from '../../shared/queries.js';
 import { Button, buttonClass, IconButton } from '../../shared/ui/Button.js';
-import { FormDialog } from '../../shared/ui/Dialog.js';
+import { Dialog, FormDialog } from '../../shared/ui/Dialog.js';
 import { ErrorNote, QueryView } from '../../shared/ui/Feedback.js';
 import { CheckField, SwitchField, TextField } from '../../shared/ui/Field.js';
 import { Page, Panel } from '../../shared/ui/Page.js';
 import { usePreferences } from '../../stores/preferences.js';
 import { useSignedIn } from '../../stores/session.js';
+import { QrCode } from '../account-security/QrCode.js';
+import { inviteLink, readInvite } from './invite.js';
 import { MembersPanel } from './MembersPanel.js';
+
+const route = getRouteApi('/ledgers');
 
 type OpenDialog = 'create' | 'edit' | 'join' | 'delete' | null;
 
 export function LedgersPage() {
+  const { invite } = route.useSearch();
+  const navigate = useNavigate();
   const { source } = useSignedIn();
   const ledgers = useLedgers();
   const current = useCurrentLedger();
   const selectLedger = usePreferences((state) => state.selectLedger);
-  const [dialog, setDialog] = useState<OpenDialog>(null);
-  const [code, setCode] = useState('');
-  const close = () => setDialog(null);
+  const [dialog, setDialog] = useState<OpenDialog>(invite ? 'join' : null);
+  const close = () => {
+    setDialog(null);
+    if (invite) navigate({ to: '/ledgers', search: {}, replace: true });
+  };
   const select = (ledger: LedgerView) => {
     selectLedger(ledger.id);
     close();
@@ -29,7 +40,6 @@ export function LedgersPage() {
 
   const creating = useAction((api, input: LedgerInput) => api.ledgers.create(input), select);
   const updating = useAction((api, input: LedgerInput) => api.ledgers.update(current!.id, input), close);
-  const joining = useAction((api) => api.ledgers.join(code), select);
   const removing = useAction((api) => api.ledgers.delete(current!.id), close);
 
   return (
@@ -37,7 +47,7 @@ export function LedgersPage() {
       title="帳本"
       actions={
         <>
-          {source === 'server' && <Button onClick={() => setDialog('join')}>輸入邀請碼</Button>}
+          {source === 'server' && <Button onClick={() => setDialog('join')}>加入帳本</Button>}
           <Button variant="primary" onClick={() => setDialog('create')}>
             <Plus size={18} aria-hidden />
             新增帳本
@@ -112,16 +122,7 @@ export function LedgersPage() {
         <LedgerDialog ledger={current} busy={updating.isPending} error={updating.error} onClose={close} onSave={updating.mutate} />
       )}
       {dialog === 'join' && (
-        <FormDialog
-          title="加入共用帳本"
-          submitLabel="加入"
-          busy={joining.isPending}
-          error={joining.error}
-          onClose={close}
-          onSubmit={() => joining.mutate()}
-        >
-          <TextField label="邀請碼" required autoComplete="off" value={code} onChange={(event) => setCode(event.target.value)} />
-        </FormDialog>
+        <JoinDialog invite={invite} onClose={close} onJoined={select} />
       )}
       {dialog === 'delete' && current && (
         <FormDialog
@@ -137,6 +138,58 @@ export function LedgersPage() {
         </FormDialog>
       )}
     </Page>
+  );
+}
+
+function JoinDialog({ invite, onClose, onJoined }: { invite?: string; onClose: () => void; onJoined: (ledger: LedgerView) => void }) {
+  const { source } = useSignedIn();
+  const [code, setCode] = useState(invite ?? '');
+  const joining = useAction((api, inviteCode: string) => api.ledgers.join(inviteCode), onJoined);
+  const scanning = useMutation({
+    mutationFn: async () => {
+      const { text } = await QrScanner.scan();
+      return text === undefined ? null : readInvite(text, serverOrigin());
+    },
+    onSuccess: (scanned) => {
+      if (!scanned) return;
+      setCode(scanned);
+      joining.mutate(scanned);
+    },
+  });
+  if (source !== 'server') {
+    return (
+      <Dialog title="加入共用帳本" onClose={onClose}>
+        <p>Google Drive 模式不能共用帳本,請先登出,再用伺服器登入。</p>
+      </Dialog>
+    );
+  }
+  return (
+    <FormDialog
+      title="加入共用帳本"
+      submitLabel="加入"
+      busy={joining.isPending}
+      error={scanning.error ?? joining.error}
+      onClose={onClose}
+      onSubmit={() => {
+        scanning.reset();
+        joining.mutate(code);
+      }}
+    >
+      {isNative && (
+        <Button className="w-full" onClick={() => scanning.mutate()} busy={scanning.isPending} disabled={joining.isPending}>
+          <ScanQrCode size={18} aria-hidden />
+          掃描 QR Code
+        </Button>
+      )}
+      <TextField
+        label="邀請碼"
+        hint={isNative ? undefined : '也可以用手機相機掃描對方帳本頁的 QR Code'}
+        required
+        autoComplete="off"
+        value={code}
+        onChange={(event) => setCode(event.target.value)}
+      />
+    </FormDialog>
   );
 }
 
@@ -292,7 +345,11 @@ function InvitePanel({ ledger }: { ledger: LedgerView }) {
           更換
         </Button>
       </div>
-      <p className="my-3 text-sm text-muted">知道邀請碼的人可以加入並記帳。更換後,舊的邀請碼會立即失效。</p>
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        <QrCode text={inviteLink(serverOrigin(), ledger.inviteCode!)} label="加入帳本的 QR Code" />
+        <p className="min-w-40 flex-1 text-sm text-muted">用手機相機掃描,或在 KIIRO App 的「帳本 → 加入帳本」掃描。</p>
+      </div>
+      <p className="my-3 text-sm text-muted">知道邀請碼或掃描 QR Code 的人都可以加入並記帳。更換後,舊的會立即失效。</p>
       <ErrorNote error={rotating.error ?? copyError} />
     </Panel>
   );

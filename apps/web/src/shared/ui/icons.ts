@@ -22,6 +22,7 @@ export { default as Plus } from 'lucide-react/icons/plus';
 export { default as Printer } from 'lucide-react/icons/printer';
 export { default as ReceiptText } from 'lucide-react/icons/receipt-text';
 export { default as RefreshCw } from 'lucide-react/icons/refresh-cw';
+export { default as ScanQrCode } from 'lucide-react/icons/scan-qr-code';
 export { default as ShieldCheck } from 'lucide-react/icons/shield-check';
 export { default as ShoppingBag } from 'lucide-react/icons/shopping-bag';
 export { default as Smartphone } from 'lucide-react/icons/smartphone';

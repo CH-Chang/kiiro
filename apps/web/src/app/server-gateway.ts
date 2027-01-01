@@ -20,7 +20,11 @@ export class RequestError extends Error {
 
 const currentServer = () => (isStandalone ? useConnection.getState().serverUrl : '');
 
-export const serverHost = () => new URL(currentServer(), location.origin).hostname;
+const serverAddress = () => new URL(currentServer(), location.origin);
+
+export const serverOrigin = () => serverAddress().origin;
+
+export const serverHost = () => serverAddress().hostname;
 
 interface Issuer {
   credentials: CredentialStore;

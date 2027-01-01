@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PasskeyPlugin.class);
         registerPlugin(PaymentNotificationsPlugin.class);
         registerPlugin(AppUpdatePlugin.class);
+        registerPlugin(QrScannerPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

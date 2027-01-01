@@ -18,6 +18,10 @@ interface PasskeyPlugin {
   get(options: { options: string }): Promise<{ response: string }>;
 }
 
+interface QrScannerPlugin {
+  scan(): Promise<{ text?: string }>;
+}
+
 export interface PaymentPatterns {
   includePattern: string;
   excludePattern: string;
@@ -72,6 +76,7 @@ export const isNative = Capacitor.isNativePlatform();
 export const SecureStorage = registerPlugin<SecureStoragePlugin>('SecureStorage');
 export const GoogleAuth = registerPlugin<GoogleAuthPlugin>('GoogleAuth');
 export const Passkey = registerPlugin<PasskeyPlugin>('Passkey');
+export const QrScanner = registerPlugin<QrScannerPlugin>('QrScanner');
 export const AppUpdate = registerPlugin<AppUpdatePlugin>('AppUpdate');
 export const PaymentNotifications = registerPlugin<PaymentNotificationsPlugin>('PaymentNotifications', {
   web: () => import('./payment-notifications-web.js').then((module) => module.webPaymentNotifications),

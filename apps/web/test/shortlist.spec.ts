@@ -4,11 +4,12 @@ import { rankCards, rankChannels, shortlist } from '../src/features/record/short
 
 const today = '2026-12-25';
 const channels = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, categoryId: 'dining' })) as Channel[];
-const rule = { id: 'r', rate: 5, unitValue: 1, match: { channelIds: ['c'] } };
+const rule = { id: 'r', rate: 5, unit: 'cash', unitValue: 1, stackGroup: 'bonus', match: { channelIds: ['c'] } };
+const terms = { rounding: 'round', planPolicy: 'daily', planSwitches: [], caps: [] };
 const cards = [
-  { id: 'one', bankName: '甲', name: '卡一', rules: [rule] },
-  { id: 'two', bankName: '乙', name: '卡二', rules: [] },
-  { id: 'three', bankName: '丙', name: '卡三', rules: [] },
+  { id: 'one', bankName: '甲', name: '卡一', ...terms, rules: [rule] },
+  { id: 'two', bankName: '乙', name: '卡二', ...terms, rules: [] },
+  { id: 'three', bankName: '丙', name: '卡三', ...terms, rules: [] },
 ] as unknown as Card[];
 const entry = (channelName: string, date: string, card?: Card) => ({ channelName, date, card }) as LedgerEntry;
 const ids = (items: { id: string }[]) => items.map(({ id }) => id).join('');

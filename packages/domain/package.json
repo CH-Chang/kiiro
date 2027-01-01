@@ -1,0 +1,14 @@
+{
+  "name": "@kiiro/domain",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "files": ["js"],
+  "exports": {
+    ".": {
+      "types": "./js/index.d.ts",
+      "default": "./js/domain.mjs"
+    }
+  }
+}

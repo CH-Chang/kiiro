@@ -1,7 +1,7 @@
 import type { Category, Channel } from '../domain/entities.js';
 import { DomainError } from '../domain/errors.js';
 import { fallbackCategoryId, presetCategories } from '../domain/presets.js';
-import type { Region } from '../domain/rewards.js';
+import type { Region } from '@kiiro/domain';
 import { requireText } from '../domain/validation.js';
 import { remove, save } from '../ports/store.js';
 import { requireOwned, type Dependencies } from './context.js';

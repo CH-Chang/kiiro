@@ -1,5 +1,5 @@
 import type { Card } from '../domain/entities.js';
-import type { RewardMatcher, RewardRule } from '../domain/rewards.js';
+import type { RewardMatcher, RewardRule } from '@kiiro/domain';
 import { save, type Change, type Store } from '../ports/store.js';
 
 const excludedField = {

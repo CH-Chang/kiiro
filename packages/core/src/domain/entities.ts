@@ -1,5 +1,4 @@
-import type { IsoDate } from './calendar.js';
-import type { Region, RewardCard, RewardLine } from './rewards.js';
+import type { CardKind, IsoDate, Region, RewardCard, RewardLine } from '@kiiro/domain';
 
 export interface User {
   id: string;
@@ -29,8 +28,6 @@ export interface Membership {
   role: LedgerRole;
   accepted: boolean;
 }
-
-export type CardKind = 'card' | 'account';
 
 export interface Card extends RewardCard {
   id: string;

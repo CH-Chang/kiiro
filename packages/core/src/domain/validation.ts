@@ -1,7 +1,8 @@
-import { parseIsoDate, type IsoDate } from './calendar.js';
+import { parseIsoDate, type IsoDate, type RewardPeriod, type Rounding } from '@kiiro/domain';
 import type { Card } from './entities.js';
 import { DomainError } from './errors.js';
-import { roundings, type RewardPeriod } from './rewards.js';
+
+export const roundings = ['round', 'floor', 'round-statement', 'floor-statement'] as const satisfies readonly Rounding[];
 
 const invalid = (message: string) => new DomainError('invalid', message);
 

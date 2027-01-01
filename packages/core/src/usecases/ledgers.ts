@@ -1,6 +1,6 @@
 import { membershipId, postingId, type Ledger, type LedgerRole, type Membership, type User } from '../domain/entities.js';
 import { DomainError } from '../domain/errors.js';
-import { periodKey, periodRange, type IsoDate } from '../domain/calendar.js';
+import { periodKey, periodRange, type IsoDate } from '@kiiro/domain';
 import { requireDate, requireEmail, requireStatementDay, requireText } from '../domain/validation.js';
 import { remove, save, type Change } from '../ports/store.js';
 import { personalLedgerId, requireLedger, requireRole, type Dependencies } from './context.js';

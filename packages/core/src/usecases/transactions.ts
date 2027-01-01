@@ -1,20 +1,27 @@
-import { addDays, periodKey, periodRange, todayInTaipei, type IsoDate } from '../domain/calendar.js';
+import {
+  addDays,
+  calculateRewards,
+  capUsageOn,
+  createRewardUsage,
+  habitWindow,
+  periodKey,
+  periodRange,
+  postingDate,
+  sourcesOf,
+  suggestPurchases,
+  targetProgressOn,
+  todayInTaipei,
+  trackRewards,
+  trackSpend,
+  type IsoDate,
+  type Purchase,
+  type PurchaseSuggestion,
+  type RewardLine,
+} from '@kiiro/domain';
 import { includeSubcategories } from '../domain/categories.js';
 import { ignoredCardKey, ignoredRuleKey, membershipId, postingId, type Card, type Posting, type Transaction } from '../domain/entities.js';
 import { DomainError } from '../domain/errors.js';
-import { habitWindow, suggestPurchases, type PurchaseSuggestion } from '../domain/habits.js';
-import { paymentTools, sourcesOf } from '../domain/presets.js';
-import {
-  calculateRewards,
-  postingDate,
-  capUsageOn,
-  targetProgressOn,
-  trackRewards,
-  trackSpend,
-  type Purchase,
-  type RewardLine,
-  type RewardUsage,
-} from '../domain/rewards.js';
+import { paymentTools } from '../domain/presets.js';
 import { optionalText, requireAmount, requireDate } from '../domain/validation.js';
 import { remove, save, type Change } from '../ports/store.js';
 import { personalLedgerId, requireLedger, requireOwned, requireRole, type Dependencies } from './context.js';
@@ -119,7 +126,7 @@ const replayStart = (card: Card, date: IsoDate) =>
   }, date);
 
 const usageOf = (card: Card, transactions: Transaction[], before: (item: Transaction) => boolean) => {
-  const usage: RewardUsage = new Map();
+  const usage = createRewardUsage();
   for (const transaction of transactions) {
     trackSpend(usage, card, toPurchase(transaction));
     if (before(transaction)) trackRewards(usage, transaction.rewards);
@@ -262,7 +269,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     if (!isCumulative(card)) {
       if (!added) return [];
       const [resolved] = await resolveCategories(card.userId, [card]);
-      return [save('transactions', { ...added, rewards: calculateRewards(resolved, toPurchase(added), new Map()) })];
+      return [save('transactions', { ...added, rewards: calculateRewards(resolved, toPurchase(added)) })];
     }
     return replayFrom(card, await othersOnCard(card.id, excludedId), from, added);
   };
@@ -377,7 +384,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     async capUsage(userId: string, cardId: string, date: IsoDate): Promise<Record<string, number>> {
       const card = requireOwned(await store.cards.get(cardId), userId, '卡片');
       requireDate(date);
-      const usage: RewardUsage = new Map();
+      const usage = createRewardUsage();
       for (const { rewards } of await store.transactions.find({ where: { cardId } })) trackRewards(usage, rewards);
       return Object.fromEntries(card.caps.map((cap) => [cap.id, capUsageOn(usage, cap, card, date)]));
     },
@@ -385,7 +392,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     async targetProgress(userId: string, cardId: string, date: IsoDate): Promise<Record<string, TargetProgress>> {
       const [card] = await resolveCategories(userId, [requireOwned(await store.cards.get(cardId), userId, '卡片')]);
       requireDate(date);
-      const usage: RewardUsage = new Map();
+      const usage = createRewardUsage();
       for (const transaction of await store.transactions.find({ where: { cardId } })) trackSpend(usage, card, toPurchase(transaction));
       return Object.fromEntries(
         card.rules.filter((rule) => rule.spendTarget).map((rule) => [rule.id, targetProgressOn(usage, rule, card, date)]),

@@ -1,5 +1,5 @@
+import { withSubcategories, type RewardCard } from '@kiiro/domain';
 import type { Category } from './entities.js';
-import type { RewardCard } from './rewards.js';
 
 export interface CategoryGroup {
   category: Category;
@@ -15,8 +15,7 @@ export function groupCategories(categories: readonly Category[]): CategoryGroup[
 }
 
 export function includeSubcategories<T extends RewardCard>(card: T, categories: readonly Category[]): T {
-  const expand = (ids?: string[]) =>
-    ids && [...new Set([...ids, ...categories.filter(({ parentId }) => parentId && ids.includes(parentId)).map(({ id }) => id)])];
+  const expand = (ids?: string[]) => ids && withSubcategories(ids, categories);
   return {
     ...card,
     rules: card.rules.map((rule) => ({

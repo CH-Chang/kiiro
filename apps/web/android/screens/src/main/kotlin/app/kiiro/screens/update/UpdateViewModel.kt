@@ -14,6 +14,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -26,6 +27,8 @@ class UpdateViewModel @Inject constructor(
     val offer = updates.offer
     val permissionIntent get() = installer.permissionIntent
 
+    private var opening: Job? = null
+
     val checking = action()
     val installing = action()
 
@@ -37,7 +40,8 @@ class UpdateViewModel @Inject constructor(
         private set
 
     fun checkOnOpen() {
-        viewModelScope.launch { updates.checkOnOpen() }
+        if (opening?.isActive == true) return
+        opening = viewModelScope.launch { updates.checkOnOpen() }
     }
 
     fun check() {

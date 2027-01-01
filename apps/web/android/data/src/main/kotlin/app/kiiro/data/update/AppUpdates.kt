@@ -6,10 +6,12 @@ import app.kiiro.data.KiiroException
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 private const val CHECK_INTERVAL = 15 * 60_000L
+private val retryDelays = listOf(0L, 3_000L, 10_000L, 30_000L)
 
 @Singleton
 class AppUpdates @Inject constructor(@ApplicationContext context: Context, private val releases: Releases) {
@@ -28,12 +30,16 @@ class AppUpdates @Inject constructor(@ApplicationContext context: Context, priva
 
     suspend fun checkOnOpen() {
         if (checkedAt?.let { SystemClock.elapsedRealtime() - it < CHECK_INTERVAL } == true) return
-        val update = try {
-            find()
-        } catch (_: KiiroException) {
-            return
+        for (wait in retryDelays) {
+            delay(wait)
+            try {
+                val update = find()
+                if (update != null && update.version != postponed) offered.value = update
+                return
+            } catch (_: KiiroException) {
+                continue
+            }
         }
-        if (update != null && update.version != postponed) offered.value = update
     }
 
     private suspend fun find(): AppUpdate? {

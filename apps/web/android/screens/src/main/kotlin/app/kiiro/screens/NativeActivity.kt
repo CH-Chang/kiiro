@@ -22,8 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.rememberNavBackStack
 import app.kiiro.data.model.User
 import app.kiiro.data.payments.DetectedPayment
@@ -47,6 +47,7 @@ import app.kiiro.screens.payments.PaymentRecords
 import app.kiiro.screens.payments.PermissionsGate
 import app.kiiro.screens.registration.RegistrationReminders
 import app.kiiro.screens.security.AppLockGate
+import app.kiiro.screens.update.AppUpdateCheck
 import app.kiiro.screens.update.AppUpdatePrompt
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -87,6 +88,7 @@ class NativeActivity : FragmentActivity() {
                 isAppearanceLightNavigationBars = !dark
             }
         }
+        AppUpdateCheck()
         KiiroTheme(dark, settings.idleMotion) {
             PaperBackground {
                 AppLockGate {

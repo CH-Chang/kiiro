@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.request
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import java.io.IOException
@@ -15,6 +16,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 private const val LATEST_RELEASE = "https://api.github.com/repos/CH-Chang/kiiro/releases/latest"
+private const val RELEASES_PAGE = "https://github.com/CH-Chang/kiiro/releases"
 private const val FAILED = "檢查更新失敗,請稍後再試"
 private val prefix = Regex("^[vV]")
 private val suffix = Regex("[-+].*$")
@@ -58,11 +60,17 @@ class Releases @Inject constructor(private val http: HttpClient, private val jso
 
     private suspend fun latest(): Release = try {
         val response = http.get(LATEST_RELEASE) { header(HttpHeaders.Accept, "application/vnd.github+json") }
-        if (!response.status.isSuccess()) throw KiiroException(FAILED)
-        json.decodeFromString<Release>(response.bodyAsText())
+        if (response.status.isSuccess()) json.decodeFromString<Release>(response.bodyAsText()) else latestFromPage()
     } catch (_: IOException) {
         throw KiiroException(FAILED)
     } catch (_: SerializationException) {
         throw KiiroException(FAILED)
+    }
+
+    private suspend fun latestFromPage(): Release {
+        val page = http.get("$RELEASES_PAGE/latest")
+        val tag = page.request.url.segments.last()
+        if (!page.status.isSuccess() || parseVersion(tag) == null) throw KiiroException(FAILED)
+        return Release(tag, assets = listOf(Asset("kiiro-$tag.apk", "$RELEASES_PAGE/download/$tag/kiiro-$tag.apk")))
     }
 }

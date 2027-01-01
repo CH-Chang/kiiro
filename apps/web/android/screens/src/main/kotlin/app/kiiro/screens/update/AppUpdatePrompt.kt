@@ -42,9 +42,11 @@ import app.kiiro.design.Sheet
 import app.kiiro.design.Text
 
 @Composable
+fun AppUpdateCheck(model: UpdateViewModel = hiltViewModel()) = LifecycleEventEffect(Lifecycle.Event.ON_START) { model.checkOnOpen() }
+
+@Composable
 fun AppUpdatePrompt(model: UpdateViewModel = hiltViewModel()) {
     val offer by model.offer.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { model.checkOnOpen() }
     PermissionRequest(model)
     val update = offer ?: return
     if (LocalLocked.current) return

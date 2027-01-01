@@ -11,6 +11,7 @@ import { ErrorNote } from '../../shared/ui/Feedback.js';
 import { useConnection } from '../../stores/connection.js';
 import { clearReconnect } from '../../stores/drive-access.js';
 import { useSession, type SessionState } from '../../stores/session.js';
+import { AndroidDownloadLink } from '../app-update/AndroidDownloadLink.js';
 import { LegalLink } from '../legal/LegalLink.js';
 import { HeroCard } from './HeroCard.js';
 import { SecondFactorForm } from './SecondFactorForm.js';
@@ -114,6 +115,7 @@ export function LoginPage() {
                 重試
               </Button>
             )}
+            <AndroidDownloadLink />
             {isStandalone && (
               <div className="text-xs text-muted">
                 {mode === 'server' && <p className="break-all">{serverUrl}</p>}

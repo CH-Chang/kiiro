@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { isNative } from '../../platform/native-plugins.js';
-import { Button } from '../../shared/ui/Button.js';
+import { Button, buttonClass } from '../../shared/ui/Button.js';
 import { ErrorNote } from '../../shared/ui/Feedback.js';
 import { RefreshCw } from '../../shared/ui/icons.js';
+import { AndroidDownloadLink } from '../app-update/AndroidDownloadLink.js';
 import { checkForAppUpdate, formatVersion, getCurrentVersion } from '../app-update/app-update.js';
 import { LegalLink } from '../legal/LegalLink.js';
 import { useAppUpdate } from '../app-update/update-store.js';
@@ -20,6 +21,7 @@ export function AboutPanel() {
   return (
     <div className="space-y-4 text-sm">
       {version && <p className="font-figure">版本 {formatVersion(version)}</p>}
+      <AndroidDownloadLink className={buttonClass()} />
       {isNative && (
         <div className="flex flex-wrap items-center gap-3">
           <Button onClick={() => checking.mutate()} busy={checking.isPending}>

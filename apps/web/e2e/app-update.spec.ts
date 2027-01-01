@@ -221,6 +221,7 @@ nativeTest('checks for updates manually from Android settings', async ({ page })
 
   await openSettings(page, '關於');
   await expect(page.getByText('版本 v1.0.5')).toBeVisible();
+  await expect(page.getByRole('link', { name: '下載 Android App', exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: '檢查更新' }).click();
   await expect(page.getByText('已是最新版本')).toBeVisible();

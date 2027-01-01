@@ -5,6 +5,7 @@ import { Button } from '../../shared/ui/Button.js';
 import { ErrorNote } from '../../shared/ui/Feedback.js';
 import { TextField } from '../../shared/ui/Field.js';
 import { useConnection, type ConnectionMode } from '../../stores/connection.js';
+import { AndroidDownloadLink } from '../app-update/AndroidDownloadLink.js';
 import { findServer } from './server-address.js';
 
 const modes: { id: ConnectionMode; name: string; description: string }[] = [
@@ -73,6 +74,7 @@ export function ConnectionSetup() {
         <Button type="submit" variant="primary" busy={testing.isPending} className="w-full">
           {mode === 'server' ? '測試並繼續' : '繼續'}
         </Button>
+        <AndroidDownloadLink />
       </form>
     </main>
   );

@@ -81,7 +81,7 @@ private fun Popover(open: Boolean, onDismiss: () -> Unit, modifier: Modifier = M
     LaunchedEffect(open) {
         if (open) {
             present = true
-            shown.animateTo(1f, tween(260, easing = Motion.Glide))
+            shown.animateTo(1f, Motion.bouncy())
         } else {
             shown.animateTo(0f, tween(130))
             present = false
@@ -92,9 +92,9 @@ private fun Popover(open: Boolean, onDismiss: () -> Unit, modifier: Modifier = M
         Box(
             Modifier
                 .graphicsLayer {
-                    alpha = shown.value
+                    alpha = shown.value.coerceIn(0f, 1f)
                     translationY = -6.dp.toPx() * (1 - shown.value)
-                    scaleY = 0.94f + 0.06f * shown.value
+                    scaleY = 0.9f + 0.1f * shown.value
                     transformOrigin = TransformOrigin(0.5f, if (position.opensUpward) 1f else 0f)
                 }
                 .shadow(16.dp, Corner)
@@ -120,7 +120,7 @@ private fun Trigger(
     leading: (@Composable () -> Unit)? = null,
 ) {
     val colors = Kiiro.colors
-    val rotation by animateFloatAsState(if (open && turns) 180f else 0f, tween(300), label = "trigger")
+    val rotation by animateFloatAsState(if (open && turns) 180f else 0f, Motion.bouncy(), label = "trigger")
     Row(
         modifier
             .heightIn(min = ControlHeight)

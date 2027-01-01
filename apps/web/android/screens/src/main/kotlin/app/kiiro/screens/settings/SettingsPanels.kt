@@ -114,7 +114,7 @@ fun PaymentToolsPanel(model: SettingsViewModel = hiltViewModel()) {
     var name by remember { mutableStateOf("") }
     Panel("自訂付款方式") {
         Stack {
-            DividedColumn(tools) { tool ->
+            DividedColumn(tools, { it.id }) { tool ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tool.name, Modifier.weight(1f), Kiiro.type.sm)
                     val remove = { removing.run<Unit> { model.deleteTool(tool.id) } }

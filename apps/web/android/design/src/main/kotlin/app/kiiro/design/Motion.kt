@@ -6,11 +6,13 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.StartOffsetType
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -28,12 +30,17 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 object Motion {
     val Glide = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
     val Spring = linearStops(0f to 0f, 0.09f to 0.36f, 0.19f to 0.78f, 0.29f to 1.02f, 0.37f to 1.08f, 0.48f to 1.05f, 0.66f to 0.99f, 1f to 1f)
+
+    fun <T> bouncy(): SpringSpec<T> = spring(dampingRatio = 0.58f, stiffness = 420f)
+
+    fun <T> smooth(): SpringSpec<T> = spring(dampingRatio = 0.82f, stiffness = 380f)
 }
 
 private fun linearStops(vararg stops: Pair<Float, Float>) = Easing { fraction ->
@@ -61,15 +68,17 @@ fun entrance(duration: Int, delay: Int = 0, easing: Easing = Motion.Glide, key: 
     return progress
 }
 
-fun Modifier.press(interaction: InteractionSource) = composed {
+private val sinking = spring<Float>(stiffness = 2_400f, visibilityThreshold = 0.005f)
+
+fun Modifier.press(interaction: InteractionSource, depth: Float = 0.94f) = composed {
     val scale = remember { Animatable(1f) }
     LaunchedEffect(interaction) {
         interaction.interactions.collectLatest { event ->
             when (event) {
-                is PressInteraction.Press -> scale.animateTo(0.94f, tween(80))
+                is PressInteraction.Press -> scale.animateTo(depth, sinking)
                 is PressInteraction.Release, is PressInteraction.Cancel -> {
-                    if (scale.value > 0.97f) scale.animateTo(0.94f, tween(60))
-                    scale.animateTo(1f, tween(450, easing = Motion.Spring))
+                    if (scale.value > (1 + depth) / 2) scale.animateTo(depth, sinking)
+                    scale.animateTo(1f, Motion.bouncy())
                 }
             }
         }
@@ -81,7 +90,11 @@ fun Modifier.press(interaction: InteractionSource) = composed {
 }
 
 fun Modifier.rise(index: Int) = composed {
-    val progress = entrance(duration = 520, delay = index.coerceAtMost(5) * 45)
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(index.coerceAtMost(5) * 45L)
+        progress.animateTo(1f, Motion.smooth())
+    }
     graphicsLayer {
         alpha = progress.value.coerceIn(0f, 1f)
         translationY = (1 - progress.value) * 18.dp.toPx()

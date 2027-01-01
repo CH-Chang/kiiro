@@ -94,7 +94,7 @@ fun CategoriesDialog(categories: List<Category>, model: ChannelsViewModel, onClo
         draft.name.isNotBlank(),
         model.saving.error,
     ) {
-        DividedColumn(custom) { category ->
+        DividedColumn(custom, { it.id }) { category ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 CategoryIcon(category.icon)
                 Text(names[category.id] ?: category.name, Modifier.weight(1f), maxLines = 1)

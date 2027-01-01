@@ -2,6 +2,7 @@ package app.kiiro.screens.common
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -26,7 +27,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.kiiro.design.Kiiro
-import app.kiiro.design.Motion
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -50,7 +50,7 @@ class Tilt(val touch: Touch, x: State<Float>, y: State<Float>, glow: State<Float
 fun rememberTilt(): Tilt {
     val touch = remember { Touch() }
     val point = touch.point
-    val turning = tween<Float>(if (point == null) 700 else 120, easing = Motion.Spring)
+    val turning = if (point == null) spring<Float>(dampingRatio = 0.42f, stiffness = 160f) else spring(stiffness = 900f)
     val x = animateFloatAsState(point?.x ?: 0f, turning, label = "tilt")
     val y = animateFloatAsState(point?.y ?: 0f, turning, label = "tilt")
     val glow = animateFloatAsState(if (point == null) 0f else 1f, tween(400), label = "glow")

@@ -220,7 +220,7 @@ fun CheckField(
 ) {
     val colors = Kiiro.colors
     val onToggle = withFeedback(onChange)
-    val mark by animateFloatAsState(if (checked) 1f else 0f, tween(350, easing = Motion.Spring), label = "check")
+    val mark by animateFloatAsState(if (checked) 1f else 0f, Motion.bouncy(), label = "check")
     Row(
         modifier
             .heightIn(min = ControlHeight)
@@ -268,8 +268,8 @@ fun SwitchField(
     val onToggle = withFeedback(onChange)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val stretch by animateFloatAsState(if (pressed) 4f else 0f, tween(160), label = "switch")
-    val shift by animateFloatAsState(if (checked) 20f else 0f, tween(350, easing = Motion.Spring), label = "switch")
+    val stretch by animateFloatAsState(if (pressed) 4f else 0f, Motion.smooth(), label = "switch")
+    val shift by animateFloatAsState(if (checked) 20f else 0f, Motion.smooth(), label = "switch")
     val track by animateColorAsState(colors.ink.copy(alpha = if (checked) 1f else 0.45f), tween(300), label = "switch")
     Row(
         modifier

@@ -28,6 +28,7 @@ import app.kiiro.design.Corner
 import app.kiiro.design.Divider
 import app.kiiro.design.Expandable
 import app.kiiro.design.Kiiro
+import app.kiiro.design.RollingText
 import app.kiiro.design.Sheet
 import app.kiiro.design.Text
 import app.kiiro.design.Typography
@@ -112,7 +113,7 @@ private fun RankedCard(
                     Text(name, Modifier.weight(1f, fill = false), weight = FontWeight.Medium, maxLines = 1)
                     if (isBest) Badge("最划算")
                     Spacer(Modifier.weight(0.01f))
-                    Text(formatAmount(saved), style = Kiiro.type.figure(Kiiro.type.xl))
+                    RollingText(formatAmount(saved), style = Kiiro.type.figure(Kiiro.type.xl))
                 }
                 ShareBar(saved / best, grows = false)
             }

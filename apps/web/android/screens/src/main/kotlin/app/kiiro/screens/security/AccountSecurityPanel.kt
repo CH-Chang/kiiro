@@ -82,7 +82,7 @@ private fun StatusView(status: SecurityStatus, model: AccountSecurityViewModel, 
     }
     Text("兩步驟驗證已開啟。備用碼還有 ${status.recoveryCodes} 組。", style = Kiiro.type.sm)
     if (status.passkeys.isNotEmpty()) {
-        DividedColumn(status.passkeys) { passkey ->
+        DividedColumn(status.passkeys, { it.id }) { passkey ->
             PasskeyRow(passkey, !model.removing.busy) { model.removePasskey(passkey.id) }
         }
     }

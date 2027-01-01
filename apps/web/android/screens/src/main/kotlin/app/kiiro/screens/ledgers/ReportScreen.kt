@@ -39,6 +39,7 @@ import app.kiiro.design.Labelled
 import app.kiiro.design.Option
 import app.kiiro.design.Page
 import app.kiiro.design.Panel
+import app.kiiro.design.RollingText
 import app.kiiro.design.SelectInput
 import app.kiiro.design.Text
 import app.kiiro.design.formatAmount
@@ -171,7 +172,7 @@ private fun Summary(ledger: Ledger, entries: List<Entry>) = Column(verticalArran
         for ((label, total) in figures) {
             Column(Modifier.weight(1f)) {
                 Text(label, style = Kiiro.type.sm, color = Kiiro.colors.muted)
-                Text("$${formatAmount(total)}", style = Kiiro.type.figure(Kiiro.type.lg), maxLines = 1)
+                RollingText("$${formatAmount(total)}", style = Kiiro.type.figure(Kiiro.type.lg))
             }
         }
     }

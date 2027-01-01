@@ -7,12 +7,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -33,10 +36,12 @@ import app.kiiro.design.onPress
 import app.kiiro.design.underlined
 import app.kiiro.domain.todayInTaipei
 import app.kiiro.screens.common.BankLogo
+import app.kiiro.screens.common.PAGE_TRANSITION
 import app.kiiro.screens.common.QueryView
 import app.kiiro.screens.navigation.Navigator
 import app.kiiro.screens.navigation.Route
 import app.kiiro.screens.navigation.Tab
+import kotlinx.coroutines.delay
 
 @Composable
 fun CardsScreen(cardId: String?, navigator: Navigator, model: CardsViewModel = hiltViewModel()) {
@@ -47,6 +52,7 @@ fun CardsScreen(cardId: String?, navigator: Navigator, model: CardsViewModel = h
     var editing by remember { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf(cardId) }
     var view by remember { mutableStateOf(CardView()) }
+    var stage by rememberSaveable { mutableIntStateOf(0) }
     Page(
         "我的卡片",
         actions = { Button("新增卡片", { adding = true }, kind = ButtonKind.Primary, icon = Icons.icon_plus) },
@@ -61,6 +67,13 @@ fun CardsScreen(cardId: String?, navigator: Navigator, model: CardsViewModel = h
                 EmptyState("先設定卡片的回饋規則,再加入我的卡片,記帳時就會自動計算回饋。")
                 return@QueryView
             }
+            LaunchedEffect(Unit) {
+                if (stage > 1) return@LaunchedEffect
+                withFrameNanos {}
+                stage = 1
+                delay(PAGE_TRANSITION)
+                stage = 2
+            }
             val shown = remember(book.ownedCards, secrets, view) { viewCards(book.ownedCards, secrets, view, todayInTaipei()) }
             val card = shown.find { it.id == selectedId } ?: shown.firstOrNull()
             Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
@@ -70,9 +83,9 @@ fun CardsScreen(cardId: String?, navigator: Navigator, model: CardsViewModel = h
                     return@Column
                 }
                 key(shown.map { it.id }) { CardWheel(shown, card.id, secrets, { selectedId = it }, { editing = true }) }
-                key(card.id) { MyCard(card, secrets[card.id], book, navigator, model) { editing = true } }
+                if (stage > 0) key(card.id) { MyCard(card, secrets[card.id], book, navigator, model) { editing = true } }
                 if (editing && saved != null) MyCardDialog(card, secrets[card.id], model, { editing = false }) { editing = false }
-                if (shown.size > 1) CardComparison(shown, book) { selectedId = it }
+                if (stage > 1 && shown.size > 1) CardComparison(shown, book) { selectedId = it }
             }
         }
     }

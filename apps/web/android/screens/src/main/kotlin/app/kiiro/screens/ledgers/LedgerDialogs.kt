@@ -1,7 +1,6 @@
 package app.kiiro.screens.ledgers
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +35,7 @@ import app.kiiro.design.Icon
 import app.kiiro.design.Icons
 import app.kiiro.design.Kiiro
 import app.kiiro.design.Labelled
+import app.kiiro.design.Motion
 import app.kiiro.design.SwitchField
 import app.kiiro.design.Text
 import app.kiiro.design.TextInput
@@ -139,7 +139,7 @@ private fun IgnoredRules(cards: List<Card>, ignored: List<String>, onChange: (Li
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(summary, style = Kiiro.type.xs, color = Kiiro.colors.muted)
-                        val rotation by animateFloatAsState(if (isOpen) 90f else 0f, tween(300), label = "rules")
+                        val rotation by animateFloatAsState(if (isOpen) 90f else 0f, Motion.bouncy(), label = "rules")
                         Icon(Icons.icon_chevron_right, Modifier.graphicsLayer { rotationZ = rotation }, 14.dp)
                     }
                 }

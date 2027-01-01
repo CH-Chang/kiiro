@@ -38,6 +38,7 @@ import app.kiiro.design.Icons
 import app.kiiro.design.Kiiro
 import app.kiiro.design.Motion
 import app.kiiro.design.Option
+import app.kiiro.design.RollingText
 import app.kiiro.design.SelectInput
 import app.kiiro.design.Text
 import app.kiiro.design.TextInput
@@ -201,7 +202,7 @@ private fun Samples(draft: RuleDraft) {
                 Text("刷 ${formatAmount(sample.amount)}", Modifier.width(72.dp), Kiiro.type.figure(Kiiro.type.base))
                 ShareBar(sample.units / highest, Modifier.weight(1f), height = 8.dp, grows = false)
                 val value = if (draft.rule.unit == RewardUnit.Cash) "" else " ≈ ${formatAmount(sample.value)} 元"
-                Text("${formatAmount(sample.units)} ${unitNames[draft.rule.unit]}$value", style = Kiiro.type.figure(Kiiro.type.base))
+                RollingText("${formatAmount(sample.units)} ${unitNames[draft.rule.unit]}$value", style = Kiiro.type.figure(Kiiro.type.base))
             }
         }
     }

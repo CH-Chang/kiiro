@@ -69,7 +69,7 @@ fun PaymentNotificationsPanel(model: PaymentNotificationsViewModel = hiltViewMod
                 }
             }
             if (model.access?.canPrompt == false) PromptPermission(activity, model)
-            DividedColumn(model.rules) { rule ->
+            DividedColumn(model.rules, { it.id }) { rule ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SwitchField(rule.name, rule.enabled, { model.save(rule.copy(enabled = it)) }, Modifier.weight(1f), enabled = !model.saving.busy)
                     IconButton(

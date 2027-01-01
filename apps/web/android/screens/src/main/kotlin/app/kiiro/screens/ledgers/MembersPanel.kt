@@ -49,7 +49,7 @@ fun MembersPanel(ledger: Ledger, user: User, model: LedgersViewModel) {
     val isOwner = ledger.role == LedgerRole.Owner
     Panel("成員", action = { if (isOwner) Button("邀請成員", { adding = true }, icon = Icons.icon_user_plus) }) {
         QueryView(members, onRetry = model::refresh) { list ->
-            DividedColumn(list) { member ->
+            DividedColumn(list, { it.userId }) { member ->
                 MemberRow(member, member.userId == user.id, isOwner, { removing = member }) { role ->
                     if (role == LedgerRole.Owner) transferring = member
                     else changing.run<Unit> { model.changeRole(ledger, member, role) }

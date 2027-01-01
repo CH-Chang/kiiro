@@ -3,10 +3,12 @@ package app.kiiro.design
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +33,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,8 +45,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -99,14 +105,6 @@ fun Panel(title: String, modifier: Modifier = Modifier, action: @Composable () -
 fun Divider(modifier: Modifier = Modifier) = Spacer(modifier.fillMaxWidth().height(1.dp).background(Kiiro.colors.line))
 
 @Composable
-fun <T> DividedColumn(items: List<T>, modifier: Modifier = Modifier, row: @Composable (T) -> Unit) = Column(modifier.fillMaxWidth()) {
-    items.forEachIndexed { index, item ->
-        if (index > 0) Divider()
-        Box(Modifier.rise(index)) { row(item) }
-    }
-}
-
-@Composable
 fun ErrorNote(message: String?, modifier: Modifier = Modifier) {
     val danger = Kiiro.colors.danger
     message ?: return
@@ -160,15 +158,15 @@ fun Loading(modifier: Modifier = Modifier) = Column(modifier, verticalArrangemen
 val LocalLocked = compositionLocalOf { false }
 
 @Composable
-fun Sheet(title: String, onClose: () -> Unit, scrollable: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(title: String, onClose: () -> Unit, scrollable: Boolean = true, swipeable: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val locked = LocalLocked.current
     var opened by remember { mutableStateOf(!locked) }
     LaunchedEffect(locked) { if (!locked) opened = true }
-    if (opened) SheetWindow(title, onClose, scrollable, content)
+    if (opened) SheetWindow(title, onClose, scrollable, swipeable, content)
 }
 
 @Composable
-private fun SheetWindow(title: String, onClose: () -> Unit, scrollable: Boolean, content: @Composable ColumnScope.() -> Unit) = Dialog(
+private fun SheetWindow(title: String, onClose: () -> Unit, scrollable: Boolean, swipeable: Boolean, content: @Composable ColumnScope.() -> Unit) = Dialog(
     onDismissRequest = onClose,
     properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
 ) {
@@ -183,20 +181,27 @@ private fun SheetWindow(title: String, onClose: () -> Unit, scrollable: Boolean,
         }
     }
     val shown = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { shown.animateTo(1f, tween(520, easing = Motion.Glide)) }
+    LaunchedEffect(Unit) { shown.animateTo(1f, Motion.smooth()) }
+    val close by rememberUpdatedState(onClose)
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val pull = remember { SheetPull(scope, swipeable, density) { close() } }
     val colors = Kiiro.colors
     val maxHeight = LocalWindowInfo.current.containerDpSize.height * 0.92f
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier
-                .graphicsLayer { translationY = size.height * (1 - shown.value) }
+                .graphicsLayer { translationY = size.height * (1 - shown.value) + pull.offset }
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
                 .heightIn(max = maxHeight)
+                .drawBehind { drawRect(colors.surface, Offset(0f, size.height), Size(size.width, 96.dp.toPx())) }
                 .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
                 .background(colors.surface)
                 .navigationBarsPadding()
-                .imePadding(),
+                .imePadding()
+                .draggable(rememberDraggableState(pull::drag), Orientation.Vertical, onDragStopped = { pull.release(it) })
+                .nestedScroll(pull),
         ) {
             Row(Modifier.padding(start = 20.dp, top = 8.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), Kiiro.type.lg, weight = Typography.Bold, maxLines = 1)
@@ -220,7 +225,7 @@ fun FormSheet(
     error: String? = null,
     danger: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
-) = Sheet(title, onClose) {
+) = Sheet(title, onClose, swipeable = false) {
     content()
     ErrorNote(error)
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End)) {

@@ -1,6 +1,7 @@
 package app.kiiro.design
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +20,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -37,7 +39,11 @@ val Corner = RoundedCornerShape(2.dp)
 enum class ButtonKind { Primary, Secondary, Quiet, Danger }
 
 fun Modifier.onPress(enabled: Boolean = true, role: Role = Role.Button, label: String? = null, ripples: Boolean = true, action: () -> Unit) =
-    if (ripples) clickable(enabled, label, role, onClick = action) else clickable(null, indication = null, enabled, label, role, onClick = action)
+    if (!ripples) clickable(null, indication = null, enabled, label, role, onClick = action)
+    else composed {
+        val interaction = remember { MutableInteractionSource() }
+        press(interaction, depth = 0.97f).clickable(interaction, LocalIndication.current, enabled, label, role, onClick = action)
+    }
 
 @Composable
 fun Button(

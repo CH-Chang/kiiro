@@ -2,7 +2,6 @@ package app.kiiro.screens.calendar
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -92,7 +91,7 @@ private fun Day(
     val colors = Kiiro.colors
     val weekday = weekdayOf(date)
     val isWeekend = weekday % 6 == 0
-    val highlight by animateFloatAsState(if (selected) 1f else 0f, tween(400, easing = Motion.Glide), label = "day")
+    val highlight by animateFloatAsState(if (selected) 1f else 0f, Motion.bouncy(), label = "day")
     val description = buildString {
         append(formatDay(date))
         if (day != null) append(",實付 ${formatAmount(day.net)} 元")
@@ -144,7 +143,7 @@ private fun Day(
 @Composable
 private fun Bar(day: DayTotal, index: Int, highest: Double, showsRewards: Boolean, selected: Boolean) {
     val colors = Kiiro.colors
-    val width by animateDpAsState(if (selected) 28.dp else 26.dp, tween(300), label = "bar")
+    val width by animateDpAsState(if (selected) 28.dp else 26.dp, Motion.bouncy(), label = "bar")
     val grown = entrance(duration = 600, delay = index * 14)
     val ripple = loop(8_000, delay = 3_000 + index * 55)
     Text(formatCompact(day.net), style = Kiiro.type.figure(Kiiro.type.xs), maxLines = 1)

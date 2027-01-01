@@ -30,7 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val STROKES = 18
-private const val PAGE_TRANSITION = 420L
+internal const val PAGE_TRANSITION = 420L
 private const val MESSAGE_TIME = 1_700
 private val burst = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 

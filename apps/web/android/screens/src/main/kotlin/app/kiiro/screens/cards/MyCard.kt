@@ -28,6 +28,7 @@ import app.kiiro.design.IconButton
 import app.kiiro.design.Icons
 import app.kiiro.design.Kiiro
 import app.kiiro.design.Panel
+import app.kiiro.design.RollingText
 import app.kiiro.design.Text
 import app.kiiro.design.TextLink
 import app.kiiro.design.Typography
@@ -75,7 +76,7 @@ fun MyCard(card: Card, secret: CardSecrets?, book: Book, navigator: Navigator, m
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(describeCap(cap, rule.unit), Modifier.weight(1f), Kiiro.type.sm, Kiiro.colors.muted)
                             val shown = if (usage.data == null) "–" else formatAmount(used)
-                            Text("$shown / ${formatAmount(cap.limit)}", style = Kiiro.type.figure(Kiiro.type.sm))
+                            RollingText("$shown / ${formatAmount(cap.limit)}", style = Kiiro.type.figure(Kiiro.type.sm))
                         }
                         SegmentMeter(used, cap.limit, warns = true)
                     }

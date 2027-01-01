@@ -1,7 +1,6 @@
 package app.kiiro.screens.channels
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -35,6 +34,7 @@ import app.kiiro.design.Icon
 import app.kiiro.design.Icons
 import app.kiiro.design.Kiiro
 import app.kiiro.design.Labelled
+import app.kiiro.design.Motion
 import app.kiiro.design.Sheet
 import app.kiiro.design.Text
 import app.kiiro.design.TextInput
@@ -87,7 +87,7 @@ fun ChannelGroups(book: Book, search: String, selected: List<String> = emptyList
 
 @Composable
 private fun GroupHeader(group: Group, open: Boolean, chosen: Int, enabled: Boolean, onToggle: () -> Unit) {
-    val rotation by animateFloatAsState(if (open) 180f else 0f, tween(300), label = "group")
+    val rotation by animateFloatAsState(if (open) 180f else 0f, Motion.bouncy(), label = "group")
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).onPress(enabled, action = onToggle),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

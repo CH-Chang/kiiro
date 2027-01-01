@@ -123,7 +123,7 @@ private fun TopBar(navigator: Navigator, model: ShellViewModel, modifier: Modifi
 private fun Tabs(navigator: Navigator) {
     val marker = Kiiro.colors.marker
     val selected = navigator.current.tab
-    val index by animateFloatAsState((selected?.ordinal ?: 0).toFloat(), tween(480, easing = Motion.Spring), label = "tab")
+    val index by animateFloatAsState((selected?.ordinal ?: 0).toFloat(), Motion.bouncy(), label = "tab")
     val shown by animateFloatAsState(if (selected == null) 0f else 1f, tween(200), label = "tab")
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).drawBehind {
@@ -153,7 +153,7 @@ private fun Pages(user: User, navigator: Navigator, onReward: (Double) -> Unit, 
     val departure = with(density) { 36.dp.roundToPx() }
     val move = { forward: Boolean ->
         val direction = if (forward) 1 else -1
-        (fadeIn(tween(440, easing = Motion.Glide)) + slideInHorizontally(tween(440, easing = Motion.Glide)) { direction * arrival }) togetherWith
+        (fadeIn(tween(280)) + slideInHorizontally(Motion.smooth()) { direction * arrival }) togetherWith
             (fadeOut(tween(160)) + slideOutHorizontally(tween(160)) { -direction * departure })
     }
     NavDisplay(

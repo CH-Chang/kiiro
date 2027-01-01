@@ -90,7 +90,7 @@ private fun TotpGuide(setup: TotpSetup) = Column(verticalArrangement = Arrangeme
 }
 
 @Composable
-internal fun RecoveryCodesDialog(codes: List<String>, onClose: () -> Unit) = Sheet("備用碼", onClose) {
+internal fun RecoveryCodesDialog(codes: List<String>, onClose: () -> Unit) = Sheet("備用碼", onClose, swipeable = false) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }

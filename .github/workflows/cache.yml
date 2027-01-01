@@ -33,7 +33,7 @@ jobs:
       - run: pnpm --filter "@kiiro/web" exec cap sync android
       - run: bash ./gradlew jvmTest syncJs --build-cache --console=plain
         working-directory: packages/domain
-      - run: bash ./gradlew :app:testDebugUnitTest :data:testDebugUnitTest :screens:testDebugUnitTest :app:assembleRelease --parallel --build-cache -Dorg.gradle.jvmargs=-Xmx4g --console=plain
+      - run: bash ./gradlew :app:testDebugUnitTest :data:testDebugUnitTest :design:testDebugUnitTest :screens:testDebugUnitTest :app:assembleRelease --parallel --build-cache -Dorg.gradle.jvmargs=-Xmx4g --console=plain
         working-directory: apps/web/android
         env:
           VITE_API_URL: ${{ vars.API_URL }}

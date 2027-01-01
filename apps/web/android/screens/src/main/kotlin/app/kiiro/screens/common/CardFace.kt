@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -32,11 +31,16 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.kiiro.data.repository.Catalog
 import app.kiiro.design.Corner
@@ -55,9 +59,9 @@ const val CARD_RATIO = 1.586f
 private const val RATIO_TOLERANCE = 0.07f
 private val plastic = Color(0xFF1B1B1D)
 private val print = Color(0xFFF6F5F1)
-private val cardShape = GenericShape { size, _ ->
-    val corner = CornerRadius(maxOf(size.width, size.height) * 0.04f)
-    addRoundRect(RoundRect(0f, 0f, size.width, size.height, corner))
+private val cardShape = object : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
+        Outline.Rounded(RoundRect(size.toRect(), CornerRadius(size.maxDimension * 0.04f)))
 }
 
 fun isCardShaped(ratio: Float): Boolean {

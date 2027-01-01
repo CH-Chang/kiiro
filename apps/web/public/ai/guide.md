@@ -1,6 +1,6 @@
 # KIIRO AI 使用說明
 
-KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡的回饋活動並替使用者設定規則,也可以查帳、比較刷哪張卡最划算,以及記帳。你不能刪除帳目或卡片,也看不到成員與邀請碼。
+KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡的回饋活動並替使用者設定規則,也可以查帳、比較刷哪張卡最划算,以及記帳。你不能刪除任何資料,也看不到成員與邀請碼。
 
 透過 MCP 連線時,略過「連線」與「呼叫」兩節,直接使用提供的工具;下文的 `cards list`、`cards update` 對應 `list_cards`、`update_card`,其餘類推。
 
@@ -30,12 +30,16 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 | `channels` | `list` | | 通路;`region` 是通常的消費地區(`domestic`、`overseas`),`null` 代表不固定,記帳時據此填 `overseas` |
 | `channels` | `save` | `{"name","categoryId"}` | 新增通路;加上 `id` 則為修改,可加上 `region` |
 | `channels` | `listCategories` | | 消費類別;`parentId` 是上層類別 |
+| `channels` | `saveCategory` | `{"name","icon","color","parentId"}` | 新增類別;加上 `id` 則為修改。`icon` 為 `utensils`、`shopping-bag`、`train`、`film`、`smartphone`、`heart-pulse` 或 `tag`,`color` 填 `stone`,`parentId` 為上層類別或 `null`,最多兩層。預設類別不能修改 |
 | `paymentTools` | `list` | | 付款方式;`needsCard` 表示可搭配信用卡 |
+| `paymentTools` | `save` | `{"name","needsCard"}` | 新增付款方式;加上 `id` 則為修改。預設付款方式不能修改 |
 | `transactions` | `listLedger` | `帳本 id`, `{"from","to"}` | 帳本在一段期間的帳目 |
 | `transactions` | `get` | `帳目 id` | 單筆帳目 |
 | `transactions` | `suggest` | | 依習慣推薦的消費 |
 | `transactions` | `compareCards` | `消費` | 每張手上的卡的回饋明細;`net` 是實付金額,越低越划算 |
 | `transactions` | `capUsage` | `卡片 id`, `日期` | 各回饋上限已使用的額度 |
+| `transactions` | `targetProgress` | `卡片 id`, `日期` | 有消費門檻的規則在當期已累積的金額與筆數 |
+| `transactions` | `recalculate` | `卡片 id`, `起始日期` | 依目前規則重算從這天起的回饋,回傳更新的筆數 |
 | `transactions` | `save` | `帳目` | 新增或修改帳目 |
 
 「消費」的欄位:
@@ -127,7 +131,7 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 
 新增卡片時,還要提供 `owned`、`catalogId`、`bankCode`、`bankName`、`name`、`note`、`overseasFeeRate`(百分比)、`statementDay`(結帳日)、`postingDays`(刷卡後通常幾天入帳,不確定填 `0`)、`rounding`(每筆 `round` 四捨五入或 `floor` 無條件捨去;整期帳單加總後才進位則填 `round-statement` 或 `floor-statement`)、`planPolicy`(`daily` 或 `month-end`)與 `planSwitches`(`[]`)。銀行代碼與 `catalogId` 可從 `<網址>/catalog/catalog.json` 查到,查不到時 `catalogId` 填 `null`。卡面圖片會依 `catalogId` 自動顯示,不能由 AI 設定。結帳日要問使用者。
 
-修改規則不會立即改變已記錄的回饋,但有上限或累積門檻的卡片在下次記帳時會重算受影響的消費;使用者可在「卡片 → 回饋規則」執行「重新計算」。
+修改規則不會立即改變已記錄的回饋,但有上限或累積門檻的卡片在下次記帳時會重算受影響的消費;要一併更新時,先問使用者從哪一天開始,再用 `transactions recalculate` 重算。
 
 ### 連結帳戶的付款方式
 

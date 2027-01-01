@@ -31,7 +31,7 @@ export function AgentsPanel() {
   return (
     <Panel title="連接 AI">
       <div className="space-y-4 text-sm">
-        <p className="text-muted">AI 可以上網查活動後替你設定卡片回饋,也可以查帳、比較刷哪張卡和記帳。不能刪除帳目與卡片。</p>
+        <p className="text-muted">AI 可以上網查活動後替你設定卡片回饋,也可以查帳、比較刷哪張卡和記帳,並整理通路、類別與付款方式。不能刪除任何資料。</p>
         <div className="space-y-2">
           <p>Claude、ChatGPT 等支援 MCP 的 AI:新增自訂連接器,貼上這個網址,再登入並同意連線。</p>
           <p className="wrap-anywhere bg-sunken px-3 py-2 font-medium">{mcpUrl()}</p>

@@ -117,6 +117,25 @@ it('connects an agent after approval, limits what it can do and stops when revok
   const [saved] = await (await alice('cards/list', [])).json();
   expect(saved).toMatchObject({ name: '測試卡', imageUrl: card.imageUrl, rules: [rule] });
 
+  const call = async (group: string, method: string, args: unknown[]) => {
+    await writeFile(input, JSON.stringify(args));
+    return read(group, method, input);
+  };
+  const drinks = await call('channels', 'saveCategory', [{ name: '飲料', icon: 'tag', color: 'stone', parentId: 'dining' }]);
+  expect(await read('channels', 'listCategories')).toContainEqual(drinks);
+  expect(await call('paymentTools', 'save', [{ name: '禮券', needsCard: false }])).toMatchObject({ name: '禮券' });
+  const spent = { ...purchase, id: 'spent', cardId, paymentToolId: 'physical-card', amount: 1000, date: '2026-01-31', note: '', ledgerIds: [ledgers[0].id] };
+  expect(await call('transactions', 'save', [spent])).toMatchObject({ reward: 20 });
+  const spendTarget = { amount: 500, period: 'month' };
+  await call('cards', 'update', [cardId, { rules: [{ ...rule, rate: 3, spendTarget }] }]);
+  expect(await call('transactions', 'targetProgress', [cardId, '2026-01-31'])).toEqual({ base: { amount: 1000, count: 1 } });
+  expect(await call('transactions', 'recalculate', [cardId, '2026-01-01'])).toBe(1);
+  expect(await call('transactions', 'listLedger', [ledgers[0].id])).toContainEqual(expect.objectContaining({ id: 'spent', reward: 30 }));
+  for (const method of ['delete', 'deleteCategory']) {
+    await writeFile(input, JSON.stringify([drinks.id]));
+    expect((await run('channels', method, input)).output).toContain('不能使用此功能');
+  }
+
   const [agent] = await (await alice('agents/list', [])).json();
   expect(agent.name).toBe('Claude');
   const mallory = await signIn('mallory');

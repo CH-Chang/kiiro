@@ -54,7 +54,7 @@ export function ConnectAgentPage() {
         </div>
         <TextField label="名稱" required maxLength={50} value={name} onChange={(event) => setName(event.target.value)} />
         <div className="space-y-2 text-sm">
-          <p>同意後,這個 AI 可以用 {user.email} 查看帳目與卡片,並新增或修改帳目、卡片回饋與通路。30 天後自動失效。</p>
+          <p>同意後,這個 AI 可以用 {user.email} 查看帳目與卡片,並新增或修改帳目、卡片回饋、通路、類別、付款方式與帳本設定。不能刪除任何資料。30 天後自動失效。</p>
           <p className="font-medium">如果不是你要求 AI 連線,請直接關閉這個頁面。</p>
         </div>
         <ErrorNote error={approving.error} />

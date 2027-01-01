@@ -21,9 +21,9 @@ const requestLifetime = 600;
 const allowed: { [G in keyof Gateway]?: (keyof Gateway[G])[] } = {
   ledgers: ['list', 'update'],
   cards: ['list', 'create', 'update'],
-  channels: ['list', 'save', 'listCategories'],
-  paymentTools: ['list'],
-  transactions: ['compareCards', 'save', 'suggest', 'capUsage', 'get', 'listLedger'],
+  channels: ['list', 'save', 'listCategories', 'saveCategory'],
+  paymentTools: ['list', 'save'],
+  transactions: ['compareCards', 'save', 'suggest', 'capUsage', 'targetProgress', 'recalculate', 'get', 'listLedger'],
 };
 
 export const hiddenFields = new Set(['inviteCode', 'imageUrl']);

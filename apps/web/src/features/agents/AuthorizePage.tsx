@@ -48,7 +48,7 @@ export function AuthorizePage() {
                 同意後會回到 <strong className="wrap-anywhere">{destination}</strong>。名稱由對方提供,請確認這個網址是你正在使用的 AI。
               </p>
               <div className="space-y-2 text-sm">
-                <p>這個 AI 可以用 {user.email} 查看帳目與卡片,並新增或修改帳目、卡片回饋與通路。不能刪除帳目與卡片。</p>
+                <p>這個 AI 可以用 {user.email} 查看帳目與卡片,並新增或修改帳目、卡片回饋、通路、類別、付款方式與帳本設定。不能刪除任何資料。</p>
                 <p className="text-muted">30 天沒有使用會自動失效,也可以隨時在設定中斷。</p>
                 <p className="font-medium">如果不是你要求連線,請按不同意。</p>
               </div>

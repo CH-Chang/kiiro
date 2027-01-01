@@ -122,6 +122,26 @@ export function createMcp({ openGateway, readGuide }: McpOptions) {
       (input) => respond(() => gateway.transactions.capUsage(input.cardId, input.date)),
     );
     server.registerTool(
+      'get_target_progress',
+      {
+        title: '查詢消費門檻進度',
+        description: '卡片各規則在當期已累積的消費金額與筆數,以規則 id 對應;只列出有消費門檻的規則',
+        inputSchema: z.object({ cardId, date: day }),
+        annotations: reads,
+      },
+      (input) => respond(() => gateway.transactions.targetProgress(input.cardId, input.date)),
+    );
+    server.registerTool(
+      'recalculate_rewards',
+      {
+        title: '重新計算回饋',
+        description: '依卡片目前的規則,重算從這天起已記錄帳目的回饋,回傳更新的筆數。修改規則後,先讓使用者確認要重算',
+        inputSchema: z.object({ cardId, from: day }),
+        annotations: changes,
+      },
+      (input) => respond(() => gateway.transactions.recalculate(input.cardId, input.from)),
+    );
+    server.registerTool(
       'save_transaction',
       {
         title: '記帳',
@@ -151,6 +171,32 @@ export function createMcp({ openGateway, readGuide }: McpOptions) {
         annotations: changes,
       },
       (input) => respond(() => gateway.channels.save(input)),
+    );
+    server.registerTool(
+      'save_category',
+      {
+        title: '儲存類別',
+        description: '新增類別;提供 id 則為修改,預設類別不能修改',
+        inputSchema: z.object({
+          id: id.optional(),
+          name: text,
+          icon: z.enum(['utensils', 'shopping-bag', 'train', 'film', 'smartphone', 'heart-pulse', 'tag']),
+          color: text.default('stone'),
+          parentId: id.nullish().describe('上層類別 id,最多兩層;最上層為 null,修改時省略則維持原樣'),
+        }),
+        annotations: changes,
+      },
+      (input) => respond(() => gateway.channels.saveCategory(input)),
+    );
+    server.registerTool(
+      'save_payment_tool',
+      {
+        title: '儲存付款方式',
+        description: '新增付款方式;提供 id 則為修改,預設付款方式不能修改',
+        inputSchema: z.object({ id: id.optional(), name: text, needsCard: z.boolean().describe('是否可搭配信用卡') }),
+        annotations: changes,
+      },
+      (input) => respond(() => gateway.paymentTools.save(input)),
     );
     server.registerTool(
       'create_card',

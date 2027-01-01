@@ -121,7 +121,7 @@ it('connects through OAuth, serves the tools and stops when revoked', async () =
   const client = await connect(token);
   const { tools } = await client.listTools();
   expect(tools.every(({ title, annotations }) => title && annotations?.readOnlyHint !== undefined)).toBe(true);
-  expect(tools.map(({ name }) => name)).not.toContain('delete_transaction');
+  expect(tools.filter(({ name }) => name.includes('delete'))).toEqual([]);
 
   const call = async (name: string, args: Record<string, unknown> = {}) => {
     const result = await client.callTool({ name, arguments: args });
@@ -155,6 +155,12 @@ it('connects through OAuth, serves the tools and stops when revoked', async () =
   expect(await (await alice('cards/list', [])).text()).not.toContain('evil.example');
   const [updated] = await (await alice('cards/list', [])).json();
   expect(updated).toMatchObject({ ...card, rules: [rule] });
+
+  const drinks = await call('save_category', { name: '飲料', icon: 'tag', parentId: 'dining' });
+  expect(JSON.parse(drinks.text)).toMatchObject({ name: '飲料', color: 'stone', parentId: 'dining' });
+  expect((await call('save_payment_tool', { name: '禮券', needsCard: false })).failed).toBe(false);
+  expect((await call('get_target_progress', { cardId, date: '2026-01-31' })).text).toBe('{}');
+  expect((await call('recalculate_rewards', { cardId, from: '2026-01-01' })).text).toBe('0');
 
   const mallory = await signIn('mallory');
   const others = await exchange(clientId, await approve(mallory, clientId));

@@ -1,12 +1,14 @@
-import type { Card, CardInput, IsoDate, RewardRule } from '@kiiro/core';
+import { isRuleActive, todayInTaipei, type Card, type CardInput, type IsoDate, type RewardRule } from '@kiiro/core';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useAction, useCategories, useChannels, usePaymentTools } from '../../shared/queries.js';
 import { Button, IconButton } from '../../shared/ui/Button.js';
 import { FormDialog } from '../../shared/ui/Dialog.js';
 import { EmptyState } from '../../shared/ui/Feedback.js';
+import { SwitchField } from '../../shared/ui/Field.js';
 import { Pencil, Plus, Trash2 } from '../../shared/ui/icons.js';
 import { Panel } from '../../shared/ui/Page.js';
+import { usePreferences } from '../../stores/preferences.js';
 import { keepsConditions, toInput } from './card-input.js';
 import { CardFormDialog } from './CardFormDialog.js';
 import { kindNames } from './kind-names.js';
@@ -41,6 +43,10 @@ export function CardRules({ card }: { card: Card }) {
   const { data: channels = [] } = useChannels();
   const { data: categories = [] } = useCategories();
   const { data: tools = [] } = usePaymentTools();
+  const { activeRulesOnly, setActiveRulesOnly } = usePreferences();
+  const today = todayInTaipei();
+  const activeRules = card.rules.filter((rule) => isRuleActive(rule, card, today));
+  const hidden = card.rules.length - activeRules.length;
   const close = () => setDialog(null);
   const saving = useAction(
     async (api, input: CardInput) => {
@@ -137,16 +143,26 @@ export function CardRules({ card }: { card: Card }) {
         }
       >
         {card.rules.length ? (
-          <RuleList
-            card={card}
-            rules={card.rules}
-            renderCap={(cap, rule) => <span className="text-muted">{describeCap(cap, rule.unit)}</span>}
-            renderAction={(rule) => (
-              <IconButton label={`編輯 ${rule.name}`} onClick={() => setDialog({ type: 'rule', rule })}>
-                <Pencil size={15} />
-              </IconButton>
+          <>
+            {hidden > 0 && (
+              <SwitchField
+                label="只看目前生效"
+                hint={`${activeRulesOnly ? '已隱藏' : '有'} ${hidden} 條未生效:不在活動期間、條件未達成或屬於其他方案`}
+                checked={activeRulesOnly}
+                onChange={(event) => setActiveRulesOnly(event.target.checked)}
+              />
             )}
-          />
+            <RuleList
+              card={card}
+              rules={activeRulesOnly ? activeRules : card.rules}
+              renderCap={(cap, rule) => <span className="text-muted">{describeCap(cap, rule.unit)}</span>}
+              renderAction={(rule) => (
+                <IconButton label={`編輯 ${rule.name}`} onClick={() => setDialog({ type: 'rule', rule })}>
+                  <Pencil size={15} />
+                </IconButton>
+              )}
+            />
+          </>
         ) : (
           <EmptyState title={`依官方公告設定回饋,例如「${card.kind === 'account' ? 'iPASS MONEY 2%' : 'LINE Pay 3%'},每月上限 200 元」。`} />
         )}

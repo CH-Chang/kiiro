@@ -1,4 +1,4 @@
-import type { CardKind } from '@kiiro/core';
+import { todayInTaipei, type CardKind } from '@kiiro/core';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useCards } from '../../shared/queries.js';
@@ -7,8 +7,9 @@ import { EmptyState, QueryView } from '../../shared/ui/Feedback.js';
 import { Plus } from '../../shared/ui/icons.js';
 import { Page } from '../../shared/ui/Page.js';
 import { AddCardDialog } from './AddCardDialog.js';
-import { BankLogo } from './BankLogo.js';
+import { allCards, viewCards } from './card-view.js';
 import { CardComparison } from './CardComparison.js';
+import { CardList } from './CardList.js';
 import { CardRules } from './CardRules.js';
 import { CardTabs } from './CardTabs.js';
 
@@ -35,31 +36,14 @@ export function RulesPage() {
     >
       <CardTabs current="/cards/rules" />
       <QueryView query={cards}>
-        {(list) => {
+        {(saved) => {
+          const list = viewCards(saved, undefined, allCards, todayInTaipei());
           const card = list.find((item) => item.id === cardId) ?? list[0];
           if (!card) return <EmptyState title="加入信用卡或支付帳戶並設定回饋規則,沒有的卡也可以加進來比較。" />;
           return (
             <div className="space-y-8">
               <div className="grid items-start gap-x-10 gap-y-6 md:grid-cols-[15rem_minmax(0,1fr)]">
-                <ul aria-label="卡片" className="max-h-64 overflow-y-auto border-t-2 border-ink md:max-h-none">
-                  {list.map((item) => (
-                    <li key={item.id} className="border-b border-line">
-                      <button
-                        type="button"
-                        aria-current={item.id === card.id}
-                        onClick={() => select(item.id)}
-                        className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-shadow duration-300 hover:bg-ink/5 aria-[current=true]:shadow-[inset_4px_0_0_rgb(var(--marker))]"
-                      >
-                        <BankLogo code={item.bankCode} className="size-5" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">{item.name}</span>
-                          <span className="block truncate text-xs text-muted">{item.bankName}</span>
-                        </span>
-                        {item.owned && <span className="shrink-0 bg-marker px-1.5 text-xs font-medium text-[#191a1c]">我有</span>}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <CardList cards={list} selectedId={card.id} onSelect={select} />
                 <CardRules key={card.id} card={card} />
               </div>
               {list.length > 1 && <CardComparison cards={list} onSelect={select} />}

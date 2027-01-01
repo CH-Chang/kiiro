@@ -4,6 +4,7 @@ import { expiryStatus } from '../src/domain/expiry.js';
 import { ledgerPeriodOf, ledgerPeriodRange } from '../src/domain/ledger-period.js';
 import {
   calculateRewards,
+  isRuleActive,
   rulesForChannel,
   targetProgressOn,
   trackRewards,
@@ -298,6 +299,20 @@ describe('expiryStatus', () => {
   it('rejects malformed input', () => {
     expect(() => expiryStatus('13/26', '2026-01-01')).toThrow(RangeError);
   });
+});
+
+it('treats a rule as active only in season, with its requirement met and its plan chosen', () => {
+  const rules = [
+    rule({ id: 'plain', rate: 1 }),
+    rule({ id: 'ended', rate: 1, endDate: '2026-10-04' }),
+    rule({ id: 'future', rate: 1, startDate: '2026-10-06' }),
+    rule({ id: 'unmet', rate: 1, requirement: { period: 'month', metIn: [] } }),
+    rule({ id: 'chosen', rate: 1, planId: 'A' }),
+    rule({ id: 'other', rate: 1, planId: 'B' }),
+  ];
+  const switched = card({ rules, planPolicy: 'daily', planSwitches: [{ from: '2026-10-01', planId: 'A' }] });
+  const active = rules.filter((item) => isRuleActive(item, switched, '2026-10-05'));
+  expect(active.map(({ id }) => id)).toEqual(['plain', 'chosen']);
 });
 
 describe('rulesForChannel', () => {

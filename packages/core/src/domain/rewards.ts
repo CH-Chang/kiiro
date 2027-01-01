@@ -129,6 +129,9 @@ const isInSeason = (rule: RewardRule, date: IsoDate) =>
 const isRunning = (rule: RewardRule, card: RewardCard, date: IsoDate) =>
   isRequirementMet(rule, card.statementDay, date) && isInSeason(rule, date);
 
+export const isRuleActive = (rule: RewardRule, card: RewardCard, date: IsoDate) =>
+  isRunning(rule, card, date) && (!rule.planId || rule.planId === activePlan(card, date));
+
 const accepts = ({ match }: RewardRule, purchase: Purchase) =>
   (!match.region || match.region === (purchase.overseas ? 'overseas' : 'domestic')) &&
   (!match.weekdays?.length || match.weekdays.includes(weekdayOf(purchase.date))) &&

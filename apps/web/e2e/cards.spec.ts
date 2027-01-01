@@ -117,3 +117,21 @@ test('trims catalogue faces and shows portrait cards upright', async ({ page }) 
   expect(wide.image[0] / wide.face[0]).toBeCloseTo(1.25, 1);
   expect(wide.image[1] / wide.face[1]).toBeCloseTo(1.32, 1);
 });
+
+test('finds a card in a long list and shows only the rules in effect', async ({ page }) => {
+  const card = cardWithRule('目標卡', {});
+  const rules = [...card.rules, { ...card.rules[0], id: 'old', name: '過期活動', endDate: '2020-01-31' }];
+  await callApi(page, 'cards/create', [{ ...card, rules }]);
+  for (let index = 0; index < 12; index += 1) await callApi(page, 'cards/create', [cardWithRule(`其他卡${index}`, {})]);
+  await page.goto('/cards/rules');
+  await page.getByLabel('搜尋卡片').fill('目標');
+  const list = page.getByRole('list', { name: '卡片', exact: true });
+  await expect(list.getByRole('button')).toHaveCount(1);
+  await list.getByRole('button', { name: /目標卡/ }).click();
+  await expect(page.getByText('過期活動')).toBeVisible();
+  await page.getByLabel('只看目前生效').check();
+  await expect(page.getByText('過期活動')).toHaveCount(0);
+  await expect(page.getByText('目標卡加碼')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('只看目前生效')).toBeChecked();
+});

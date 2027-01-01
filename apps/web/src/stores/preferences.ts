@@ -9,6 +9,8 @@ interface PreferencesState {
   dismissedSuggestions: string[];
   registrationsCollapsed: boolean;
   toggleRegistrations: () => void;
+  activeRulesOnly: boolean;
+  setActiveRulesOnly: (activeRulesOnly: boolean) => void;
   locationEnabled: boolean;
   visits: Visit[];
   setLocationEnabled: (locationEnabled: boolean) => void;
@@ -26,6 +28,7 @@ const initial = {
   cardId: null,
   dismissedSuggestions: [],
   registrationsCollapsed: false,
+  activeRulesOnly: false,
   locationEnabled: false,
   visits: [],
 };
@@ -38,6 +41,7 @@ export const usePreferences = create<PreferencesState>()(
     (set) => ({
       ...initial,
       toggleRegistrations: () => set((state) => ({ registrationsCollapsed: !state.registrationsCollapsed })),
+      setActiveRulesOnly: (activeRulesOnly) => set({ activeRulesOnly }),
       dismissSuggestion: (key) =>
         set(({ dismissedSuggestions }) => ({
           dismissedSuggestions: [key, ...dismissedSuggestions].slice(0, rememberedDismissals),

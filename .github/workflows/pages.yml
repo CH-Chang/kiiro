@@ -3,14 +3,7 @@ name: Web
 on:
   workflow_dispatch:
   push:
-    branches: [master]
-    paths:
-      - apps/web/**
-      - packages/**
-      - pnpm-lock.yaml
-      - .github/workflows/pages.yml
-      - '!apps/web/android/**'
-      - '!apps/web/e2e/**'
+    tags: ['v*']
 
 permissions:
   contents: read

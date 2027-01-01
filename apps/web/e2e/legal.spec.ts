@@ -18,6 +18,7 @@ visitor('shows the terms and the privacy notice before signing in', async ({ pag
 
 test('keeps the terms and the privacy notice in settings', async ({ page }) => {
   await openSettings(page, '關於');
+  await expect(page.getByText('#比特反轉計畫')).toBeVisible();
   await page.getByRole('button', { name: '隱私權聲明' }).click();
   await expect(page.getByRole('dialog', { name: '隱私權聲明' })).toContainText('只留在你裝置上的資料');
 });

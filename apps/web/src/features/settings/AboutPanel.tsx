@@ -36,6 +36,10 @@ export function AboutPanel() {
         <LegalLink id="terms" />
         <LegalLink id="privacy" />
       </div>
+      <footer className="text-xs text-muted">
+        <p>#比特反轉計畫</p>
+        <p>Copyright © 2026 KIIRO. All rights reserved.</p>
+      </footer>
     </div>
   );
 }

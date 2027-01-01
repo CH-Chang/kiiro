@@ -156,5 +156,9 @@ fun AboutPanel(model: SettingsViewModel = hiltViewModel()) {
             TextLink("使用者條款", { openLink("${model.site}/terms") })
             TextLink("隱私權聲明", { openLink("${model.site}/privacy") })
         }
+        Column {
+            Text("#比特反轉計畫", style = Kiiro.type.xs, color = Kiiro.colors.muted)
+            Text("Copyright © 2026 KIIRO. All rights reserved.", style = Kiiro.type.xs, color = Kiiro.colors.muted)
+        }
     }
 }

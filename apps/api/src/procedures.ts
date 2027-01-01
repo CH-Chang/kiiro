@@ -124,10 +124,10 @@ export const procedures: Schemas = {
   },
   channels: {
     list: z.tuple([]),
-    save: z.tuple([z.object({ id: id.optional(), name: text, categoryId: id })]),
+    save: z.tuple([z.object({ id: id.optional(), name: text, categoryId: id, region: z.enum(['domestic', 'overseas']).nullish() })]),
     delete: z.tuple([id]),
     listCategories: z.tuple([]),
-    saveCategory: z.tuple([z.object({ id: id.optional(), name: text, icon: text, color: text })]),
+    saveCategory: z.tuple([z.object({ id: id.optional(), name: text, icon: text, color: text, parentId: id.nullish() })]),
     deleteCategory: z.tuple([id]),
   },
   paymentTools: {

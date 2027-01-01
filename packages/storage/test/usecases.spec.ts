@@ -531,6 +531,51 @@ describe.each(storeFactories)('usecases on %s', (_, createStore) => {
     expect(quotes).toMatchObject([{ cardId: card.id, lines: [] }]);
   });
 
+  describe('nested categories', () => {
+    const category = { name: '飲料', icon: 'tag', color: 'stone' };
+    const ruleFor = (match: object) =>
+      cardInput({ rules: [{ id: 'r', name: '加碼', rate: 10, stackGroup: 'bonus', match, unit: 'cash', unitValue: 1 }] });
+
+    it('applies a rule for the parent to its subcategories, but not the other way round', async () => {
+      const drinks = await app.channels.saveCategory(alice, { ...category, parentId: 'dining' });
+      const cafe = await app.channels.save(alice, { name: '咖啡店', categoryId: drinks.id });
+      const diner = await app.channels.save(alice, { name: '餐廳', categoryId: 'dining' });
+      const parent = await app.cards.create(alice, ruleFor({ categoryIds: ['dining'] }));
+      const child = await app.cards.create(alice, ruleFor({ categoryIds: [drinks.id] }));
+      const excluded = await app.cards.create(alice, ruleFor({ excludedCategoryIds: ['dining'] }));
+      const rewarded = async (channelId: string) => {
+        const quotes = await app.transactions.compareCards(alice, purchase({ paymentToolId: 'line-pay', channelId }));
+        return quotes.filter(({ lines }) => lines.length).map(({ cardId }) => cardId).sort();
+      };
+      expect(await rewarded(cafe.id)).toEqual([parent.id, child.id].sort());
+      expect(await rewarded(diner.id)).toEqual([parent.id]);
+
+      const input = purchase({ paymentToolId: 'line-pay', channelId: cafe.id });
+      expect(await app.transactions.save(alice, { ...input, cardId: parent.id })).toMatchObject({ reward: 100 });
+      expect(await app.transactions.save(alice, { ...input, cardId: excluded.id })).toMatchObject({ reward: 0 });
+      expect((await app.cards.list(alice)).find(({ id }) => id === parent.id)?.rules[0].match.categoryIds).toEqual(['dining']);
+    });
+
+    it('allows two levels and keeps the contents when a category is deleted', async () => {
+      const save = app.channels.saveCategory;
+      const drinks = await save(alice, { ...category, parentId: 'dining' });
+      const channel = await app.channels.save(alice, { name: '咖啡店', categoryId: drinks.id, region: 'overseas' });
+      await expect(save(alice, { ...category, parentId: drinks.id })).rejects.toMatchObject({ code: 'invalid' });
+      await expect(save(bob, { ...category, parentId: drinks.id })).rejects.toMatchObject({ code: 'not-found' });
+      expect(await save(alice, { ...category, id: drinks.id, name: '手搖' })).toMatchObject({ parentId: 'dining' });
+      expect(await app.channels.save(alice, { id: channel.id, name: '咖啡', categoryId: drinks.id })).toMatchObject({ region: 'overseas' });
+      await app.channels.deleteCategory(alice, drinks.id);
+      expect(await app.channels.list(alice)).toMatchObject([{ categoryId: 'dining' }]);
+
+      const pets = await save(alice, { ...category, name: '寵物' });
+      const food = await save(alice, { ...category, name: '飼料', parentId: pets.id });
+      await expect(save(alice, { ...category, id: pets.id, parentId: pets.id })).rejects.toMatchObject({ code: 'invalid' });
+      await expect(save(alice, { ...category, id: pets.id, parentId: 'dining' })).rejects.toMatchObject({ code: 'invalid' });
+      await app.channels.deleteCategory(alice, pets.id);
+      expect((await app.channels.listCategories(alice)).find(({ id }) => id === food.id)?.parentId).toBeNull();
+    });
+  });
+
   it('keeps cards that are not owned out of new entries', async () => {
     const card = await app.cards.create(alice, cardInput({ owned: false }));
     const input = purchase({ cardId: card.id, paymentToolId: 'line-pay' });

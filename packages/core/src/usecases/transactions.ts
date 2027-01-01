@@ -1,4 +1,5 @@
 import { addDays, periodKey, periodRange, todayInTaipei, type IsoDate } from '../domain/calendar.js';
+import { includeSubcategories } from '../domain/categories.js';
 import { ignoredCardKey, ignoredRuleKey, membershipId, postingId, type Card, type Posting, type Transaction } from '../domain/entities.js';
 import { DomainError } from '../domain/errors.js';
 import { habitWindow, suggestPurchases, type PurchaseSuggestion } from '../domain/habits.js';
@@ -237,6 +238,15 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     }
   };
 
+  const resolveCategories = async (userId: string, cards: Card[]) => {
+    const usesCategories = cards.some((card) =>
+      card.rules.some(({ match }) => match.categoryIds?.length || match.excludedCategoryIds?.length),
+    );
+    if (!usesCategories) return cards;
+    const categories = await store.categories.find({ where: { userId } });
+    return cards.map((card) => includeSubcategories(card, categories));
+  };
+
   const othersOnCard = async (cardId: string, excludedId: string) =>
     (await store.transactions.find({ where: { cardId } })).filter((item) => item.id !== excludedId);
 
@@ -244,12 +254,15 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     const isAffected = affectedBy(card, from);
     const transactionId = transactions.filter(isAffected).map((item) => item.id);
     const postings = transactionId.length ? await store.postings.find({ where: { transactionId } }) : [];
-    return replay(card, transactions, isAffected, await lockedIn(card.userId, postings), added);
+    const [[resolved], locked] = await Promise.all([resolveCategories(card.userId, [card]), lockedIn(card.userId, postings)]);
+    return replay(resolved, transactions, isAffected, locked, added);
   };
 
   const recalculate = async (card: Card, excludedId: string, from: IsoDate, added?: Transaction) => {
     if (!isCumulative(card)) {
-      return added ? [save('transactions', { ...added, rewards: calculateRewards(card, toPurchase(added), new Map()) })] : [];
+      if (!added) return [];
+      const [resolved] = await resolveCategories(card.userId, [card]);
+      return [save('transactions', { ...added, rewards: calculateRewards(resolved, toPurchase(added), new Map()) })];
     }
     return replayFrom(card, await othersOnCard(card.id, excludedId), from, added);
   };
@@ -273,13 +286,14 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
       if (!cards.length) return [];
 
       const cardIds = cards.map((card) => card.id);
-      const [{ transaction, card: accepted }, history] = await Promise.all([
+      const [{ transaction, card: accepted }, history, resolved] = await Promise.all([
         build(userId, { ...input, cardId: cardIds.find((id) => id === current?.cardId) ?? cardIds[0], note: '' }, current),
         store.transactions.find({ where: { cardId: cardIds } }),
+        resolveCategories(userId, cards),
       ]);
       if (!accepted) return [];
 
-      return cards.map((card) => {
+      return resolved.map((card) => {
         const others = history.filter((item) => item.cardId === card.id && item.id !== transaction.id);
         const usage = usageOf(card, others, (item) => chronological(item, transaction) < 0);
         const rewards = calculateRewards(card, toPurchase(transaction), usage);
@@ -369,7 +383,7 @@ export function createTransactionUsecases({ store, now }: Dependencies) {
     },
 
     async targetProgress(userId: string, cardId: string, date: IsoDate): Promise<Record<string, TargetProgress>> {
-      const card = requireOwned(await store.cards.get(cardId), userId, '卡片');
+      const [card] = await resolveCategories(userId, [requireOwned(await store.cards.get(cardId), userId, '卡片')]);
       requireDate(date);
       const usage: RewardUsage = new Map();
       for (const transaction of await store.transactions.find({ where: { cardId } })) trackSpend(usage, card, toPurchase(transaction));

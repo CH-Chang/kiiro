@@ -179,3 +179,30 @@ test('trims the white margin of an uploaded portrait card', async ({ page }) => 
   expect(edge[0]).toBeGreaterThan(150);
   expect(edge[1]).toBeLessThan(60);
 });
+
+test('nests categories and fills in overseas spending from the channel', async ({ page }) => {
+  await callApi(page, 'cards/create', [cardWithRule('餐飲卡', { categoryIds: ['dining'] })]);
+  await page.goto('/channels');
+  await page.getByRole('button', { name: '管理類別' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('類別名稱').fill('飲料');
+  await pick(page, dialog.getByLabel('上層類別'), '餐飲美食');
+  await dialog.getByRole('button', { name: '新增類別' }).click();
+  await expect(dialog.getByText('餐飲美食 › 飲料')).toBeVisible();
+  await dialog.getByRole('button', { name: '關閉' }).click();
+
+  await page.getByRole('button', { name: '新增通路' }).click();
+  await dialog.getByLabel('通路名稱').fill('京都咖啡');
+  await pick(page, dialog.getByLabel('類別'), '餐飲美食 › 飲料');
+  await pick(page, dialog.getByLabel('消費地區'), '海外');
+  await dialog.getByRole('button', { name: '儲存' }).click();
+  await expect(page.getByRole('heading', { name: '飲料', exact: true })).toBeVisible();
+
+  await page.goto('/record');
+  const overseas = page.getByLabel('海外消費');
+  await expect(overseas).not.toBeChecked();
+  await page.getByText('京都咖啡', { exact: true }).click();
+  await expect(overseas).toBeChecked();
+  await page.getByText('未分類', { exact: true }).click();
+  await expect(overseas).not.toBeChecked();
+});

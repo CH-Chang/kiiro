@@ -1,5 +1,5 @@
 import type { IsoDate } from './calendar.js';
-import type { RewardCard, RewardLine } from './rewards.js';
+import type { Region, RewardCard, RewardLine } from './rewards.js';
 
 export interface User {
   id: string;
@@ -54,6 +54,7 @@ export interface Category {
   name: string;
   icon: string;
   color: string;
+  parentId: string | null;
 }
 
 export interface Channel {
@@ -61,6 +62,7 @@ export interface Channel {
   userId: string;
   categoryId: string;
   name: string;
+  region: Region | null;
 }
 
 export interface PaymentTool {

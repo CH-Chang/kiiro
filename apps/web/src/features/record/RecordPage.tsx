@@ -47,10 +47,10 @@ export function RecordPage() {
   });
   const remembered = usePreferences();
 
-  const ready = Boolean(cards.data && ledgers.data);
+  const ready = Boolean(cards.data && ledgers.data && channels.data);
   const initial = useMemo((): TransactionInput | undefined => {
     if (id) return existing.data;
-    if (!cards.data || !ledgers.data) return undefined;
+    if (!cards.data || !ledgers.data || !channels.data) return undefined;
     const cardId = search.cardId ?? remembered.cardId;
     const owned = cards.data.filter((item) => item.owned);
     const card = cardId === balanceSource ? undefined : (owned.find((item) => item.id === cardId) ?? owned[0]);
@@ -59,7 +59,7 @@ export function RecordPage() {
     return {
       id: crypto.randomUUID(),
       amount: search.amount ?? 0,
-      overseas: false,
+      overseas: channels.data.find((channel) => channel.id === search.channelId)?.region === 'overseas',
       date: search.date ?? todayInTaipei(),
       note: search.note ?? '',
       channelId: search.channelId ?? null,
@@ -145,6 +145,11 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
   const dateId = useId();
   const noteId = useId();
   const update = (changes: Partial<TransactionInput>) => setForm((value) => ({ ...value, ...changes }));
+  const regionOf = (channelId: string | null) => channels.find((channel) => channel.id === channelId)?.region;
+  const selectChannel = (channelId: string | null, region = regionOf(channelId)) => {
+    const overseas = region ? region === 'overseas' : form.overseas && regionOf(form.channelId) !== 'overseas';
+    update({ channelId, overseas });
+  };
   const backToCalendar = () => navigate({ to: '/calendar' });
 
   const tool = tools.find((item) => item.id === form.paymentToolId);
@@ -268,7 +273,7 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
               channels={rankedChannels}
               selectedId={form.channelId}
               fromGoogle={fromGoogle}
-              onSelect={(channelId) => update({ channelId })}
+              onSelect={selectChannel}
               onAdd={() => setAdding('channel')}
             />
           </Row>
@@ -363,8 +368,8 @@ function RecordForm({ initial, editing, cards, channels, tools, ledgers }: Recor
       {adding === 'channel' && (
         <ChannelDialog
           onClose={() => setAdding(null)}
-          onSaved={({ id }) => {
-            update({ channelId: id });
+          onSaved={({ id, region }) => {
+            selectChannel(id, region);
             setAdding(null);
           }}
         />

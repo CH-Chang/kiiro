@@ -1,5 +1,5 @@
-import type { Category, Channel } from '@kiiro/core';
-import { useDeferredValue, useId, useMemo, useState, type ReactNode } from 'react';
+import { groupCategories, type Category, type Channel } from '@kiiro/core';
+import { Fragment, useDeferredValue, useId, useMemo, useState, type ReactNode } from 'react';
 import { CategoryIcon } from '../../shared/ui/CategoryIcon.js';
 import { EmptyState } from '../../shared/ui/Feedback.js';
 import { ChevronDown } from '../../shared/ui/icons.js';
@@ -20,11 +20,16 @@ export function ChannelGroups({ channels, categories, search, selected = [], chi
   const keyword = useDeferredValue(search.trim().toLowerCase());
   const groups = useMemo(
     () =>
-      categories
-        .map((category) => ({
-          category,
-          items: channels.filter((channel) => channel.categoryId === category.id && channel.name.toLowerCase().includes(keyword)),
-        }))
+      groupCategories(categories)
+        .map(({ category, subcategories }) => {
+          const sections = [category, ...subcategories]
+            .map((item) => ({
+              category: item,
+              items: channels.filter((channel) => channel.categoryId === item.id && channel.name.toLowerCase().includes(keyword)),
+            }))
+            .filter(({ items }) => items.length);
+          return { category, sections, items: sections.flatMap(({ items }) => items) };
+        })
         .filter(({ items }) => items.length),
     [channels, categories, keyword],
   );
@@ -32,7 +37,7 @@ export function ChannelGroups({ channels, categories, search, selected = [], chi
   if (!groups.length) return <EmptyState title="找不到符合的通路。" />;
   return (
     <div className="grid items-start gap-x-8 md:grid-cols-2">
-      {groups.map(({ category, items }) => {
+      {groups.map(({ category, sections, items }) => {
         const open = Boolean(keyword) || (toggled[category.id] ?? channels.length <= openLimit);
         const chosen = items.filter((item) => selected.includes(item.id)).length;
         return (
@@ -54,7 +59,21 @@ export function ChannelGroups({ channels, categories, search, selected = [], chi
               </button>
             </h2>
             <div id={`${id}-${category.id}`} hidden={!open}>
-              {open && <div className="rise pb-3">{children(items, category)}</div>}
+              {open && (
+                <div className="rise pb-3">
+                  {sections.map((section) => (
+                    <Fragment key={section.category.id}>
+                      {section.category !== category && (
+                        <h3 className="mb-2 mt-3 flex items-center gap-2 text-sm font-medium text-muted">
+                          <CategoryIcon name={section.category.icon} />
+                          {section.category.name}
+                        </h3>
+                      )}
+                      {children(section.items, section.category)}
+                    </Fragment>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
         );

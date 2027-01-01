@@ -13,7 +13,7 @@ import { Download, ListX, Printer } from '../../shared/ui/icons.js';
 import { Page, Panel } from '../../shared/ui/Page.js';
 import { useSignedIn } from '../../stores/session.js';
 import { EarlyClosing } from './EarlyClosing.js';
-import { bankOf, cardOf, recentPeriods, toCsv, toolOf, totalBy } from './statement.js';
+import { bankOf, cardOf, recentPeriods, toCsv, toolOf, totalBy, totalByCategory } from './statement.js';
 import { TotalsPanel } from './TotalsPanel.js';
 
 const allTime = 'all';
@@ -58,7 +58,6 @@ function Statement({ ledger, period, entries }: { ledger: LedgerView; period: st
   const exporting = useMutation({ mutationFn: () => saveCsv(`${ledger.name}-${period}.csv`, toCsv(entries)) });
 
   const groups = useMemo(() => {
-    const categoryNames = new Map(categories?.map(({ id, name }) => [id, name]));
     const memberNames = new Map(members?.map(({ userId, name }) => [userId, name]));
     const nameOf = (userId: string) => memberNames.get(userId) ?? '已離開的成員';
     return [
@@ -73,10 +72,7 @@ function Statement({ ledger, period, entries }: { ledger: LedgerView; period: st
       { title: '依付款方式', totals: totalBy(entries, toolOf) },
       {
         title: '依類別',
-        totals: totalBy(entries, ({ categoryId }) => {
-          const name = categoryNames.get(categoryId ?? '') ?? (categoryId ? '其他類別' : '未分類');
-          return { key: name, name };
-        }),
+        totals: totalByCategory(entries, categories ?? []),
       },
       ...(ledger.shared
         ? [{ title: '依成員', totals: totalBy(entries, ({ userId }) => ({ key: userId, name: nameOf(userId) })) }]

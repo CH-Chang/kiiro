@@ -27,9 +27,9 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 | `cards` | `list` | | 信用卡、支付帳戶與回饋規則;`kind` 是 `card` 或 `account` |
 | `cards` | `update` | `卡片 id`, `要修改的欄位` | 修改卡片;沒有給的欄位維持原樣 |
 | `cards` | `create` | `卡片` | 新增卡片 |
-| `channels` | `list` | | 通路 |
-| `channels` | `save` | `{"name","categoryId"}` | 新增通路;加上 `id` 則為修改 |
-| `channels` | `listCategories` | | 消費類別 |
+| `channels` | `list` | | 通路;`region` 是通常的消費地區(`domestic`、`overseas`),`null` 代表不固定,記帳時據此填 `overseas` |
+| `channels` | `save` | `{"name","categoryId"}` | 新增通路;加上 `id` 則為修改,可加上 `region` |
+| `channels` | `listCategories` | | 消費類別;`parentId` 是上層類別 |
 | `paymentTools` | `list` | | 付款方式;`needsCard` 表示可搭配信用卡 |
 | `transactions` | `listLedger` | `帳本 id`, `{"from","to"}` | 帳本在一段期間的帳目 |
 | `transactions` | `get` | `帳目 id` | 單筆帳目 |
@@ -71,7 +71,7 @@ KIIRO 是記帳與台灣信用卡回饋計算工具。你可以查詢信用卡�
 | `rate` | 回饋百分比;`3` 代表 3% |
 | `unit`、`unitValue` | `cash` 現金、`point` 點數或 `mile` 哩程;`unitValue` 是每單位折合的新台幣 |
 | `stackGroup` | 基本回饋填 `base`;只能擇優的加碼填 `bonus`;可與其他加碼並存的,填這條規則自己的 `id` |
-| `match` | `channelIds` 與 `categoryIds` 符合其中一個即可;`paymentToolIds`、`weekdays`(0 是星期日)與 `region`(`domestic`、`overseas`)每項都要符合;`excludedChannelIds`、`excludedCategoryIds`、`excludedPaymentToolIds` 優先排除。省略代表不限制 |
+| `match` | `channelIds` 與 `categoryIds` 符合其中一個即可,選上層類別時包含底下的類別;`paymentToolIds`、`weekdays`(0 是星期日)與 `region`(`domestic`、`overseas`)每項都要符合;`excludedChannelIds`、`excludedCategoryIds`、`excludedPaymentToolIds` 優先排除。省略代表不限制 |
 | `capId` | 套用的上限;多條規則可共用同一個上限 |
 | `minAmount` | 單筆最低消費 |
 | `spendTarget` | `{"amount","count","minPurchase","scope","period"}`;在 `period` 內累積達標才有回饋。`amount` 是金額,只看筆數時填 `0`;`count` 是筆數,填 1 到 1000 的整數;兩者都有時都要達成。`minPurchase` 是每筆至少多少元才算。`scope` 填 `rule` 只累積符合這條規則的消費,省略則累積整張卡的消費。`period` 為 `campaign` 時必須填 `startDate` |

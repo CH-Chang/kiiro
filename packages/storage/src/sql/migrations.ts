@@ -68,4 +68,8 @@ export const migrations: Record<string, readonly string[]> = {
   '0010_ledger_ignored_rules': [
     `ALTER TABLE "ledgers" ADD COLUMN "ignoredRules" TEXT NOT NULL DEFAULT '[]'`,
   ],
+  '0011_category_parents': [
+    'ALTER TABLE "categories" ADD COLUMN "parentId" TEXT',
+    'ALTER TABLE "channels" ADD COLUMN "region" TEXT',
+  ],
 };

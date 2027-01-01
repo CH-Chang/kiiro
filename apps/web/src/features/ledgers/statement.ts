@@ -1,4 +1,5 @@
-import { ledgerPeriodOf, previousLedgerPeriod, type Ledger, type LedgerEntry } from '@kiiro/core';
+import { ledgerPeriodOf, previousLedgerPeriod, type Category, type Ledger, type LedgerEntry } from '@kiiro/core';
+import { formatAmount } from '../../shared/format.js';
 
 export function recentPeriods(today: string, ledger: Pick<Ledger, 'statementDay' | 'closings'>, count = 24): string[] {
   const keys = [ledgerPeriodOf(today, ledger)];
@@ -46,6 +47,23 @@ export const toolOf = ({ paymentName }: LedgerEntry): Group => {
   const [name] = paymentName.split(' · ');
   return { key: name, name };
 };
+
+export function totalByCategory(entries: LedgerEntry[], categories: readonly Category[]): GroupTotal[] {
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  const find = (id: string | null) => byId.get(id ?? '');
+  const topOf = ({ categoryId }: LedgerEntry): Group => {
+    const category = find(categoryId);
+    const top = find(category?.parentId ?? null) ?? category;
+    const name = top?.name ?? (categoryId ? '其他類別' : '未分類');
+    return { key: top?.id ?? name, name };
+  };
+  const nested = entries.filter(({ categoryId }) => find(find(categoryId)?.parentId ?? null));
+  const subtotals = totalBy(nested, ({ categoryId }) => ({ key: categoryId!, name: find(categoryId)!.name }));
+  return totalBy(entries, topOf).map((total) => {
+    const parts = subtotals.filter(({ key }) => find(key)?.parentId === total.key);
+    return parts.length ? { ...total, detail: parts.map(({ name, amount }) => `${name} $${formatAmount(amount)}`).join('、') } : total;
+  });
+}
 
 const escapeCell = (value: string | number) => {
   const text = typeof value === 'string' && /^[=+\-@\t\r]/.test(value) ? `'${value}` : String(value);

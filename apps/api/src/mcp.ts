@@ -81,8 +81,8 @@ export function createMcp({ openGateway, readGuide }: McpOptions) {
     );
     list('list_ledgers', '列出帳本', 'personal 是個人帳本;role 為 viewer 時不能記帳;ignoreRewards 為 true 或 ignoredRules 命中卡片(cardId:*)或規則(cardId:ruleId)時報表與月曆不扣除該回饋', gateway.ledgers.list);
     list('list_cards', '列出卡片', '信用卡、支付帳戶與回饋規則;owned 為 true 是使用者手上有的卡', gateway.cards.list);
-    list('list_channels', '列出通路', '店家與其類別', gateway.channels.list);
-    list('list_categories', '列出類別', '消費類別', gateway.channels.listCategories);
+    list('list_channels', '列出通路', '店家與其類別;region 是通常的消費地區,null 代表不固定,記帳時據此填 overseas', gateway.channels.list);
+    list('list_categories', '列出類別', '消費類別;parentId 是上層類別,規則選上層時包含底下的類別', gateway.channels.listCategories);
     list('list_payment_tools', '列出付款方式', 'needsCard 表示可搭配信用卡', gateway.paymentTools.list);
     list('suggest_transactions', '推薦消費', '依使用者習慣推薦的消費', gateway.transactions.suggest);
 
@@ -147,7 +147,7 @@ export function createMcp({ openGateway, readGuide }: McpOptions) {
       {
         title: '儲存通路',
         description: '新增通路;提供 id 則為修改',
-        inputSchema: z.object({ id: id.optional(), name: text, categoryId: id }),
+        inputSchema: z.object({ id: id.optional(), name: text, categoryId: id, region: z.enum(['domestic', 'overseas']).nullish().describe('通常的消費地區;不固定時為 null') }),
         annotations: changes,
       },
       (input) => respond(() => gateway.channels.save(input)),

@@ -19,6 +19,7 @@ import { Choice } from '../../shared/ui/Choice.js';
 import { FormDialog } from '../../shared/ui/Dialog.js';
 import { CheckField, DateField, SelectField, TextField } from '../../shared/ui/Field.js';
 import { Plus } from '../../shared/ui/icons.js';
+import { categoryOptions } from '../channels/category-options.js';
 import { ChannelsField } from '../channels/ChannelPicker.js';
 import { applyRule } from './apply-rule.js';
 import { setRequirementMet } from './requirement.js';
@@ -144,8 +145,8 @@ export function RuleDialog({ card, rule, names, busy, error, onClose, onSave }: 
     place: (
       <>
         <ChannelsField label="通路" channels={channels} categories={categories} {...choice('channelIds')} />
-        <Choice legend="通路類別" options={categories} {...choice('categoryIds')} />
-        <p className="text-xs text-muted">通路和類別符合其中一個即可。沒有選取代表不限制。</p>
+        <Choice legend="通路類別" options={categoryOptions(categories)} {...choice('categoryIds')} />
+        <p className="text-xs text-muted">通路和類別符合其中一個即可,選上層類別會包含底下的子類別。沒有選取代表不限制。</p>
       </>
     ),
     region: (
@@ -309,7 +310,7 @@ export function RuleDialog({ card, rule, names, busy, error, onClose, onSave }: 
       <>
         <Choice legend="排除付款方式" options={cardTools} {...choice('excludedPaymentToolIds')} />
         <ChannelsField label="排除通路" channels={channels} categories={categories} {...choice('excludedChannelIds')} />
-        <Choice legend="排除類別" options={categories} {...choice('excludedCategoryIds')} />
+        <Choice legend="排除類別" options={categoryOptions(categories)} {...choice('excludedCategoryIds')} />
       </>
     ),
     plan: (

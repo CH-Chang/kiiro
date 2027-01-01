@@ -1,7 +1,7 @@
 import type { CardInput, LedgerEntry, RewardRule } from '@kiiro/core';
 import { describe, expect, it } from 'vitest';
 import { applyRule } from '../src/features/cards/apply-rule.js';
-import { bankOf, cardOf, recentPeriods, toCsv, toolOf, totalBy } from '../src/features/ledgers/statement.js';
+import { bankOf, cardOf, recentPeriods, toCsv, toolOf, totalBy, totalByCategory } from '../src/features/ledgers/statement.js';
 
 describe('recentPeriods', () => {
   it('walks back without gaps around short months', () => {
@@ -28,6 +28,16 @@ describe('totalBy', () => {
     expect(summary(cardOf)).toEqual([['玫瑰卡', 2, 300, 3, 301], ['太陽卡', 1, 300, 3, 299], ['未指定卡片或帳戶', 1, 50, 0.5, 51.5]]);
     expect(summary(toolOf)).toEqual([['LINE Pay', 2, 300, 3, 301], ['實體信用卡', 1, 300, 3, 299], ['現金', 1, 50, 0.5, 51.5]]);
   });
+});
+
+it('rolls subcategories up into their parent and lists them', () => {
+  const category = (id: string, name: string, parentId: string | null = null) => ({ id, userId: '', name, icon: 'tag', color: 'stone', parentId });
+  const categories = [category('dining', '餐飲'), category('drinks', '飲料', 'dining'), category('general', '日常')];
+  const entry = (categoryId: string | null, amount: number) => ({ categoryId, amount, reward: 0, net: amount }) as LedgerEntry;
+  const entries = [entry('dining', 300), entry('drinks', 120), entry('general', 50), entry(null, 10), entry('deleted', 5)];
+  expect(totalByCategory(entries, categories).map(({ name, amount, detail }) => [name, amount, detail])).toEqual([
+    ['餐飲', 420, '飲料 $120'], ['日常', 50, undefined], ['未分類', 10, undefined], ['其他類別', 5, undefined],
+  ]);
 });
 
 describe('toCsv', () => {

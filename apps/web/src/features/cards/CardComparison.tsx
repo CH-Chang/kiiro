@@ -1,9 +1,10 @@
-import { calculateRewards, sourcesOf, todayInTaipei, type Card } from '@kiiro/core';
+import { calculateRewards, includeSubcategories, sourcesOf, todayInTaipei, type Card } from '@kiiro/core';
 import { useMemo, useState } from 'react';
 import { formatAmount } from '../../shared/format.js';
 import { useCategories, usePaymentTools } from '../../shared/queries.js';
 import { SelectField, TextField } from '../../shared/ui/Field.js';
 import { Panel } from '../../shared/ui/Page.js';
+import { categoryOptions } from '../channels/category-options.js';
 
 export function CardComparison({ cards: all, onSelect }: { cards: Card[]; onSelect: (cardId: string) => void }) {
   const { data: categories = [] } = useCategories();
@@ -17,8 +18,9 @@ export function CardComparison({ cards: all, onSelect }: { cards: Card[]; onSele
 
   const rows = useMemo(() => {
     const purchase = { amount: Number(amount) || 0, date: todayInTaipei(), paymentToolId, overseas: false };
-    return categories.map((category) => {
-      const rewards = cards.map((card) =>
+    const resolved = cards.map((card) => includeSubcategories(card, categories));
+    return categoryOptions(categories).map((category) => {
+      const rewards = resolved.map((card) =>
         calculateRewards(card, { ...purchase, categoryId: category.id }).reduce((sum, line) => sum + line.amount, 0),
       );
       return { category, rewards, best: Math.max(...rewards) };

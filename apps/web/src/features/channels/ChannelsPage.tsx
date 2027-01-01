@@ -1,4 +1,4 @@
-import { presetCategories, rulesForChannel, todayInTaipei, type Card, type Category, type Channel } from '@kiiro/core';
+import { includeSubcategories, presetCategories, rulesForChannel, todayInTaipei, type Card, type Category, type Channel } from '@kiiro/core';
 import { Link } from '@tanstack/react-router';
 import { Pencil, Plus, Trash2 } from '../../shared/ui/icons.js';
 import { useState } from 'react';
@@ -9,8 +9,9 @@ import { CategoryIcon, categoryIconNames } from '../../shared/ui/CategoryIcon.js
 import { Choice } from '../../shared/ui/Choice.js';
 import { Dialog, FormDialog } from '../../shared/ui/Dialog.js';
 import { EmptyState, ErrorNote, QueryView } from '../../shared/ui/Feedback.js';
-import { TextField } from '../../shared/ui/Field.js';
+import { SelectField, TextField } from '../../shared/ui/Field.js';
 import { Page } from '../../shared/ui/Page.js';
+import { categoryOptions, regionNames } from './category-options.js';
 import { ChannelDialog } from './ChannelDialog.js';
 import { ChannelGroups } from './ChannelGroups.js';
 
@@ -54,6 +55,7 @@ export function ChannelsPage() {
                           className="min-h-12 min-w-0 flex-1 truncate rounded-lg pl-1 text-left hover:bg-sunken"
                         >
                           {channel.name}
+                          {channel.region && <span className="ml-2 text-xs text-muted">{regionNames[channel.region]}</span>}
                         </button>
                         <IconButton label={`編輯 ${channel.name}`} onClick={() => setDialog({ type: 'channel', channel })}>
                           <Pencil size={16} />
@@ -100,7 +102,10 @@ function RewardsDialog({ channel, cards, onClose }: { channel: Channel; cards: C
   const { data: tools = [] } = usePaymentTools();
   const { data: categories = [] } = useCategories();
   const offers = cards
-    .flatMap((card) => rulesForChannel(card, channel, today).map((rule) => ({ card, rule })))
+    .flatMap((card) => {
+      const applicable = new Set(rulesForChannel(includeSubcategories(card, categories), channel, today).map(({ id }) => id));
+      return card.rules.filter(({ id }) => applicable.has(id)).map((rule) => ({ card, rule }));
+    })
     .sort((a, b) => b.rule.rate * b.rule.unitValue - a.rule.rate * a.rule.unitValue);
   return (
     <Dialog title={`${channel.name} 可用的回饋`} onClose={onClose}>
@@ -134,13 +139,18 @@ function RewardsDialog({ channel, cards, onClose }: { channel: Channel; cards: C
   );
 }
 
-const blankCategory = { name: '', icon: 'tag', color: 'stone' };
+type CategoryDraft = Pick<Category, 'name' | 'icon' | 'color' | 'parentId'> & { id?: string };
+
+const blankCategory: CategoryDraft = { name: '', icon: 'tag', color: 'stone', parentId: null };
 
 function CategoriesDialog({ categories, onClose }: { categories: Category[]; onClose: () => void }) {
-  const [draft, setDraft] = useState<{ id?: string; name: string; icon: string; color: string }>(blankCategory);
+  const [draft, setDraft] = useState(blankCategory);
   const saving = useAction((api) => api.channels.saveCategory(draft), () => setDraft(blankCategory));
   const removing = useAction((api, id: string) => api.channels.deleteCategory(id));
   const custom = categories.filter((category) => !presetCategories.some((preset) => preset.id === category.id));
+  const labels = new Map(categoryOptions(categories).map(({ id, name }) => [id, name]));
+  const hasSubcategories = categories.some(({ parentId }) => parentId !== null && parentId === draft.id);
+  const parents = categories.filter(({ id, parentId }) => !parentId && id !== draft.id);
 
   return (
     <FormDialog
@@ -156,10 +166,10 @@ function CategoriesDialog({ categories, onClose }: { categories: Category[]; onC
           {custom.map((category) => (
             <li key={category.id} className="flex items-center gap-3">
               <CategoryIcon name={category.icon} />
-              <span className="min-w-0 flex-1 truncate">{category.name}</span>
+              <span className="min-w-0 flex-1 truncate">{labels.get(category.id)}</span>
               <IconButton
                 label={`編輯 ${category.name}`}
-                onClick={() => setDraft({ id: category.id, name: category.name, icon: category.icon, color: category.color })}
+                onClick={() => setDraft({ id: category.id, name: category.name, icon: category.icon, color: category.color, parentId: category.parentId })}
               >
                 <Pencil size={16} />
               </IconButton>
@@ -172,6 +182,17 @@ function CategoriesDialog({ categories, onClose }: { categories: Category[]; onC
       )}
       <ErrorNote error={removing.error} />
       <TextField label="類別名稱" required maxLength={50} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+      {hasSubcategories ? (
+        <p className="text-sm text-muted">底下還有子類別,不能再放到其他類別底下。</p>
+      ) : (
+        <SelectField
+          label="上層類別"
+          hint="例如把「飲料」放在「餐飲美食」底下,適用餐飲的回饋也會算進飲料"
+          options={[{ value: '', label: '無' }, ...parents.map(({ id, name }) => ({ value: id, label: name }))]}
+          value={draft.parentId ?? ''}
+          onChange={(parentId) => setDraft({ ...draft, parentId: parentId || null })}
+        />
+      )}
       <Choice
         legend="圖示"
         options={categoryIconNames.map((icon) => ({
@@ -186,7 +207,7 @@ function CategoriesDialog({ categories, onClose }: { categories: Category[]; onC
         value={[draft.icon]}
         onChange={([icon]) => setDraft({ ...draft, icon })}
       />
-      <p className="text-sm text-muted">刪除類別後,裡面的通路會移到「日常綜合」。</p>
+      <p className="text-sm text-muted">刪除類別後,裡面的通路會移到上層類別,沒有上層時移到「日常綜合」。</p>
     </FormDialog>
   );
 }

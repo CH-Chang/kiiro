@@ -1,4 +1,5 @@
 export * from './domain/calendar.js';
+export * from './domain/categories.js';
 export * from './domain/entities.js';
 export * from './domain/errors.js';
 export * from './domain/expiry.js';

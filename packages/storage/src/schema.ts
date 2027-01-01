@@ -38,8 +38,8 @@ export const schema: Schema = {
     postingDays: 'number',
     kind: 'text',
   },
-  categories: { id: 'text', userId: 'text', name: 'text', icon: 'text', color: 'text' },
-  channels: { id: 'text', userId: 'text', categoryId: 'text', name: 'text' },
+  categories: { id: 'text', userId: 'text', name: 'text', icon: 'text', color: 'text', parentId: 'nullableText' },
+  channels: { id: 'text', userId: 'text', categoryId: 'text', name: 'text', region: 'nullableText' },
   transactions: {
     id: 'text',
     userId: 'text',
@@ -66,6 +66,8 @@ export const addedColumns: Partial<Record<EntityName, Record<string, boolean | n
   ledgers: { closings: '[]', ignoreRewards: false, ignoredRules: '[]' },
   memberships: { accepted: true },
   cards: { owned: true, postingDays: 0, kind: 'card' },
+  categories: { parentId: null },
+  channels: { region: null },
   transactions: { postedOn: null },
 };
 
